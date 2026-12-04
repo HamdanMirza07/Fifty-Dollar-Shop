@@ -219,11 +219,7 @@ export function Navbar() {
                 <span className="font-mono font-bold text-[#FFC20E]">
                   {formatPrice(50)}
                 </span>{' '}
-                — Free express shipping over{' '}
-                <span className="font-mono font-bold text-white">
-                  {formatPrice(storeSettings.freeShippingThreshold, { compact: true })}
-                </span>
-                .
+                — <span className="font-semibold text-white">Free shipping</span>.
               </p>
             </div>
 

@@ -3,7 +3,6 @@ import { Link } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   ArrowRight,
-  BadgeCheck,
   CalendarDays,
   Check,
   CheckCircle2,
@@ -21,8 +20,6 @@ import {
   ShieldCheck,
   ShoppingCart,
   Star,
-  Tag,
-  Truck,
 } from 'lucide-react';
 import type { Product, ProductCategory } from '../data/products';
 import { ProductImage } from '../components/ProductImage';
@@ -95,10 +92,46 @@ const productArcVariants = {
 };
 
 const WHY_CHOOSE_FEATURES = [
-  { id: 'fast-delivery', title: 'Fast Delivery', to: '/shop' },
-  { id: 'quality-products', title: 'Quality Products', to: '/about' },
-  { id: 'best-prices', title: 'Best Prices', to: '/shop' },
-  { id: 'secure-checkout', title: 'Secure Checkout', to: '/contact' },
+  {
+    num: '01',
+    id: 'flat-pricing',
+    title: 'Fair flat pricing',
+    description:
+      'Every timepiece, audio piece, and leather essential ships at one honest $50 price with zero hidden markups.',
+    to: '/shop',
+  },
+  {
+    num: '02',
+    id: 'fast-delivery',
+    title: 'Fast studio dispatch',
+    description:
+      'Orders leave our studio within 24 hours, with complimentary express delivery unlocked on any two items.',
+    to: '/shop',
+  },
+  {
+    num: '03',
+    id: 'quality-products',
+    title: '100% quality craft',
+    description:
+      'Built from 316L stainless steel, full-grain leather, and French fragrance oils backed by a 24-month warranty.',
+    to: '/about',
+  },
+  {
+    num: '04',
+    id: 'easy-returns',
+    title: 'Friendly returns',
+    description:
+      'Try every piece at home for 30 days with prepaid return labels and effortless exchanges whenever needed.',
+    to: '/contact',
+  },
+  {
+    num: '05',
+    id: 'secure-checkout',
+    title: 'Great experience',
+    description:
+      'Protected multi-currency checkout supporting cards and cash on delivery with dedicated collector support.',
+    to: '/contact',
+  },
 ];
 
 interface SeasonalProductCardData {
@@ -404,6 +437,7 @@ export function HomePage() {
     () => products[0]?.variants[0]?.id ?? 'default'
   );
   const [justAdded, setJustAdded] = useState(false);
+  const [activeWhyIndex, setActiveWhyIndex] = useState(1);
 
   // Merry Christmas Products Section State
   const [activeChristmasCat, setActiveChristmasCat] = useState<ProductCategory>(
@@ -1075,45 +1109,6 @@ export function HomePage() {
         </div>
           </>
         )}
-      </section>
-
-      {/* Section 2: Why Choose Us — Compact Icon Tiles */}
-      <section className="border-b border-slate-200/70 bg-white py-6 sm:py-7">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-            <h2 className="shrink-0 font-display text-xl font-bold tracking-tight text-slate-950 sm:text-2xl">
-              Why Choose Us
-            </h2>
-
-            <div className="grid flex-1 grid-cols-2 gap-3 lg:max-w-4xl lg:grid-cols-4">
-              {WHY_CHOOSE_FEATURES.map((feat) => {
-                const Icon =
-                  feat.id === 'fast-delivery'
-                    ? Truck
-                    : feat.id === 'quality-products'
-                      ? BadgeCheck
-                      : feat.id === 'best-prices'
-                        ? Tag
-                        : ShieldCheck;
-
-                return (
-                  <Link
-                    key={feat.id}
-                    to={feat.to}
-                    className="group flex items-center gap-3 rounded-xl border border-slate-200/90 bg-[#F8FAFD] px-3.5 py-2.5 transition-all duration-200 hover:-translate-y-0.5 hover:border-[#0047B3] hover:bg-[#0047B3] hover:text-white hover:shadow-md"
-                  >
-                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#EEF4FF] text-[#0047B3] transition-colors group-hover:bg-white/15 group-hover:text-[#FFC20E]">
-                      <Icon className="h-4 w-4" />
-                    </span>
-                    <span className="font-display text-xs font-bold text-slate-900 transition-colors group-hover:text-white sm:text-sm">
-                      {feat.title}
-                    </span>
-                  </Link>
-                );
-              })}
-            </div>
-          </div>
-        </div>
       </section>
 
       {/* Section 2B: New Arrivals — 2 Smooth-Scrolling Rows (5 Products Per Row) */}
@@ -2104,6 +2099,56 @@ export function HomePage() {
                 </AnimatePresence>
               </div>
             </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Section 6B: Why Choose Us — Numbered Editorial Pillars */}
+      <section className="border-t border-slate-200/70 bg-white py-16 sm:py-20">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          <h2 className="font-sans text-3xl font-extrabold leading-[1.08] tracking-tight text-slate-950 sm:text-4xl">
+            Why
+            <br />
+            choose us
+          </h2>
+
+          <div className="mt-12 grid grid-cols-1 gap-10 sm:mt-14 sm:grid-cols-2 lg:grid-cols-5 lg:gap-6">
+            {WHY_CHOOSE_FEATURES.map((feat, idx) => {
+              const isActive = activeWhyIndex === idx;
+              const isSecondaryMuted = idx === 3;
+              return (
+                <Link
+                  key={feat.id}
+                  to={feat.to}
+                  onMouseEnter={() => setActiveWhyIndex(idx)}
+                  onFocus={() => setActiveWhyIndex(idx)}
+                  className="group block text-center focus:outline-none"
+                >
+                  <div className="mx-auto flex h-[2.85rem] items-start justify-center overflow-hidden sm:h-[3.25rem]">
+                    <span
+                      className={`font-sans text-[4.75rem] font-extrabold leading-[0.86] tracking-tight tabular-nums transition-colors duration-200 sm:text-[5.5rem] ${
+                        isActive
+                          ? 'text-[#3563E9]'
+                          : isSecondaryMuted
+                            ? 'text-slate-400 group-hover:text-[#3563E9]'
+                            : 'text-slate-300 group-hover:text-[#3563E9]'
+                      }`}
+                    >
+                      {feat.num}
+                    </span>
+                  </div>
+
+                  <h3 className="mt-4 font-sans text-sm font-bold tracking-tight text-slate-950 transition-colors duration-200 group-hover:text-[#0047B3] sm:text-[15px]">
+                    {feat.title}
+                  </h3>
+                  <p className="mx-auto mt-2 max-w-[215px] text-xs leading-relaxed text-slate-500">
+                    {feat.id === 'flat-pricing'
+                      ? `Every timepiece, audio piece, and leather essential ships at one honest ${formatPrice(50, { compact: true })} price with zero hidden markups.`
+                      : feat.description}
+                  </p>
+                </Link>
+              );
+            })}
           </div>
         </div>
       </section>
