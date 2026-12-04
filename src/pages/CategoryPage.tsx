@@ -1,0 +1,516 @@
+import { useEffect, useMemo, useState } from 'react';
+import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
+import { AnimatePresence, motion } from 'motion/react';
+import {
+  ChevronRight,
+  Heart,
+  LayoutGrid,
+  List,
+  SlidersHorizontal,
+  X,
+} from 'lucide-react';
+import type { ProductCategory, ProductColorFamily } from '../data/products';
+import { SeoHead } from '../components/SeoHead';
+import { PageTransition, STUDIO_EASE } from '../components/MotionPrimitives';
+import { CatalogFilterSidebar } from '../components/CatalogFilterSidebar';
+import { ShopCatalogCard } from '../components/ShopCatalogCard';
+import { useCart } from '../context/CartContext';
+import { useStore } from '../context/StoreContext';
+
+type SortOption = 'featured' | 'name-asc' | 'rating-desc' | 'savings-desc';
+type ViewLayout = 'list' | 'grid-2' | 'grid-3' | 'grid-4';
+
+export function CategoryPage() {
+  const { slug } = useParams<{ slug: string }>();
+  const navigate = useNavigate();
+  const { savedIds, addToCart, openQuickView, toggleSaved, isSaved } = useCart();
+  const {
+    products,
+    categories,
+    getCategoryBySlug,
+    getCategoryCount,
+    getCategoryPath,
+  } = useStore();
+
+  const categoryDef = getCategoryBySlug(slug);
+
+  const [selectedColor, setSelectedColor] = useState<ProductColorFamily | null>(null);
+  const [selectedFormat, setSelectedFormat] = useState<string | null>(null);
+  const [selectedTag, setSelectedTag] = useState<string | null>(null);
+  const [minRetailValue, setMinRetailValue] = useState<number>(120);
+  const [savedOnly, setSavedOnly] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [sortBy, setSortBy] = useState<SortOption>('featured');
+  const [viewLayout, setViewLayout] = useState<ViewLayout>('grid-3');
+  const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
+
+  // Reset in-category filters when switching to another category page
+  useEffect(() => {
+    setSelectedColor(null);
+    setSelectedFormat(null);
+    setSelectedTag(null);
+    setMinRetailValue(120);
+    setSavedOnly(false);
+    setSearchQuery('');
+    setSortBy('featured');
+  }, [slug]);
+
+  const categoryProducts = useMemo(() => {
+    if (!categoryDef) return [];
+    return products.filter((p) => p.category === categoryDef.id);
+  }, [categoryDef, products]);
+
+  const filteredProducts = useMemo(() => {
+    if (!categoryDef) return [];
+    const query = searchQuery.trim().toLowerCase();
+
+    const filtered = categoryProducts.filter((product) => {
+      const matchesColor = !selectedColor || product.colorFamily === selectedColor;
+      const matchesFormat = !selectedFormat || product.formatLabel === selectedFormat;
+      const matchesTag = !selectedTag || product.tags.includes(selectedTag);
+      const matchesValue = product.compareAtPrice >= minRetailValue;
+      const matchesSaved = !savedOnly || savedIds.includes(product.id);
+      const matchesQuery =
+        !query ||
+        product.name.toLowerCase().includes(query) ||
+        product.tagline.toLowerCase().includes(query) ||
+        product.sku.toLowerCase().includes(query) ||
+        product.tags.some((t) => t.toLowerCase().includes(query));
+
+      return (
+        matchesColor &&
+        matchesFormat &&
+        matchesTag &&
+        matchesValue &&
+        matchesSaved &&
+        matchesQuery
+      );
+    });
+
+    switch (sortBy) {
+      case 'name-asc':
+        return [...filtered].sort((a, b) => a.name.localeCompare(b.name));
+      case 'rating-desc':
+        return [...filtered].sort((a, b) => b.rating - a.rating);
+      case 'savings-desc':
+        return [...filtered].sort((a, b) => b.compareAtPrice - a.compareAtPrice);
+      default:
+        return filtered;
+    }
+  }, [
+    categoryDef,
+    categoryProducts,
+    selectedColor,
+    selectedFormat,
+    selectedTag,
+    minRetailValue,
+    savedOnly,
+    savedIds,
+    searchQuery,
+    sortBy,
+  ]);
+
+  if (!categoryDef) {
+    return <Navigate to="/shop" replace />;
+  }
+
+  const handleCategoryRoute = (cat: 'All' | ProductCategory) => {
+    setMobileFiltersOpen(false);
+    if (cat === 'All') {
+      navigate('/shop');
+    } else {
+      navigate(getCategoryPath(cat));
+    }
+  };
+
+  const resetFilters = () => {
+    setSelectedColor(null);
+    setSelectedFormat(null);
+    setSelectedTag(null);
+    setMinRetailValue(120);
+    setSavedOnly(false);
+    setSearchQuery('');
+    setSortBy('featured');
+  };
+
+  const activeChips: Array<{ key: string; label: string; onRemove: () => void }> = [];
+  if (selectedColor) {
+    activeChips.push({
+      key: 'color',
+      label: `COLOR: ${selectedColor.toUpperCase()}`,
+      onRemove: () => setSelectedColor(null),
+    });
+  }
+  if (selectedFormat) {
+    activeChips.push({
+      key: 'format',
+      label: selectedFormat.toUpperCase(),
+      onRemove: () => setSelectedFormat(null),
+    });
+  }
+  if (selectedTag) {
+    activeChips.push({
+      key: 'tag',
+      label: selectedTag.toUpperCase(),
+      onRemove: () => setSelectedTag(null),
+    });
+  }
+  if (savedOnly) {
+    activeChips.push({
+      key: 'saved',
+      label: 'SAVED WISHLIST',
+      onRemove: () => setSavedOnly(false),
+    });
+  }
+  if (searchQuery.trim()) {
+    activeChips.push({
+      key: 'query',
+      label: `"${searchQuery.trim().toUpperCase()}"`,
+      onRemove: () => setSearchQuery(''),
+    });
+  }
+
+  const gridClass =
+    viewLayout === 'list'
+      ? 'grid grid-cols-1 gap-5'
+      : viewLayout === 'grid-2'
+        ? 'grid grid-cols-1 gap-6 sm:grid-cols-2'
+        : viewLayout === 'grid-4'
+          ? 'grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4'
+          : 'grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3';
+
+  const structuredData = {
+    '@context': 'https://schema.org',
+    '@type': 'CollectionPage',
+    name: `${categoryDef.label} – Fifty Dollar Shop`,
+    description: categoryDef.description,
+    mainEntity: {
+      '@type': 'ItemList',
+      numberOfItems: categoryProducts.length,
+      itemListElement: categoryProducts.map((p, idx) => ({
+        '@type': 'ListItem',
+        position: idx + 1,
+        url: `${window.location.origin}/product/${p.slug}`,
+        name: p.name,
+      })),
+    },
+  };
+
+  const renderSidebar = () => (
+    <CatalogFilterSidebar
+      searchQuery={searchQuery}
+      onSearchChange={setSearchQuery}
+      minRetailValue={minRetailValue}
+      onMinRetailValueChange={setMinRetailValue}
+      selectedColor={selectedColor}
+      onSelectColor={setSelectedColor}
+      selectedFormat={selectedFormat}
+      onSelectFormat={setSelectedFormat}
+      selectedCategory={categoryDef.id}
+      onSelectCategory={handleCategoryRoute}
+      selectedTag={selectedTag}
+      onSelectTag={setSelectedTag}
+      onReset={resetFilters}
+    />
+  );
+
+  return (
+    <PageTransition>
+      <SeoHead
+        title={`${categoryDef.label} ($50 Flat) – Fifty Dollar Shop`}
+        description={categoryDef.description}
+        keywords={[
+          categoryDef.label,
+          `Fifty Dollar Shop ${categoryDef.label}`,
+          `$50 ${categoryDef.label}`,
+        ]}
+        canonicalPath={getCategoryPath(categoryDef.id)}
+        structuredData={structuredData}
+      />
+
+      {/* Centered Category Editorial Hero Section */}
+      <section className="relative overflow-hidden border-b border-[#021B4D]/20 bg-gradient-to-br from-[#021847] via-[#04368A] to-[#0047B3] py-12 text-white sm:py-14 lg:py-16">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top,rgba(255,194,14,0.14)_0%,transparent_60%)]"
+        />
+
+        <div className="relative z-10 mx-auto max-w-4xl px-4 text-center sm:px-6 lg:px-8">
+          <nav
+            aria-label="Breadcrumb"
+            className="flex flex-wrap items-center justify-center gap-1.5 text-xs text-blue-100/85"
+          >
+            <Link to="/" className="transition-colors hover:text-white">
+              Home
+            </Link>
+            <ChevronRight className="h-3.5 w-3.5 text-blue-200/50" />
+            <Link to="/shop" className="transition-colors hover:text-white">
+              Shop
+            </Link>
+            <ChevronRight className="h-3.5 w-3.5 text-blue-200/50" />
+            <span className="font-semibold text-[#FFC20E]">{categoryDef.label}</span>
+          </nav>
+
+          <h1 className="mt-3.5 font-display text-3xl font-bold tracking-tight text-white sm:text-4xl lg:text-[44px] lg:leading-[1.12]">
+            {categoryDef.label}
+          </h1>
+
+          <p className="mx-auto mt-3 max-w-2xl text-sm leading-relaxed text-blue-100/90 sm:text-base">
+            {categoryDef.description}
+          </p>
+        </div>
+      </section>
+
+      {/* Main 2-Column Catalog Container (Identical Shop Page Layout Below Hero) */}
+      <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8 lg:py-12">
+        <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:items-start lg:gap-8">
+          {/* Desktop Left Filter Sidebar — Fixed (Sticky) in its section with vertical scrollbar */}
+          <aside
+            aria-label="Category product filters"
+            className="hidden lg:sticky lg:top-24 lg:col-span-3 lg:block"
+          >
+            <div className="shop-filter-scroll max-h-[calc(100vh-7.5rem)] lg:max-h-[560px] xl:max-h-[600px] overflow-y-scroll overscroll-contain rounded-2xl border border-slate-200/90 bg-white p-5 shadow-xs">
+              {renderSidebar()}
+            </div>
+          </aside>
+
+          {/* Right Main Area (Scrolls freely while left filter column stays fixed) */}
+          <div className="lg:col-span-9">
+            {/* Active Chips + Results Count + Sort + Category Switcher + View Modes */}
+            <div className="flex flex-col justify-between gap-3 border-y border-slate-200 py-3.5 sm:flex-row sm:items-center">
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setMobileFiltersOpen(true)}
+                  className="inline-flex min-h-[34px] items-center gap-1.5 rounded border border-slate-200 bg-white px-3 py-1 text-xs font-semibold text-slate-800 hover:border-[#0047B3] hover:text-[#0047B3] lg:hidden"
+                >
+                  <SlidersHorizontal className="h-3.5 w-3.5" />
+                  <span>Filters</span>
+                </button>
+
+                {activeChips.map((chip) => (
+                  <button
+                    key={chip.key}
+                    type="button"
+                    onClick={chip.onRemove}
+                    className="inline-flex items-center gap-1.5 rounded border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 transition-colors hover:border-slate-400 hover:text-slate-950"
+                  >
+                    <span>{chip.label}</span>
+                    <X className="h-3 w-3 text-slate-400" />
+                  </button>
+                ))}
+
+                <span className="font-mono text-xs text-slate-500 tabular-nums">
+                  Showing {filteredProducts.length} of {categoryProducts.length} in{' '}
+                  {categoryDef.label}
+                </span>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => setSavedOnly((v) => !v)}
+                  className={`inline-flex min-h-[34px] items-center gap-1 rounded border px-2.5 py-1 text-xs font-medium transition-colors ${
+                    savedOnly
+                      ? 'border-red-200 bg-red-50 text-red-700'
+                      : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+                  }`}
+                >
+                  <Heart className={`h-3.5 w-3.5 ${savedOnly ? 'fill-current' : ''}`} />
+                  <span>Saved ({savedIds.length})</span>
+                </button>
+
+                <select
+                  value={sortBy}
+                  onChange={(e) => setSortBy(e.target.value as SortOption)}
+                  aria-label="Sort category products"
+                  className="min-h-[34px] rounded border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 focus:border-[#0047B3] focus:outline-none"
+                >
+                  <option value="featured">Default sorting</option>
+                  <option value="name-asc">Name (A–Z)</option>
+                  <option value="rating-desc">Highest Rated</option>
+                  <option value="savings-desc">Highest Retail Value</option>
+                </select>
+
+                <select
+                  value={categoryDef.id}
+                  onChange={(e) =>
+                    handleCategoryRoute(e.target.value as 'All' | ProductCategory)
+                  }
+                  aria-label="Switch category page"
+                  className="min-h-[34px] rounded border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 focus:border-[#0047B3] focus:outline-none"
+                >
+                  <option value="All">All Categories ({products.length})</option>
+                  {categories.map((cat) => (
+                    <option key={cat.id} value={cat.id}>
+                      {cat.label} ({getCategoryCount(cat.id)})
+                    </option>
+                  ))}
+                </select>
+
+                {/* View Mode Toggle Icons */}
+                <div className="hidden items-center gap-1 border-l border-slate-200 pl-3 sm:flex">
+                  <button
+                    type="button"
+                    onClick={() => setViewLayout('list')}
+                    aria-label="List view"
+                    className={`flex h-8 w-8 items-center justify-center rounded transition-colors ${
+                      viewLayout === 'list'
+                        ? 'bg-[#0047B3] text-white'
+                        : 'text-slate-500 hover:bg-slate-100'
+                    }`}
+                  >
+                    <List className="h-4 w-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setViewLayout('grid-2')}
+                    aria-label="2-column grid view"
+                    className={`flex h-8 w-8 items-center justify-center rounded text-xs font-bold transition-colors ${
+                      viewLayout === 'grid-2'
+                        ? 'bg-[#0047B3] text-white'
+                        : 'text-slate-500 hover:bg-slate-100'
+                    }`}
+                  >
+                    2×
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setViewLayout('grid-3')}
+                    aria-label="3-column grid view"
+                    className={`flex h-8 w-8 items-center justify-center rounded transition-colors ${
+                      viewLayout === 'grid-3'
+                        ? 'bg-[#0047B3] text-white'
+                        : 'text-slate-500 hover:bg-slate-100'
+                    }`}
+                  >
+                    <LayoutGrid className="h-4 w-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setViewLayout('grid-4')}
+                    aria-label="4-column grid view"
+                    className={`hidden h-8 w-8 items-center justify-center rounded text-xs font-bold transition-colors xl:flex ${
+                      viewLayout === 'grid-4'
+                        ? 'bg-[#0047B3] text-white'
+                        : 'text-slate-500 hover:bg-slate-100'
+                    }`}
+                  >
+                    4×
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            {/* Category Product Grid / List */}
+            <AnimatePresence mode="wait">
+              {filteredProducts.length > 0 ? (
+                <motion.div
+                  layout
+                  key={`${categoryDef.id}-${viewLayout}`}
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0 }}
+                  transition={{ duration: 0.22 }}
+                  className={`mt-7 ${gridClass}`}
+                >
+                  {filteredProducts.map((product, idx) => (
+                    <ShopCatalogCard
+                      key={product.id}
+                      product={product}
+                      index={idx}
+                      isList={viewLayout === 'list'}
+                      saved={isSaved(product.id)}
+                      onToggleSave={() => toggleSaved(product)}
+                      onQuickView={() => openQuickView(product)}
+                      onAdd={() =>
+                        addToCart(
+                          product,
+                          product.variants[0]?.id ?? 'default',
+                          1,
+                          false
+                        )
+                      }
+                    />
+                  ))}
+                </motion.div>
+              ) : (
+                <motion.div
+                  key="empty-cat"
+                  initial={{ opacity: 0, y: 12 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0 }}
+                  className="mt-10 rounded-xl border border-slate-200 bg-white px-6 py-16 text-center"
+                >
+                  <h3 className="font-display text-lg font-bold text-slate-950">
+                    No {categoryDef.label} objects match these filters
+                  </h3>
+                  <p className="mt-2 text-sm text-slate-600">
+                    Reset filters to view {categoryDef.label} releases or explore all categories in the shop.
+                  </p>
+                  <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
+                    <button
+                      type="button"
+                      onClick={resetFilters}
+                      className="inline-flex min-h-[40px] items-center rounded-lg bg-[#0047B3] px-5 py-2 text-xs font-semibold text-white hover:bg-[#0052CC]"
+                    >
+                      Reset Category Filters
+                    </button>
+                    <Link
+                      to="/shop"
+                      className="inline-flex min-h-[40px] items-center rounded-lg border border-slate-200 bg-white px-5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                    >
+                      View All $50 Objects
+                    </Link>
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </div>
+        </div>
+      </div>
+
+      {/* Mobile Filter Drawer */}
+      <AnimatePresence>
+        {mobileFiltersOpen && (
+          <div
+            className="fixed inset-0 z-50 flex lg:hidden"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Category product filters"
+          >
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={() => setMobileFiltersOpen(false)}
+              className="fixed inset-0 bg-slate-950/50 backdrop-blur-xs"
+            />
+            <motion.div
+              initial={{ x: '-100%' }}
+              animate={{ x: 0 }}
+              exit={{ x: '-100%' }}
+              transition={{ duration: 0.28, ease: STUDIO_EASE }}
+              className="relative z-10 flex h-full w-full max-w-xs flex-col bg-white shadow-2xl"
+            >
+              <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4">
+                <span className="font-display text-base font-bold text-slate-950">
+                  Filter {categoryDef.label}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setMobileFiltersOpen(false)}
+                  aria-label="Close filters"
+                  className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100"
+                >
+                  <X className="h-5 w-5" />
+                </button>
+              </div>
+              <div className="flex-1 overflow-y-auto p-5">{renderSidebar()}</div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+    </PageTransition>
+  );
+}

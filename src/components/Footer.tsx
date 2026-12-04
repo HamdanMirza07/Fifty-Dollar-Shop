@@ -1,0 +1,273 @@
+import { Link } from 'react-router-dom';
+import {
+  BadgeCheck,
+  Globe,
+  Headphones,
+  Lock,
+  Mail,
+  RotateCcw,
+  Truck,
+} from 'lucide-react';
+import { CURRENCIES, useCart, type CurrencyCode } from '../context/CartContext';
+import { useStore } from '../context/StoreContext';
+
+export function Footer() {
+  const { currency, setCurrency, formatPrice } = useCart();
+  const { categories, products, storeSettings, getCategoryPath } = useStore();
+
+  const footerPromises = [
+    {
+      icon: Truck,
+      title: '24h Studio Dispatch',
+      subtitle: `Free express on ${formatPrice(storeSettings.freeShippingThreshold, { compact: true })}+`,
+    },
+    { icon: BadgeCheck, title: 'Flagship Craftsmanship', subtitle: '24-month studio hardware warranty' },
+    { icon: RotateCcw, title: '30-Day Easy Returns', subtitle: 'Prepaid return label included' },
+    { icon: Lock, title: 'Encrypted Checkout', subtitle: 'Cards & Cash on Delivery supported' },
+  ];
+
+  const featuredFooterProducts = products.slice(0, 2);
+
+  return (
+    <footer className="w-full bg-white text-[#0047B3]">
+      {/* Top Studio Trust Ribbon (Royal Blue) */}
+      <div className="border-y border-[#021B4D]/20 bg-gradient-to-r from-[#02215E] via-[#032B78] to-[#02215E]">
+        <div className="mx-auto grid max-w-7xl grid-cols-1 divide-y divide-white/10 px-4 sm:grid-cols-2 sm:divide-x sm:divide-y-0 sm:px-6 lg:grid-cols-4 lg:px-8">
+          {footerPromises.map((item) => {
+            const Icon = item.icon;
+            return (
+              <div
+                key={item.title}
+                className="flex items-center gap-3.5 py-5 sm:px-5 first:sm:pl-0 last:sm:pr-0"
+              >
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/15 bg-white/10 text-[#FFC20E]">
+                  <Icon className="h-5 w-5" />
+                </span>
+                <div>
+                  <p className="font-display text-base font-extrabold text-white">
+                    {item.title}
+                  </p>
+                  <p className="text-xs font-semibold text-blue-100/90">{item.subtitle}</p>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Main 4-Column White Studio Footer */}
+      <div className="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8">
+        <div className="grid grid-cols-1 gap-10 sm:grid-cols-2 lg:grid-cols-12">
+          {/* Col 1: Brand Identity & Studio Support */}
+          <div className="lg:col-span-5">
+            <Link to="/" className="inline-flex items-center gap-3">
+              <span className="flex h-12 w-12 items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-white p-0.5 shadow-sm">
+                <img
+                  src="/assets/aistudio/image_631217a8.png"
+                  alt={storeSettings.storeName}
+                  className="h-full w-full object-contain mix-blend-multiply"
+                />
+              </span>
+              <div>
+                <span className="block font-display text-2xl font-extrabold tracking-tight text-[#021B4D]">
+                  {storeSettings.storeName}
+                </span>
+                <span className="block font-mono text-[11px] font-bold uppercase tracking-[0.2em] text-[#EA580C]">
+                  Every Object {formatPrice(50)} Flat
+                </span>
+              </div>
+            </Link>
+
+            <p className="mt-4 max-w-sm text-sm font-semibold leading-relaxed text-[#0047B3]/90">
+              Curated timepieces, hybrid ANC audio, French parfum, vitrified stoneware, leather carry, and cordless lighting—engineered directly with workshops and priced strictly at {formatPrice(50)}.
+            </p>
+
+            <div className="mt-5 space-y-2.5 text-sm font-bold text-[#0047B3]">
+              <a
+                href={`mailto:${storeSettings.supportEmail}?subject=Fifty%20Dollar%20Shop%20Inquiry`}
+                className="flex items-center gap-2 transition-colors hover:text-[#EA580C]"
+              >
+                <Mail className="h-4 w-4 text-[#EA580C]" />
+                <span className="underline decoration-[#EA580C]/40 underline-offset-4">
+                  {storeSettings.supportEmail}
+                </span>
+              </a>
+              <Link
+                to="/contact"
+                className="flex items-center gap-2 transition-colors hover:text-[#EA580C]"
+              >
+                <Headphones className="h-4 w-4 text-[#EA580C]" />
+                <span>Studio Care · Mon–Sat, Replies under 4 hrs</span>
+              </Link>
+            </div>
+          </div>
+
+          {/* Col 2: Shop (Synchronized Categories) */}
+          <div className="lg:col-span-2">
+            <h3 className="font-display text-base font-extrabold tracking-tight text-[#021B4D] sm:text-lg">
+              Shop Categories
+            </h3>
+            <span className="mt-1.5 block h-0.5 w-8 rounded-full bg-[#EA580C]" />
+            <ul className="mt-4 space-y-2.5 text-sm font-semibold">
+              <li>
+                <Link to="/shop" className="text-[#0047B3] transition-colors hover:text-[#EA580C]">
+                  All {formatPrice(50, { compact: true })} Objects
+                </Link>
+              </li>
+              {categories.map((cat) => (
+                <li key={cat.id}>
+                  <Link
+                    to={getCategoryPath(cat.id)}
+                    className="text-[#0047B3] transition-colors hover:text-[#EA580C]"
+                  >
+                    {cat.label}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          {/* Col 3: Customer Service */}
+          <div className="lg:col-span-3">
+            <h3 className="font-display text-base font-extrabold tracking-tight text-[#021B4D] sm:text-lg">
+              Customer Service
+            </h3>
+            <span className="mt-1.5 block h-0.5 w-8 rounded-full bg-[#EA580C]" />
+            <ul className="mt-4 space-y-2.5 text-sm font-semibold">
+              <li>
+                <Link
+                  to="/shipping-and-returns"
+                  className="text-[#0047B3] transition-colors hover:text-[#EA580C]"
+                >
+                  Free Express ({formatPrice(storeSettings.freeShippingThreshold, { compact: true })}+)
+                </Link>
+              </li>
+              <li>
+                <Link
+                  to="/shipping-and-returns#returns"
+                  className="text-[#0047B3] transition-colors hover:text-[#EA580C]"
+                >
+                  Returns &amp; Warranty
+                </Link>
+              </li>
+              <li>
+                <Link
+                  to="/shipping-and-returns#cod"
+                  className="text-[#0047B3] transition-colors hover:text-[#EA580C]"
+                >
+                  Cash on Delivery Info
+                </Link>
+              </li>
+              <li>
+                <Link
+                  to="/shipping-and-returns#corporate-gifting"
+                  className="text-[#0047B3] transition-colors hover:text-[#EA580C]"
+                >
+                  Corporate Gifting
+                </Link>
+              </li>
+              <li>
+                <Link
+                  to="/contact"
+                  className="text-[#0047B3] transition-colors hover:text-[#EA580C]"
+                >
+                  Contact Studio Care
+                </Link>
+              </li>
+            </ul>
+          </div>
+
+          {/* Col 4: Studio & Flagships */}
+          <div className="lg:col-span-2">
+            <h3 className="font-display text-base font-extrabold tracking-tight text-[#021B4D] sm:text-lg">
+              Company
+            </h3>
+            <span className="mt-1.5 block h-0.5 w-8 rounded-full bg-[#EA580C]" />
+            <ul className="mt-4 space-y-2.5 text-sm font-semibold">
+              <li>
+                <Link to="/about" className="text-[#0047B3] transition-colors hover:text-[#EA580C]">
+                  About Us
+                </Link>
+              </li>
+              <li>
+                <Link to="/about" className="text-[#0047B3] transition-colors hover:text-[#EA580C]">
+                  The {formatPrice(50, { compact: true })} Standard
+                </Link>
+              </li>
+              <li>
+                <Link
+                  to="/shop?saved=1"
+                  className="text-[#0047B3] transition-colors hover:text-[#EA580C]"
+                >
+                  Saved Wishlist
+                </Link>
+              </li>
+              {featuredFooterProducts.map((item) => (
+                <li key={item.id}>
+                  <Link
+                    to={`/product/${item.slug}`}
+                    className="block truncate text-[#0047B3] transition-colors hover:text-[#EA580C]"
+                  >
+                    {item.name}
+                  </Link>
+                </li>
+              ))}
+              <li>
+                <Link to="/admin" className="text-[#0047B3] transition-colors hover:text-[#EA580C]">
+                  Admin Studio
+                </Link>
+              </li>
+            </ul>
+          </div>
+        </div>
+
+        {/* Bottom Copyright, Legal Links & Currency Selector */}
+        <div className="mt-12 flex flex-col items-start justify-between gap-4 border-t border-slate-200 pt-7 text-xs font-semibold text-[#0047B3] sm:flex-row sm:items-center">
+          <p>
+            &copy; {new Date().getFullYear()}{' '}
+            <span className="font-extrabold text-[#021B4D]">{storeSettings.storeName}</span>. Crafted for
+            everyday longevity at{' '}
+            <span className="font-extrabold text-[#EA580C]">{formatPrice(50)} flat</span>.
+          </p>
+
+          <div className="flex flex-wrap items-center gap-5 font-bold sm:gap-6">
+            <Link to="/privacy-policy" className="text-[#0047B3] transition-colors hover:text-[#EA580C]">
+              Privacy Policy
+            </Link>
+            <Link
+              to="/terms-and-conditions"
+              className="text-[#0047B3] transition-colors hover:text-[#EA580C]"
+            >
+              Terms &amp; Conditions
+            </Link>
+            <Link to="/cookie-policy" className="text-[#0047B3] transition-colors hover:text-[#EA580C]">
+              Cookie Policy
+            </Link>
+            <Link
+              to="/shipping-and-returns"
+              className="text-[#0047B3] transition-colors hover:text-[#EA580C]"
+            >
+              Shipping &amp; Returns
+            </Link>
+          </div>
+
+          <div className="flex items-center gap-2 rounded-lg border border-blue-200 bg-[#F8FAFD] px-3 py-1.5 text-xs text-[#021B4D]">
+            <Globe className="h-3.5 w-3.5 text-[#EA580C]" />
+            <select
+              value={currency}
+              onChange={(e) => setCurrency(e.target.value as CurrencyCode)}
+              aria-label="Select store currency"
+              className="bg-transparent text-xs font-bold text-[#021B4D] focus:outline-none"
+            >
+              {CURRENCIES.map((cur) => (
+                <option key={cur.code} value={cur.code} className="bg-white text-[#021B4D]">
+                  {cur.label}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+      </div>
+    </footer>
+  );
+}
