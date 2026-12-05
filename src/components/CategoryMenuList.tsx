@@ -4,11 +4,14 @@ import {
   Briefcase,
   ChevronRight,
   Coffee,
+  Compass,
   Droplets,
+  Glasses,
   Headphones,
   Heart,
   Lamp,
   Package,
+  PenTool,
   Tag,
   Watch,
 } from 'lucide-react';
@@ -22,6 +25,9 @@ const CATEGORY_ICON_MAP: Record<string, typeof Watch> = {
   'Home & Coffee': Coffee,
   'Leather Goods': Briefcase,
   Lighting: Lamp,
+  Eyewear: Glasses,
+  Deskware: PenTool,
+  'Travel Gear': Compass,
 };
 
 interface CategoryMenuListProps {

@@ -140,10 +140,10 @@ export function PrivacyPolicyPage() {
                 </p>
                 <p className="text-xs text-slate-600">
                   <a
-                    href="mailto:studio@fiftydollarshop.com?subject=Privacy%20%26%20Data%20Request"
+                    href="mailto:contact@fiftydollarshop.com?subject=Privacy%20%26%20Data%20Request"
                     className="font-semibold text-[#0047B3] underline decoration-[#0047B3]/40 underline-offset-2 hover:text-[#EA580C]"
                   >
-                    studio@fiftydollarshop.com
+                    contact@fiftydollarshop.com
                   </a>{' '}
                   · Replies under 24 hours
                 </p>

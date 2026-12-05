@@ -1,6 +1,6 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { CheckCircle2, ChevronDown, Clock, Mail, MapPin, Phone } from 'lucide-react';
+import { CheckCircle2, ChevronDown, Clock, Mail } from 'lucide-react';
 import { SeoHead } from '../components/SeoHead';
 import { PageTransition, RevealBlock, STUDIO_EASE } from '../components/MotionPrimitives';
 
@@ -255,38 +255,16 @@ export function ContactPage() {
               </h2>
               <dl className="mt-5 space-y-5 text-sm">
                 <div className="flex items-start gap-3">
-                  <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-[#0047B3]" />
-                  <div>
-                    <dt className="font-semibold text-slate-900">Studio Address</dt>
-                    <dd className="mt-0.5 text-slate-600">
-                      420 Mercer Street, Suite 300
-                      <br />
-                      New York, NY 10013
-                    </dd>
-                  </div>
-                </div>
-
-                <div className="flex items-start gap-3">
                   <Mail className="mt-0.5 h-4 w-4 shrink-0 text-[#0047B3]" />
                   <div>
-                    <dt className="font-semibold text-slate-900">Direct Email</dt>
+                    <dt className="font-semibold text-slate-900">Reach Out Us</dt>
                     <dd className="mt-0.5">
                       <a
-                        href="mailto:studio@fiftydollarshop.com?subject=Fifty%20Dollar%20Shop%20Inquiry"
+                        href="mailto:contact@fiftydollarshop.com?subject=Fifty%20Dollar%20Shop%20Inquiry"
                         className="font-medium text-[#0047B3] underline decoration-[#0047B3]/35 underline-offset-4 transition-colors hover:text-[#021B4D]"
                       >
-                        studio@fiftydollarshop.com
+                        contact@fiftydollarshop.com
                       </a>
-                    </dd>
-                  </div>
-                </div>
-
-                <div className="flex items-start gap-3">
-                  <Phone className="mt-0.5 h-4 w-4 shrink-0 text-[#0047B3]" />
-                  <div>
-                    <dt className="font-semibold text-slate-900">Studio Desk</dt>
-                    <dd className="mt-0.5 font-mono text-slate-600 tabular-nums">
-                      +1 (212) 555-0194
                     </dd>
                   </div>
                 </div>
@@ -297,8 +275,6 @@ export function ContactPage() {
                     <dt className="font-semibold text-slate-900">Support Hours</dt>
                     <dd className="mt-0.5 text-slate-600">
                       Monday – Saturday, 09:00 – 19:00 EST
-                      <br />
-                      Average reply under 4 business hours
                     </dd>
                   </div>
                 </div>

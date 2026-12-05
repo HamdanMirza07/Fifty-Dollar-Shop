@@ -9,7 +9,9 @@ import {
   Check,
   ChevronDown,
   Coffee,
+  Compass,
   Droplets,
+  Glasses,
   Globe,
   Headphones,
   Heart,
@@ -17,6 +19,7 @@ import {
   LogOut,
   Menu,
   Package,
+  PenTool,
   Search,
   ShoppingBag,
   Tag,
@@ -46,6 +49,9 @@ const MEGA_ICON_MAP: Record<string, typeof Watch> = {
   'Home & Coffee': Coffee,
   'Leather Goods': Briefcase,
   Lighting: Lamp,
+  Eyewear: Glasses,
+  Deskware: PenTool,
+  'Travel Gear': Compass,
 };
 
 export function Navbar() {
@@ -515,7 +521,7 @@ export function Navbar() {
                 animate={{ opacity: 1, y: 0, scale: 1 }}
                 exit={{ opacity: 0, y: 4, scale: 0.99 }}
                 transition={{ duration: 0.18, ease: STUDIO_EASE }}
-                className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8"
+                className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8"
               >
                 <div className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white text-slate-900 shadow-[0_24px_60px_rgba(2,27,77,0.28)]">
                   {/* Top Mega Menu Header Strip */}
@@ -542,8 +548,8 @@ export function Navbar() {
 
                   {/* Main 2-Zone Mega Menu Content */}
                   <div className="grid grid-cols-12">
-                    {/* Left 8 Columns: Synced Category Grid */}
-                    <div className="col-span-8 grid grid-cols-2 gap-3 p-5">
+                    {/* Left 8 Columns: Synced 3x3 Category Grid */}
+                    <div className="col-span-8 grid grid-cols-3 gap-2.5 p-4">
                       {categories.map((cat) => {
                         const Icon = MEGA_ICON_MAP[cat.id] ?? Package;
                         const count = getCategoryCount(cat.id);
@@ -558,7 +564,7 @@ export function Navbar() {
                             onMouseEnter={() => setHoveredCat(cat.id)}
                             onFocus={() => setHoveredCat(cat.id)}
                             onClick={() => setCategoryDropdownOpen(false)}
-                            className={`group flex items-center gap-3.5 rounded-xl border p-3 transition-all duration-150 ${
+                            className={`group flex items-center gap-2.5 rounded-xl border p-2.5 transition-all duration-150 ${
                               isActiveCat
                                 ? 'border-[#0047B3] bg-[#EEF4FF]/80 shadow-xs'
                                 : isHovered
@@ -566,7 +572,7 @@ export function Navbar() {
                                   : 'border-slate-200/80 bg-white hover:border-[#0047B3]/35 hover:bg-[#F4F7FC]'
                             }`}
                           >
-                            <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-lg border border-slate-200/80 bg-[#F5F6F8]">
+                            <div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-lg border border-slate-200/80 bg-[#F5F6F8]">
                               <ProductImage
                                 src={cat.image}
                                 alt={cat.label}
@@ -578,14 +584,14 @@ export function Navbar() {
                             <div className="min-w-0 flex-1">
                               <div className="flex items-center gap-1.5">
                                 <Icon className="h-3.5 w-3.5 shrink-0 text-[#0047B3]" />
-                                <span className="truncate font-display text-sm font-bold text-slate-950 group-hover:text-[#0047B3]">
+                                <span className="truncate font-display text-[13px] font-bold text-slate-950 group-hover:text-[#0047B3]">
                                   {cat.label}
                                 </span>
                               </div>
-                              <p className="mt-0.5 truncate text-xs text-slate-500">
+                              <p className="mt-0.5 truncate text-[11px] text-slate-500">
                                 {cat.shortNote}
                               </p>
-                              <div className="mt-1 flex items-center gap-2 font-mono text-[10px] font-semibold text-slate-500 tabular-nums">
+                              <div className="mt-1 flex items-center gap-1.5 font-mono text-[10px] font-semibold text-slate-500 tabular-nums">
                                 <span className="text-[#0047B3]">{formatPrice(50)}</span>
                                 <span className="text-slate-300">·</span>
                                 <span>
@@ -593,8 +599,6 @@ export function Navbar() {
                                 </span>
                               </div>
                             </div>
-
-                            <ArrowRight className="h-4 w-4 shrink-0 text-slate-300 transition-all duration-150 group-hover:translate-x-0.5 group-hover:text-[#0047B3]" />
                           </Link>
                         );
                       })}

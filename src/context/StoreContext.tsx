@@ -57,9 +57,9 @@ export interface StoreOrder {
   total: number;
 }
 
-const PRODUCTS_KEY = 'fds_catalog_products_v1';
-const CATEGORIES_KEY = 'fds_catalog_categories_v1';
-const SETTINGS_KEY = 'fds_store_settings_v1';
+const PRODUCTS_KEY = 'fds_catalog_products_v2';
+const CATEGORIES_KEY = 'fds_catalog_categories_v2';
+const SETTINGS_KEY = 'fds_store_settings_v2';
 const ORDERS_KEY = 'fds_store_orders_v1';
 const ADMIN_PASS_KEY = 'fds_admin_password_v1';
 const ADMIN_SESSION_KEY = 'fds_admin_session_v1';
@@ -68,7 +68,7 @@ export const DEFAULT_ADMIN_PASSWORD = 'admin123';
 
 export const DEFAULT_STORE_SETTINGS: StoreSettings = {
   storeName: 'Fifty Dollar Shop',
-  supportEmail: 'studio@fiftydollarshop.com',
+  supportEmail: 'contact@fiftydollarshop.com',
   defaultCurrency: 'USD',
   freeShippingThreshold: 100,
   flatShippingFee: 8,

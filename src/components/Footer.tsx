@@ -97,7 +97,7 @@ export function Footer() {
                 className="flex items-center gap-2 transition-colors hover:text-[#EA580C]"
               >
                 <Headphones className="h-4 w-4 text-[#EA580C]" />
-                <span>Studio Care · Mon–Sat, Replies under 4 hrs</span>
+                <span>Monday – Saturday, 09:00 – 19:00 EST</span>
               </Link>
             </div>
           </div>
@@ -220,47 +220,49 @@ export function Footer() {
             </ul>
           </div>
         </div>
+      </div>
 
-        {/* Bottom Copyright, Legal Links & Currency Selector */}
-        <div className="mt-12 flex flex-col items-start justify-between gap-4 border-t border-slate-200 pt-7 text-xs font-semibold text-[#0047B3] sm:flex-row sm:items-center">
-          <p>
+      {/* Bottom Copyright, Legal Links & Currency Selector (Royal Blue) */}
+      <div className="border-t border-white/15 bg-gradient-to-r from-[#02215E] via-[#032B78] to-[#02215E] text-blue-100">
+        <div className="mx-auto flex max-w-7xl flex-col items-start justify-between gap-4 px-4 py-5 text-xs font-semibold sm:flex-row sm:items-center sm:px-6 lg:px-8">
+          <p className="text-blue-100/95">
             &copy; {new Date().getFullYear()}{' '}
-            <span className="font-extrabold text-[#021B4D]">{storeSettings.storeName}</span>. Crafted for
+            <span className="font-extrabold text-white">{storeSettings.storeName}</span>. Crafted for
             everyday longevity at{' '}
-            <span className="font-extrabold text-[#EA580C]">{formatPrice(50)} flat</span>.
+            <span className="font-extrabold text-[#FFC20E]">{formatPrice(50)} flat</span>.
           </p>
 
           <div className="flex flex-wrap items-center gap-5 font-bold sm:gap-6">
-            <Link to="/privacy-policy" className="text-[#0047B3] transition-colors hover:text-[#EA580C]">
+            <Link to="/privacy-policy" className="text-blue-100 transition-colors hover:text-[#FFC20E]">
               Privacy Policy
             </Link>
             <Link
               to="/terms-and-conditions"
-              className="text-[#0047B3] transition-colors hover:text-[#EA580C]"
+              className="text-blue-100 transition-colors hover:text-[#FFC20E]"
             >
               Terms &amp; Conditions
             </Link>
-            <Link to="/cookie-policy" className="text-[#0047B3] transition-colors hover:text-[#EA580C]">
+            <Link to="/cookie-policy" className="text-blue-100 transition-colors hover:text-[#FFC20E]">
               Cookie Policy
             </Link>
             <Link
               to="/shipping-and-returns"
-              className="text-[#0047B3] transition-colors hover:text-[#EA580C]"
+              className="text-blue-100 transition-colors hover:text-[#FFC20E]"
             >
               Shipping &amp; Returns
             </Link>
           </div>
 
-          <div className="flex items-center gap-2 rounded-lg border border-blue-200 bg-[#F8FAFD] px-3 py-1.5 text-xs text-[#021B4D]">
-            <Globe className="h-3.5 w-3.5 text-[#EA580C]" />
+          <div className="flex items-center gap-2 rounded-lg border border-white/20 bg-white/10 px-3 py-1.5 text-xs text-white">
+            <Globe className="h-3.5 w-3.5 text-[#FFC20E]" />
             <select
               value={currency}
               onChange={(e) => setCurrency(e.target.value as CurrencyCode)}
               aria-label="Select store currency"
-              className="bg-transparent text-xs font-bold text-[#021B4D] focus:outline-none"
+              className="bg-transparent text-xs font-bold text-white focus:outline-none"
             >
               {CURRENCIES.map((cur) => (
-                <option key={cur.code} value={cur.code} className="bg-white text-[#021B4D]">
+                <option key={cur.code} value={cur.code} className="bg-[#021B4D] text-white">
                   {cur.label}
                 </option>
               ))}

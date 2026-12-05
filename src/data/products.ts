@@ -147,6 +147,39 @@ export const CATEGORY_CATALOG: CategoryDefinition[] = [
       'Glare-free 2700K CRI 95+ LED lighting with 3-stage capacitive brass touch dimming and up to 72 hours of USB-C wireless runtime for desks and dining tables.',
     highlightSpec: '2700K CRI 95+ · 72h Runtime · Brass',
   },
+  {
+    id: 'Eyewear',
+    slug: 'eyewear',
+    label: 'Eyewear',
+    image: '/src/assets/images/product_acetate_eyewear_1796430514437.jpg',
+    shortNote: 'Acetate & Titanium',
+    headline: 'Cured Japanese acetate frames with polarized UV400 lenses.',
+    description:
+      'Hand-finished Mazzucchelli cellulose acetate fronts joined to featherweight beta-titanium temples with 5-barrel hinges and anti-reflective polarized optics.',
+    highlightSpec: 'Japanese Acetate · Titanium · UV400',
+  },
+  {
+    id: 'Deskware',
+    slug: 'deskware',
+    label: 'Deskware',
+    image: '/src/assets/images/product_brass_desk_pen_1796430514065.jpg',
+    shortNote: 'Machined Brass Tools',
+    headline: 'Solid CNC-turned brass writing instruments & desk weights.',
+    description:
+      'Precision-milled C36000 free-machining brass fountain pen paired with a solid cylindrical weighted desk dock and smooth German Schmidt iridium nib.',
+    highlightSpec: 'Solid Brass · Schmidt Nib · Weighted',
+  },
+  {
+    id: 'Travel Gear',
+    slug: 'travel-gear',
+    label: 'Travel Gear',
+    image: '/src/assets/images/product_insulated_flask_1796430515090.jpg',
+    shortNote: 'Insulated Carry Gear',
+    headline: 'Double-wall anodized steel built for long-haul commutes.',
+    description:
+      'Vacuum-insulated 18/8 surgical stainless steel flask finished in scratch-resistant matte navy powder coat with a precision-knurled solid steel cap.',
+    highlightSpec: '18/8 Steel · 24h Cold · Knurled Cap',
+  },
 ];
 
 export const PRODUCT_CATEGORIES: Array<'All' | ProductCategory> = [
@@ -668,6 +701,231 @@ export const PRODUCTS: Product[] = [
         comment:
           'We styled three on a long oak dining table for an evening dinner party—zero glare in guests’ eyes and the brushed brass shade photographs beautifully.',
         verifiedVariant: 'Brushed Brass / Anodized Silver',
+      },
+    ],
+  },
+  {
+    id: 'fds-07',
+    slug: 'solstice-titanium-sunglasses',
+    sku: 'FDS-EY-07',
+    name: 'Solstice Acetate & Titanium Sunglasses',
+    tagline: 'Cured navy tortoise acetate frames, beta-titanium temples, and polarized CR-39 UV400 lenses.',
+    category: 'Eyewear',
+    colorFamily: 'Navy',
+    colorHex: '#0B3B99',
+    formatLabel: '49mm',
+    tags: ['Minimalist', 'Travel', 'Studio Craft'],
+    price: 50,
+    compareAtPrice: 195,
+    statusLabel: 'In Stock',
+    rating: 4.9,
+    reviewCount: 74,
+    image: '/src/assets/images/product_acetate_eyewear_1796430514437.jpg',
+    imageAlt:
+      'Solstice Acetate and Titanium Sunglasses in navy tortoise with brushed titanium temples on travertine stone',
+    description:
+      'Hand-tumbled in beechwood chips for 72 hours, our deep navy tortoise acetate frame locks seamlessly onto hypoallergenic brushed titanium arms with zero-flex 5-barrel hinges.',
+    craftStory:
+      'Boutique eyewear conglomerates routinely mark up acetate-and-titanium frames 8x above factory cost. We partner directly with optical workshops in Sabae and Shenzhen to keep studio optics at $50 flat.',
+    highlights: [
+      '100% UVA/UVB polarized CR-39 lenses with inner anti-reflective coating',
+      'Ultra-lightweight brushed beta-titanium temple arms (21g total)',
+      '5-barrel German OBE spring-tension hinge hardware',
+      'Includes molded vegan-leather folding case and microfiber cloth',
+    ],
+    variants: [
+      {
+        id: 'navy-tortoise',
+        name: 'Navy Tortoise / Brushed Titanium',
+        swatchHex: '#0B3B99',
+        editionNote: 'Smoke Green Polarized',
+      },
+      {
+        id: 'matte-charcoal',
+        name: 'Matte Charcoal / Gunmetal',
+        swatchHex: '#1E293B',
+        editionNote: 'Warm Amber Tint',
+      },
+    ],
+    specs: [
+      { label: 'Frame Geometry', value: '49mm Lens · 21mm Bridge · 145mm Arm' },
+      { label: 'Front Material', value: '8mm Cured Cellulose Acetate' },
+      { label: 'Temple Material', value: 'Brushed Beta-Titanium' },
+      { label: 'Optics', value: 'Polarized CR-39 · 100% UV400' },
+      { label: 'Weight', value: '21 g Balanced Fit' },
+    ],
+    careInstructions:
+      'Rinse lenses with lukewarm water before wiping with the included microfiber pouch. Keep inside the folding case when not worn.',
+    shippingSummary: 'Ships within 24 hours · Free shipping studio-wide',
+    seoTitle: 'Solstice Acetate & Titanium Sunglasses ($50) – Fifty Dollar Shop',
+    seoDescription:
+      'Hand-finished navy tortoise acetate and beta-titanium polarized sunglasses for $50 flat at Fifty Dollar Shop.',
+    seoKeywords: [
+      'titanium acetate sunglasses',
+      '$50 polarized eyewear',
+      'minimalist tortoise sunglasses',
+    ],
+    reviews: [
+      {
+        id: 'rev-ey1',
+        author: 'Tariq Mahmood',
+        role: 'Architect, Toronto',
+        rating: 5,
+        date: '2026-11-24',
+        title: 'Featherlight bridge and zero temple pinch',
+        comment:
+          'Wore them for an eight-hour coastal drive—polarization cuts windshield glare cleanly and the titanium temples feel weightless behind the ears.',
+        verifiedVariant: 'Navy Tortoise / Brushed Titanium',
+      },
+    ],
+  },
+  {
+    id: 'fds-08',
+    slug: 'atelier-brass-fountain-pen',
+    sku: 'FDS-DK-08',
+    name: 'Atelier Machined Brass Fountain Pen Set',
+    tagline: 'CNC-turned solid C36000 brass fountain pen with knurled grip and weighted cylindrical desk stand.',
+    category: 'Deskware',
+    colorFamily: 'Brass',
+    colorHex: '#D97706',
+    formatLabel: 'Solid Brass',
+    tags: ['Minimalist', 'Gift Ready', 'Studio Craft'],
+    price: 50,
+    compareAtPrice: 140,
+    statusLabel: 'In Stock',
+    rating: 4.9,
+    reviewCount: 83,
+    image: '/src/assets/images/product_brass_desk_pen_1796430514065.jpg',
+    imageAlt:
+      'Atelier Machined Brass Fountain Pen resting beside its solid cylindrical brass desk dock on travertine',
+    description:
+      'Milled from solid bar-stock brass with diamond-knurled grip ergonomics, paired with a 310g solid brass desk dock and a smooth medium German Schmidt iridium nib.',
+    craftStory:
+      'Fine writing sets with turned metal desk bases are typically priced above $140. By machining both barrel and dock on the same Swiss lathe setup, we deliver heirloom desk weight at $50 flat.',
+    highlights: [
+      'Precision-knurled grip section for fatigue-free writing balance',
+      'German Schmidt Medium nib + refillable standard ink converter included',
+      '310g weighted solid brass cylindrical desk stand with felt base',
+      'Raw brushed brass develops a warm custom patina over years of use',
+    ],
+    variants: [
+      {
+        id: 'raw-brass',
+        name: 'Raw Brushed Brass',
+        swatchHex: '#D97706',
+        editionNote: 'Medium Schmidt Nib',
+      },
+      {
+        id: 'smoked-brass',
+        name: 'Aged Bronze / Satin',
+        swatchHex: '#78350F',
+        editionNote: 'Fine Point Studio',
+      },
+    ],
+    specs: [
+      { label: 'Barrel & Stand', value: 'Solid C36000 Free-Machining Brass' },
+      { label: 'Nib Spec', value: 'German Schmidt Iridium (Medium)' },
+      { label: 'Ink System', value: 'Standard International Cartridge / Converter' },
+      { label: 'Combined Weight', value: '48 g Pen · 310 g Desk Dock' },
+      { label: 'Finish', value: 'Hand-Brushed Unlacquered Brass' },
+    ],
+    careInstructions:
+      'Flush nib section with cool water every 6 weeks if using pigment ink. Polish with a soft cloth to brighten or let natural patina deepen.',
+    shippingSummary: 'Ships within 24 hours · Gift box & ink converter included',
+    seoTitle: 'Atelier Machined Brass Fountain Pen Set ($50) – Fifty Dollar Shop',
+    seoDescription:
+      'Solid CNC-machined brass fountain pen and weighted desk stand with German Schmidt nib for $50 flat.',
+    seoKeywords: [
+      'machined brass fountain pen',
+      'brass desk pen stand',
+      '$50 luxury stationery gift',
+    ],
+    reviews: [
+      {
+        id: 'rev-dk1',
+        author: 'Nadia Patel',
+        role: 'Creative Director, New York',
+        rating: 5,
+        date: '2026-11-19',
+        title: 'Anchors my entire studio desk',
+        comment:
+          'The weight of the brass stand feels architectural and the knurling gives incredible ink control when sketching client concepts.',
+        verifiedVariant: 'Raw Brushed Brass',
+      },
+    ],
+  },
+  {
+    id: 'fds-09',
+    slug: 'nordic-insulated-travel-flask',
+    sku: 'FDS-TR-09',
+    name: 'Nordic 600ml Anodized Travel Flask',
+    tagline: 'Copper-lined 18/8 vacuum steel bottle in matte navy finish with machined knurled steel cap.',
+    category: 'Travel Gear',
+    colorFamily: 'Navy',
+    colorHex: '#0B3B99',
+    formatLabel: '600ml',
+    tags: ['Minimalist', 'Travel', 'Studio Craft'],
+    price: 50,
+    compareAtPrice: 110,
+    statusLabel: 'In Stock',
+    rating: 4.8,
+    reviewCount: 112,
+    image: '/src/assets/images/product_insulated_flask_1796430515090.jpg',
+    imageAlt:
+      'Nordic 600ml Matte Navy Insulated Travel Flask with knurled brushed steel cap on travertine stone',
+    description:
+      'Engineered with double-wall vacuum insulation and an inner copper thermal shield, keeping pour-over coffee piping hot for 14 hours or water ice-cold for 24 hours without exterior condensation.',
+    craftStory:
+      'Most designer flasks compromise on cap threading or peel after three months of bag travel. Ours features a solid CNC-knurled 304 steel cap and abrasion-resistant bead-blasted finish for $50 flat.',
+    highlights: [
+      '24h ice-cold / 14h hot double-wall copper-lined vacuum insulation',
+      'Leakproof CNC-knurled stainless steel cap with food-grade silicone seal',
+      'Electropolished 18/8 interior leaves zero metallic taste transfer',
+      'Fits standard car cup holders and backpack side sleeves',
+    ],
+    variants: [
+      {
+        id: 'matte-navy',
+        name: 'Matte Midnight Navy / Brushed Cap',
+        swatchHex: '#0B3B99',
+        editionNote: '600ml Daily Commute',
+      },
+      {
+        id: 'slate-graphite',
+        name: 'Slate Graphite / Steel',
+        swatchHex: '#1E293B',
+        editionNote: '600ml Matte Finish',
+      },
+    ],
+    specs: [
+      { label: 'Capacity', value: '600 ml (20.3 oz)' },
+      { label: 'Steel Grade', value: '18/8 Surgical Stainless Steel' },
+      { label: 'Thermal Rating', value: '14 hrs Hot · 24 hrs Cold' },
+      { label: 'Dimensions', value: '245 mm H × 73 mm Dia' },
+      { label: 'Finish', value: 'Bead-Blasted Matte Powder Coat' },
+    ],
+    careInstructions:
+      'Hand wash body with warm soapy water to preserve exterior matte coating; silicone cap gasket removes easily for cleaning.',
+    shippingSummary: 'Ships within 24 hours · 24-month thermal seal warranty',
+    seoTitle: 'Nordic 600ml Anodized Travel Flask ($50) – Fifty Dollar Shop',
+    seoDescription:
+      'Double-wall copper-lined 18/8 steel travel flask with machined knurled steel cap for $50 flat.',
+    seoKeywords: [
+      'insulated navy travel flask',
+      '$50 designer water bottle',
+      'stainless steel studio thermos',
+    ],
+    reviews: [
+      {
+        id: 'rev-tr1',
+        author: 'Zain Raza',
+        role: 'Product Engineer, Austin',
+        rating: 5,
+        date: '2026-11-26',
+        title: 'Machined cap seal has zero rattle or drip',
+        comment:
+          'Tossed it sideways inside my leather carry bag on two flights—zero leaks and iced matcha stayed frosty into the next morning.',
+        verifiedVariant: 'Matte Midnight Navy / Brushed Cap',
       },
     ],
   },

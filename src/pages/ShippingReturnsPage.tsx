@@ -122,10 +122,10 @@ export function ShippingReturnsPage() {
               <li>
                 Email{' '}
                 <a
-                  href="mailto:studio@fiftydollarshop.com?subject=Return%20Label%20Request"
+                  href="mailto:contact@fiftydollarshop.com?subject=Return%20Label%20Request"
                   className="font-semibold text-[#0047B3] underline decoration-[#0047B3]/40 underline-offset-2 hover:text-[#EA580C]"
                 >
-                  studio@fiftydollarshop.com
+                  contact@fiftydollarshop.com
                 </a>{' '}
                 or message via Contact Us with your order number.
               </li>
