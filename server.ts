@@ -10,6 +10,8 @@ const __dirname = path.dirname(__filename);
 const PORT = Number(process.env.PORT) || 3000;
 const WOO_BASE_URL =
   'https://glassy-cornflowerblue-meerkat-95.hostingersite.com/wp-json/wc/v3/';
+const WOO_STORE_BASE_URL =
+  'https://glassy-cornflowerblue-meerkat-95.hostingersite.com/wp-json/wc/store/v1/';
 
 const FLAT_PRICE_USD = 50;
 const CACHE_TTL_MS = 30_000;
@@ -18,7 +20,7 @@ interface WcCategoryRaw {
   id: number;
   name: string;
   slug: string;
-  parent: number;
+  parent?: number;
   description?: string;
   count?: number;
   image?: {
@@ -45,6 +47,7 @@ interface WcProductAttributeRaw {
   id: number;
   name: string;
   options?: string[];
+  terms?: Array<{ id: number; name: string; slug: string }>;
 }
 
 interface WcProductRaw {
@@ -58,9 +61,18 @@ interface WcProductRaw {
   price?: string;
   regular_price?: string;
   sale_price?: string;
+  prices?: {
+    price?: string;
+    regular_price?: string;
+    sale_price?: string;
+    currency_minor_unit?: number;
+  };
   stock_status?: string;
+  is_in_stock?: boolean;
+  low_stock_remaining?: number | null;
   average_rating?: string;
   rating_count?: number;
+  review_count?: number;
   categories?: WcProductCategoryRef[];
   tags?: Array<{ id: number; name: string; slug: string }>;
   images?: WcProductImageRaw[];
@@ -131,6 +143,7 @@ interface MappedCategory {
 
 interface CachedCatalogPayload {
   fetchedAt: number;
+  source: 'wc-v3' | 'wc-store-v1';
   products: MappedProduct[];
   categories: MappedCategory[];
 }
@@ -259,48 +272,50 @@ async function fetchWooPage<T>(
   return { data, totalPages };
 }
 
-async function fetchAllWooCategories(
-  creds: { key: string; secret: string }
-): Promise<WcCategoryRaw[]> {
-  const collected: WcCategoryRaw[] = [];
-  let page = 1;
-  let totalPages = 1;
+async function fetchPublicStorePage<T>(
+  endpoint: string,
+  params: Record<string, string | number>
+): Promise<{ data: T; totalPages: number }> {
+  const cleanEndpoint = endpoint.replace(/^\/+/, '');
+  const baseUrl = new URL(cleanEndpoint, WOO_STORE_BASE_URL);
+  for (const [k, v] of Object.entries(params)) {
+    baseUrl.searchParams.set(k, String(v));
+  }
 
-  do {
-    const res = await fetchWooPage<WcCategoryRaw[]>(
-      'products/categories',
-      { per_page: 100, page },
-      creds
-    );
-    if (Array.isArray(res.data)) {
-      collected.push(...res.data);
-    }
-    totalPages = res.totalPages;
-    page += 1;
-  } while (page <= totalPages && page <= 10);
+  const response = await fetch(baseUrl.toString(), {
+    method: 'GET',
+    headers: {
+      Accept: 'application/json',
+      'User-Agent': 'FiftyDollarShop-Storefront/1.0',
+    },
+  });
 
-  return collected;
+  if (!response.ok) {
+    throw new Error(`WooCommerce Store API responded with HTTP ${response.status}`);
+  }
+
+  const totalPagesHeader = response.headers.get('x-wp-totalpages');
+  const totalPages = Math.max(1, Number(totalPagesHeader) || 1);
+  const data = (await response.json()) as T;
+  return { data, totalPages };
 }
 
-async function fetchAllWooProducts(
-  creds: { key: string; secret: string }
-): Promise<WcProductRaw[]> {
-  const collected: WcProductRaw[] = [];
+async function fetchPaginated<T>(
+  fetcher: (page: number) => Promise<{ data: T[]; totalPages: number }>,
+  maxPages: number
+): Promise<T[]> {
+  const collected: T[] = [];
   let page = 1;
   let totalPages = 1;
 
   do {
-    const res = await fetchWooPage<WcProductRaw[]>(
-      'products',
-      { per_page: 100, page },
-      creds
-    );
+    const res = await fetcher(page);
     if (Array.isArray(res.data)) {
       collected.push(...res.data);
     }
     totalPages = res.totalPages;
     page += 1;
-  } while (page <= totalPages && page <= 20);
+  } while (page <= totalPages && page <= maxPages);
 
   return collected;
 }
@@ -318,9 +333,11 @@ function mapWooProduct(raw: WcProductRaw): MappedProduct {
     .map((c) => (c.slug ?? '').trim().toLowerCase())
     .filter(Boolean);
 
-  const primaryCategory = categoryNames[0] ?? 'Curated Gifts';
+  const primaryCategory = categoryNames[0] ?? 'Uncategorized';
   const normalizedCategories =
     categoryNames.length > 0 ? categoryNames : [primaryCategory];
+  const normalizedSlugs =
+    categorySlugs.length > 0 ? categorySlugs : ['uncategorized'];
 
   const galleryImages = (Array.isArray(raw.images) ? raw.images : [])
     .map((img) => sanitizeImageUrl(img?.src))
@@ -331,11 +348,19 @@ function mapWooProduct(raw: WcProductRaw): MappedProduct {
 
   const shortDesc = stripHtmlCleanly(raw.short_description);
   const fullDesc = stripHtmlCleanly(raw.description);
-  const description = fullDesc || shortDesc || `${name} — Studio curated edition priced at $50.00 flat.`;
-  const tagline = shortDesc || (description.length > 130 ? `${description.slice(0, 127).trim()}...` : description);
+  const description =
+    fullDesc || shortDesc || `${name} — Studio curated edition priced at $50.00 flat.`;
+  const tagline =
+    shortDesc ||
+    (description.length > 130 ? `${description.slice(0, 127).trim()}...` : description);
 
   // Enforce $50 flat price rule on all products
-  const parsedRegular = Number(raw.regular_price);
+  let parsedRegular = Number(raw.regular_price);
+  if ((!Number.isFinite(parsedRegular) || parsedRegular <= 0) && raw.prices?.regular_price) {
+    const minorUnit = Number(raw.prices.currency_minor_unit ?? 2);
+    const divisor = Math.pow(10, Number.isFinite(minorUnit) ? minorUnit : 2);
+    parsedRegular = Number(raw.prices.regular_price) / divisor;
+  }
   const compareAtPrice =
     Number.isFinite(parsedRegular) && parsedRegular > FLAT_PRICE_USD
       ? parsedRegular
@@ -343,11 +368,18 @@ function mapWooProduct(raw: WcProductRaw): MappedProduct {
 
   const avgRating = Number(raw.average_rating);
   const rating = Number.isFinite(avgRating) && avgRating > 0 ? avgRating : 5.0;
-  const reviewCount = Number.isFinite(raw.rating_count) && (raw.rating_count ?? 0) > 0 ? (raw.rating_count as number) : 0;
+  const rawReviews = raw.rating_count ?? raw.review_count ?? 0;
+  const reviewCount = Number.isFinite(rawReviews) && rawReviews > 0 ? rawReviews : 0;
 
   const tags = (Array.isArray(raw.tags) ? raw.tags : [])
     .map((t) => decodeHtmlEntities((t.name ?? '').trim()))
     .filter(Boolean);
+
+  const isOutOfStock =
+    raw.stock_status === 'outofstock' || raw.is_in_stock === false;
+  const isLowStock =
+    raw.stock_status === 'low_stock' ||
+    (typeof raw.low_stock_remaining === 'number' && raw.low_stock_remaining > 0);
 
   const specs: Array<{ label: string; value: string }> = [
     { label: 'Studio Price', value: '$50.00 Flat' },
@@ -355,7 +387,7 @@ function mapWooProduct(raw: WcProductRaw): MappedProduct {
     { label: 'SKU', value: sku },
     {
       label: 'Availability',
-      value: raw.stock_status === 'outofstock' ? 'Out of Stock' : 'In Stock',
+      value: isOutOfStock ? 'Out of Stock' : 'In Stock',
     },
   ];
 
@@ -364,7 +396,9 @@ function mapWooProduct(raw: WcProductRaw): MappedProduct {
       const label = decodeHtmlEntities((attr.name ?? '').trim());
       const value = Array.isArray(attr.options)
         ? attr.options.map((o) => decodeHtmlEntities(String(o))).join(', ')
-        : '';
+        : Array.isArray(attr.terms)
+          ? attr.terms.map((t) => decodeHtmlEntities(String(t?.name ?? ''))).filter(Boolean).join(', ')
+          : '';
       if (label && value) {
         specs.push({ label, value });
       }
@@ -380,14 +414,14 @@ function mapWooProduct(raw: WcProductRaw): MappedProduct {
     tagline,
     category: primaryCategory,
     categories: normalizedCategories,
-    categorySlugs,
+    categorySlugs: normalizedSlugs,
     colorFamily: 'Navy',
     colorHex: '#0047B3',
     formatLabel: normalizedCategories[0] ?? 'Standard',
     tags,
     price: FLAT_PRICE_USD,
     compareAtPrice,
-    statusLabel: raw.stock_status === 'low_stock' ? 'Limited Run' : 'In Stock',
+    statusLabel: isLowStock ? 'Limited Run' : 'In Stock',
     rating,
     reviewCount,
     image: primaryImage,
@@ -397,7 +431,7 @@ function mapWooProduct(raw: WcProductRaw): MappedProduct {
     craftStory:
       'Every edition in the Fifty Dollar Shop catalog is priced strictly at $50.00 flat with free shipping and direct workshop sourcing.',
     highlights: [
-      `Flat studio release price: $50.00`,
+      'Flat studio release price: $50.00',
       `Category: ${normalizedCategories.join(', ')}`,
       `Direct verified release (SKU ${sku})`,
     ],
@@ -432,18 +466,19 @@ function mapWooCategories(
     const isUncategorized =
       cat.slug?.toLowerCase() === 'uncategorized' ||
       cleanName.toLowerCase() === 'uncategorized';
+    if (isUncategorized) return false;
     const matchingCount = mappedProducts.filter(
       (p) =>
         p.categories.some((c) => c.toLowerCase() === cleanName.toLowerCase()) ||
         p.categorySlugs.includes((cat.slug ?? '').toLowerCase())
     ).length;
-    if (isUncategorized && matchingCount === 0) return false;
     return (cat.count ?? 0) > 0 || matchingCount > 0;
   });
 
   const mapped: MappedCategory[] = filtered.map((cat) => {
     const cleanName = decodeHtmlEntities((cat.name ?? '').trim());
-    const cleanSlug = (cat.slug ?? '').trim() || cleanName.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+    const cleanSlug =
+      (cat.slug ?? '').trim() || cleanName.toLowerCase().replace(/[^a-z0-9]+/g, '-');
     const firstProductInCat = mappedProducts.find(
       (p) =>
         p.categories.some((c) => c.toLowerCase() === cleanName.toLowerCase()) ||
@@ -455,8 +490,7 @@ function mapWooCategories(
         p.categorySlugs.includes(cleanSlug.toLowerCase())
     ).length;
 
-    const image =
-      sanitizeImageUrl(cat.image?.src) || firstProductInCat?.image || '';
+    const image = sanitizeImageUrl(cat.image?.src) || firstProductInCat?.image || '';
     const desc =
       stripHtmlCleanly(cat.description) ||
       `Explore all ${cleanName} studio releases priced strictly at $50.00 flat.`;
@@ -491,20 +525,64 @@ async function fetchLiveCatalog(forceRefresh = false): Promise<CachedCatalogPayl
     return catalogCache;
   }
 
+  let rawCategories: WcCategoryRaw[] = [];
+  let rawProducts: WcProductRaw[] = [];
+  let source: 'wc-v3' | 'wc-store-v1' = 'wc-store-v1';
+
   const creds = getWooCredentials();
-  if (!creds) {
-    const err = new Error(
-      'WOOCOMMERCE_API_KEY and WOOCOMMERCE_API_SECRET are not set in environment Secrets.'
-    ) as Error & { statusCode?: number; missingCredentials?: boolean };
-    err.statusCode = 503;
-    err.missingCredentials = true;
-    throw err;
+  if (creds) {
+    try {
+      const [cats, prods] = await Promise.all([
+        fetchPaginated(
+          (page) =>
+            fetchWooPage<WcCategoryRaw[]>(
+              'products/categories',
+              { per_page: 100, page },
+              creds
+            ),
+          10
+        ),
+        fetchPaginated(
+          (page) =>
+            fetchWooPage<WcProductRaw[]>('products', { per_page: 100, page }, creds),
+          20
+        ),
+      ]);
+      rawCategories = cats;
+      rawProducts = prods;
+      source = 'wc-v3';
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Unknown error';
+      console.warn(
+        '[woocommerce] wc/v3 authenticated fetch failed, falling back to live Store REST API:',
+        message
+      );
+    }
   }
 
-  const [rawCategories, rawProducts] = await Promise.all([
-    fetchAllWooCategories(creds),
-    fetchAllWooProducts(creds),
-  ]);
+  if (rawProducts.length === 0) {
+    const [cats, prods] = await Promise.all([
+      fetchPaginated(
+        (page) =>
+          fetchPublicStorePage<WcCategoryRaw[]>('products/categories', {
+            per_page: 100,
+            page,
+          }),
+        10
+      ),
+      fetchPaginated(
+        (page) =>
+          fetchPublicStorePage<WcProductRaw[]>('products', {
+            per_page: 100,
+            page,
+          }),
+        20
+      ),
+    ]);
+    rawCategories = cats;
+    rawProducts = prods;
+    source = 'wc-store-v1';
+  }
 
   const publishedProducts = rawProducts.filter(
     (p) => !p.status || p.status === 'publish'
@@ -514,6 +592,7 @@ async function fetchLiveCatalog(forceRefresh = false): Promise<CachedCatalogPayl
 
   const payload: CachedCatalogPayload = {
     fetchedAt: now,
+    source,
     products,
     categories,
   };
@@ -530,6 +609,7 @@ async function startServer() {
     res.json({
       ok: true,
       woocommerceConfigured: configured,
+      fallbackStoreApi: true,
     });
   });
 
@@ -540,23 +620,18 @@ async function startServer() {
       res.setHeader('Cache-Control', 'no-store');
       res.json({
         ok: true,
+        source: catalog.source,
         fetchedAt: catalog.fetchedAt,
         products: catalog.products,
         categories: catalog.categories,
       });
     } catch (err) {
-      const errorObj = err as Error & {
-        statusCode?: number;
-        missingCredentials?: boolean;
-      };
-      const status = errorObj.statusCode ?? 502;
+      const errorObj = err as Error;
       console.error('[woocommerce] catalog fetch error:', errorObj.message);
-      res.status(status).json({
+      res.status(502).json({
         ok: false,
-        missingCredentials: Boolean(errorObj.missingCredentials),
-        error: errorObj.missingCredentials
-          ? 'WooCommerce API credentials (WOOCOMMERCE_API_KEY / WOOCOMMERCE_API_SECRET) are not configured in Secrets.'
-          : 'Unable to fetch live catalog from WooCommerce right now.',
+        missingCredentials: !getWooCredentials(),
+        error: 'Unable to fetch live catalog from WooCommerce right now.',
         products: [],
         categories: [],
       });
