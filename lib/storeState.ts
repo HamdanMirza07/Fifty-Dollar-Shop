@@ -1,6 +1,6 @@
 import fs from 'fs';
 import path from 'path';
-import { sanitizeText } from './security.ts';
+import { getWritableStudioDataDir, sanitizeText } from './security.ts';
 
 export type StoreCurrencyCode = 'USD' | 'EUR' | 'GBP' | 'CAD' | 'AUD' | 'PKR';
 export type PaymentMethodOption = 'Stripe' | 'Cash on Delivery' | 'Bank Transfer';
@@ -26,6 +26,17 @@ export interface BankTransferDetails {
   instructions: string;
 }
 
+export interface MetaShopConfig {
+  catalogId: string;
+  commerceAccountId: string;
+  businessId: string;
+  pageId: string;
+  domain: string;
+  lastSyncedAt: string;
+  lastSyncedCount: number;
+  lastSyncMessage: string;
+}
+
 export interface ServerStoreSettings {
   storeName: string;
   supportEmail: string;
@@ -39,6 +50,7 @@ export interface ServerStoreSettings {
   bankTransferDetails: BankTransferDetails;
   socialLinks: SocialLinksMap;
   heroProductIds: string[];
+  metaShop: MetaShopConfig;
 }
 
 export interface ServerOrderItem {
@@ -102,6 +114,17 @@ export const DEFAULT_SOCIAL_LINKS: SocialLinksMap = {
   },
 };
 
+export const DEFAULT_META_SHOP_CONFIG: MetaShopConfig = {
+  catalogId: '1751592613818',
+  commerceAccountId: '4141932032773226',
+  businessId: '1835760214231245',
+  pageId: '1396885723515497',
+  domain: 'fiftydollarshop.com',
+  lastSyncedAt: '',
+  lastSyncedCount: 0,
+  lastSyncMessage: '',
+};
+
 export const DEFAULT_SERVER_STORE_SETTINGS: ServerStoreSettings = {
   storeName: 'Fifty Dollar Shop',
   supportEmail: 'contact@fiftydollarshop.com',
@@ -121,6 +144,7 @@ export const DEFAULT_SERVER_STORE_SETTINGS: ServerStoreSettings = {
   },
   socialLinks: DEFAULT_SOCIAL_LINKS,
   heroProductIds: [],
+  metaShop: DEFAULT_META_SHOP_CONFIG,
 };
 
 const VALID_CURRENCIES: StoreCurrencyCode[] = ['USD', 'EUR', 'GBP', 'CAD', 'AUD', 'PKR'];
@@ -128,8 +152,9 @@ const VALID_METHODS: PaymentMethodOption[] = ['Stripe', 'Cash on Delivery', 'Ban
 const VALID_STATUSES: OrderStatus[] = ['Processing', 'Dispatched', 'Delivered'];
 const SOCIAL_PLATFORMS: SocialPlatformId[] = ['instagram', 'facebook', 'tiktok', 'youtube'];
 
-const DATA_DIR = path.resolve(process.cwd(), '.studio-data');
-const STATE_FILE = path.join(DATA_DIR, 'store-state.json');
+function getStateFile(): string {
+  return path.join(getWritableStudioDataDir(), 'store-state.json');
+}
 
 interface PersistedState {
   settings: ServerStoreSettings;
@@ -172,11 +197,29 @@ function sanitizeStripeLinkUrl(raw: unknown): string {
   return '';
 }
 
+function sanitizeNumericMetaId(raw: unknown, fallback: string): string {
+  if (typeof raw !== 'string') return fallback;
+  const digits = raw.trim();
+  if (/^\d{5,30}$/.test(digits)) return digits;
+  return digits === '' ? '' : fallback;
+}
+
+function sanitizeDomainHost(raw: unknown, fallback: string): string {
+  if (typeof raw !== 'string') return fallback;
+  let host = raw.trim().toLowerCase();
+  host = host.replace(/^https?:\/\//i, '').split('/')[0].split(':')[0];
+  if (/^[a-z0-9][a-z0-9.-]*\.[a-z]{2,}$/.test(host) && host.length <= 120) {
+    return host;
+  }
+  return fallback;
+}
+
 function loadState(): PersistedState {
   if (memoryState) return memoryState;
   try {
-    if (fs.existsSync(STATE_FILE)) {
-      const parsed = JSON.parse(fs.readFileSync(STATE_FILE, 'utf8')) as Partial<PersistedState>;
+    const file = getStateFile();
+    if (fs.existsSync(file)) {
+      const parsed = JSON.parse(fs.readFileSync(file, 'utf8')) as Partial<PersistedState>;
       memoryState = {
         settings: sanitizeStoreSettings(parsed?.settings ?? {}, DEFAULT_SERVER_STORE_SETTINGS),
         orders: Array.isArray(parsed?.orders) ? parsed.orders : [],
@@ -196,10 +239,7 @@ function loadState(): PersistedState {
 function saveState(state: PersistedState): void {
   memoryState = state;
   try {
-    if (!fs.existsSync(DATA_DIR)) {
-      fs.mkdirSync(DATA_DIR, { recursive: true, mode: 0o700 });
-    }
-    fs.writeFileSync(STATE_FILE, JSON.stringify(state, null, 2), {
+    fs.writeFileSync(getStateFile(), JSON.stringify(state, null, 2), {
       encoding: 'utf8',
       mode: 0o600,
     });
@@ -349,6 +389,35 @@ export function sanitizeStoreSettings(
     ).slice(0, 24);
   }
 
+  const baseMeta = base.metaShop ?? DEFAULT_META_SHOP_CONFIG;
+  const rawMeta =
+    input.metaShop && typeof input.metaShop === 'object'
+      ? (input.metaShop as Record<string, unknown>)
+      : {};
+
+  const metaShop: MetaShopConfig = {
+    catalogId: sanitizeNumericMetaId(rawMeta.catalogId, baseMeta.catalogId),
+    commerceAccountId: sanitizeNumericMetaId(
+      rawMeta.commerceAccountId,
+      baseMeta.commerceAccountId
+    ),
+    businessId: sanitizeNumericMetaId(rawMeta.businessId, baseMeta.businessId),
+    pageId: sanitizeNumericMetaId(rawMeta.pageId, baseMeta.pageId),
+    domain: sanitizeDomainHost(rawMeta.domain, baseMeta.domain),
+    lastSyncedAt:
+      typeof rawMeta.lastSyncedAt === 'string'
+        ? sanitizeText(rawMeta.lastSyncedAt, 40)
+        : baseMeta.lastSyncedAt,
+    lastSyncedCount:
+      Number.isFinite(Number(rawMeta.lastSyncedCount)) && Number(rawMeta.lastSyncedCount) >= 0
+        ? Math.round(Number(rawMeta.lastSyncedCount))
+        : baseMeta.lastSyncedCount,
+    lastSyncMessage:
+      typeof rawMeta.lastSyncMessage === 'string'
+        ? sanitizeText(rawMeta.lastSyncMessage, 240)
+        : baseMeta.lastSyncMessage,
+  };
+
   return {
     storeName,
     supportEmail,
@@ -362,6 +431,7 @@ export function sanitizeStoreSettings(
     bankTransferDetails,
     socialLinks,
     heroProductIds,
+    metaShop,
   };
 }
 

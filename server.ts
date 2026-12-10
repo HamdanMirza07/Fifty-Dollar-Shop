@@ -31,6 +31,11 @@ import {
   verifyStripeCheckoutSession,
   verifyStripeSecretConnection,
 } from './lib/paymentCheckout.ts';
+import {
+  buildMetaProductXmlFeed,
+  syncLiveCatalogToMetaShop,
+  verifyMetaCatalogConnection,
+} from './lib/metaCatalog.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -104,6 +109,7 @@ async function startServer() {
       ok: true,
       woocommerceConfigured: flags.woocommerceConfigured,
       stripeConfigured: flags.stripeConfigured,
+      metaConfigured: flags.metaConfigured,
       fallbackStoreApi: true,
     });
   });
@@ -134,6 +140,21 @@ async function startServer() {
     }
   });
 
+  // Public Meta Commerce Scheduled XML Product Feed (strictly non-secret catalog fields)
+  app.get('/api/meta/feed', async (_req: Request, res: Response) => {
+    try {
+      const xml = await buildMetaProductXmlFeed();
+      res.setHeader('Content-Type', 'application/xml; charset=utf-8');
+      res.setHeader('Cache-Control', 'public, max-age=300');
+      res.status(200).send(xml);
+    } catch {
+      res.status(502).json({
+        ok: false,
+        error: 'Unable to build Meta product feed right now.',
+      });
+    }
+  });
+
   // Public store & payment display settings (never leaks any secret keys)
   app.get('/api/payment/methods', (_req: Request, res: Response) => {
     const settings = getServerStoreSettings();
@@ -146,6 +167,7 @@ async function startServer() {
         stripeConfigured: envFlags.stripeConfigured,
         stripeLinkConfigured: Boolean(settings.stripePaymentLinkUrl),
         woocommerceWriteConfigured: envFlags.woocommerceConfigured,
+        metaConfigured: envFlags.metaConfigured,
       },
     });
   });
@@ -332,6 +354,29 @@ async function startServer() {
     const result = await verifyStripeSecretConnection();
     res.setHeader('Cache-Control', 'no-store');
     res.json({ ok: true, ...result });
+  });
+
+  app.post('/api/admin/meta/verify', requireAdmin, async (req: Request, res: Response) => {
+    const overrideId =
+      typeof req.body?.catalogId === 'string' ? req.body.catalogId : undefined;
+    const result = await verifyMetaCatalogConnection(overrideId);
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ ok: true, ...result });
+  });
+
+  app.post('/api/admin/meta/sync', requireAdmin, async (_req: Request, res: Response) => {
+    try {
+      const result = await syncLiveCatalogToMetaShop();
+      res.setHeader('Cache-Control', 'no-store');
+      res.status(result.ok ? 200 : 400).json(result);
+    } catch {
+      res.status(500).json({
+        ok: false,
+        syncedCount: 0,
+        catalogId: '',
+        message: 'Unexpected error while syncing catalog to Meta Shop.',
+      });
+    }
   });
 
   app.get('/api/admin/settings', requireAdmin, (_req: Request, res: Response) => {

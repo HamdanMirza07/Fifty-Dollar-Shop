@@ -5,11 +5,14 @@ import {
   ArrowRight,
   BookOpen,
   Building2,
+  Check,
   CheckCircle2,
+  Copy,
   CreditCard,
   Download,
   ExternalLink,
   FileSpreadsheet,
+  Globe,
   ImagePlus,
   KeyRound,
   Lock,
@@ -47,7 +50,16 @@ import {
   type BlogPost,
 } from '../data/blogs';
 
-type AdminTab = 'products' | 'categories' | 'blogs' | 'orders' | 'settings' | 'security';
+type AdminTab =
+  | 'products'
+  | 'categories'
+  | 'blogs'
+  | 'orders'
+  | 'payments'
+  | 'socials'
+  | 'meta'
+  | 'settings'
+  | 'security';
 
 async function readImageAsCompactDataUrl(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -109,6 +121,8 @@ export function AdminPage() {
     saveStoreSettings,
     toggleHeroProduct,
     verifyStripeConnection,
+    verifyMetaConnection,
+    syncMetaCatalog,
     refreshOrders,
     updateOrderStatus,
     deleteOrder,
@@ -141,12 +155,23 @@ export function AdminPage() {
     currency?: string;
     error?: string;
   } | null>(null);
+  const [metaChecking, setMetaChecking] = useState(false);
+  const [metaSyncing, setMetaSyncing] = useState(false);
+  const [metaResult, setMetaResult] = useState<{
+    ok: boolean;
+    text: string;
+    errors?: string[];
+  } | null>(null);
+  const [feedCopied, setFeedCopied] = useState(false);
   const [activeTab, setActiveTab] = useState<AdminTab>(() => {
     const paramTab = searchParams.get('tab');
     if (
       paramTab === 'blogs' ||
       paramTab === 'categories' ||
       paramTab === 'orders' ||
+      paramTab === 'payments' ||
+      paramTab === 'socials' ||
+      paramTab === 'meta' ||
       paramTab === 'settings' ||
       paramTab === 'security'
     ) {
@@ -162,6 +187,9 @@ export function AdminPage() {
       paramTab === 'products' ||
       paramTab === 'categories' ||
       paramTab === 'orders' ||
+      paramTab === 'payments' ||
+      paramTab === 'socials' ||
+      paramTab === 'meta' ||
       paramTab === 'settings' ||
       paramTab === 'security'
     ) {
@@ -774,11 +802,14 @@ export function AdminPage() {
           <div className="mt-8 flex flex-wrap items-center gap-2 border-b border-slate-200 pb-4">
             {[
               { id: 'products' as const, label: `Products (${products.length})`, icon: Package },
+              { id: 'payments' as const, label: 'Stripe & Payments', icon: CreditCard },
+              { id: 'socials' as const, label: 'Social Links', icon: Share2 },
+              { id: 'meta' as const, label: 'Meta Shop Sync', icon: Globe },
               { id: 'categories' as const, label: `Categories (${categories.length})`, icon: Store },
               { id: 'blogs' as const, label: `Blogs & CSV (${blogs.length})`, icon: BookOpen },
               { id: 'orders' as const, label: `Orders (${orders.length})`, icon: ShoppingBag },
-              { id: 'settings' as const, label: 'Store Settings', icon: Settings },
-              { id: 'security' as const, label: 'Security & Backup', icon: Shield },
+              { id: 'settings' as const, label: 'Store Info', icon: Settings },
+              { id: 'security' as const, label: 'Security', icon: Shield },
             ].map((tab) => {
               const Icon = tab.icon;
               const active = activeTab === tab.id;
@@ -786,7 +817,10 @@ export function AdminPage() {
                 <button
                   key={tab.id}
                   type="button"
-                  onClick={() => setActiveTab(tab.id)}
+                  onClick={() => {
+                    setSettingsMsg(null);
+                    setActiveTab(tab.id);
+                  }}
                   className={`inline-flex min-h-[42px] items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition-colors ${
                     active
                       ? 'bg-[#0047B3] text-white shadow-sm'
@@ -1513,18 +1547,18 @@ export function AdminPage() {
               </div>
             )}
 
-            {activeTab === 'settings' && (
+            {activeTab === 'payments' && (
               <div className="space-y-6">
                 <div>
                   <h2 className="font-display text-xl font-bold text-slate-950">
-                    Store &amp; Payment Method Settings
+                    Stripe &amp; Checkout Payment Methods
                   </h2>
                   <p className="text-xs text-slate-500">
-                    Configure enabled checkout payment methods, shipping policy, bank remittance info, and view server-side Secret gateway health.
+                    Manage Stripe Checkout, Cash on Delivery, Direct Bank Transfer, and inspect server Secret health.
                   </p>
                 </div>
 
-                {/* Read-only Gateway Secret Status (never shows or edits actual secrets) */}
+                {/* Read-only Gateway Secret Status */}
                 <div className="rounded-3xl border border-slate-200/90 bg-white p-6 shadow-xs sm:p-8">
                   <div className="flex items-start gap-3">
                     <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700">
@@ -1535,7 +1569,7 @@ export function AdminPage() {
                         Server-Side Gateway Keys &amp; Zero-Leak Protection
                       </h3>
                       <p className="mt-0.5 text-xs text-slate-500">
-                        All secret keys reside exclusively on the server via Secrets environment variables (<code className="font-mono">STRIPE_SECRET_KEY</code>, <code className="font-mono">WOOCOMMERCE_API_KEY</code>, <code className="font-mono">WOOCOMMERCE_API_SECRET</code>, <code className="font-mono">ADMIN_PASSWORD</code>). They are never sent to the browser or stored in code.
+                        Private keys live strictly on the server via Secrets (<code className="font-mono">STRIPE_SECRET_KEY</code>, <code className="font-mono">WOOCOMMERCE_API_KEY</code>, <code className="font-mono">WOOCOMMERCE_API_SECRET</code>). They are never sent to the browser.
                       </p>
                     </div>
                   </div>
@@ -1543,13 +1577,25 @@ export function AdminPage() {
                   <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
                     <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4">
                       <span className="text-[11px] font-semibold text-slate-500">
-                        Stripe Card Gateway
+                        Stripe Checkout Secret
                       </span>
                       <p className="mt-1 font-display text-sm font-bold text-slate-950">
                         {gatewayStatus.stripeConfigured ? (
                           <span className="text-emerald-700">Connected via Secret</span>
                         ) : (
-                          <span className="text-amber-700">Studio Mode (No Secret Key)</span>
+                          <span className="text-amber-700">Add STRIPE_SECRET_KEY in Secrets</span>
+                        )}
+                      </p>
+                    </div>
+                    <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4">
+                      <span className="text-[11px] font-semibold text-slate-500">
+                        Public Stripe Link
+                      </span>
+                      <p className="mt-1 font-display text-sm font-bold text-slate-950">
+                        {storeSettings.stripePaymentLinkUrl ? (
+                          <span className="text-emerald-700">Configured</span>
+                        ) : (
+                          <span className="text-slate-500">Optional (Not Set)</span>
                         )}
                       </p>
                     </div>
@@ -1563,14 +1609,6 @@ export function AdminPage() {
                         ) : (
                           <span className="text-amber-700">Read-Only Store Sync</span>
                         )}
-                      </p>
-                    </div>
-                    <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4">
-                      <span className="text-[11px] font-semibold text-slate-500">
-                        Checkout Price Lock
-                      </span>
-                      <p className="mt-1 font-display text-sm font-bold text-emerald-700">
-                        Server Verified ($50 Flat)
                       </p>
                     </div>
                     <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4">
@@ -1592,17 +1630,11 @@ export function AdminPage() {
                       setSettingsSaving(true);
                       try {
                         const res = await saveStoreSettings();
-                        if (res.ok) {
-                          setSettingsMsg({
-                            ok: true,
-                            text: 'Store and payment settings saved securely on the server.',
-                          });
-                        } else {
-                          setSettingsMsg({
-                            ok: false,
-                            text: res.error ?? 'Failed to save settings.',
-                          });
-                        }
+                        setSettingsMsg(
+                          res.ok
+                            ? { ok: true, text: 'Stripe & payment settings saved on server.' }
+                            : { ok: false, text: res.error ?? 'Failed to save payment settings.' }
+                        );
                       } finally {
                         setSettingsSaving(false);
                       }
@@ -1622,81 +1654,7 @@ export function AdminPage() {
                       </div>
                     )}
 
-                    <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
-                      <div>
-                        <label className="block text-xs font-semibold text-slate-700">
-                          Store Name
-                        </label>
-                        <input
-                          type="text"
-                          value={storeSettings.storeName}
-                          onChange={(e) => updateStoreSettings({ storeName: e.target.value })}
-                          className="mt-1.5 min-h-[42px] w-full rounded-xl border border-slate-300 px-3.5 text-sm text-slate-900 focus:border-[#0047B3] focus:outline-none"
-                        />
-                      </div>
-                      <div>
-                        <label className="block text-xs font-semibold text-slate-700">
-                          Support Email
-                        </label>
-                        <input
-                          type="email"
-                          value={storeSettings.supportEmail}
-                          onChange={(e) => updateStoreSettings({ supportEmail: e.target.value })}
-                          className="mt-1.5 min-h-[42px] w-full rounded-xl border border-slate-300 px-3.5 text-sm text-slate-900 focus:border-[#0047B3] focus:outline-none"
-                        />
-                      </div>
-                    </div>
-
-                    <div className="grid grid-cols-1 gap-6 sm:grid-cols-3">
-                      <div>
-                        <label className="block text-xs font-semibold text-slate-700">
-                          Default Store Currency
-                        </label>
-                        <select
-                          value={storeSettings.defaultCurrency}
-                          onChange={(e) => updateStoreSettings({ defaultCurrency: e.target.value as StoreSettings['defaultCurrency'] })}
-                          className="mt-1.5 min-h-[42px] w-full rounded-xl border border-slate-300 bg-white px-3.5 text-sm text-slate-900 focus:border-[#0047B3] focus:outline-none"
-                        >
-                          <option value="USD">USD ($)</option>
-                          <option value="EUR">EUR (€)</option>
-                          <option value="GBP">GBP (£)</option>
-                          <option value="CAD">CAD (C$)</option>
-                          <option value="AUD">AUD (A$)</option>
-                          <option value="PKR">PKR (Rs)</option>
-                        </select>
-                      </div>
-
-                      <div>
-                        <label className="block text-xs font-semibold text-slate-700">
-                          Free Shipping Threshold ($)
-                        </label>
-                        <input
-                          type="number"
-                          min={0}
-                          step={10}
-                          value={storeSettings.freeShippingThreshold}
-                          onChange={(e) => updateStoreSettings({ freeShippingThreshold: Number(e.target.value) || 0 })}
-                          className="mt-1.5 min-h-[42px] w-full rounded-xl border border-slate-300 px-3.5 text-sm text-slate-900 focus:border-[#0047B3] focus:outline-none"
-                        />
-                      </div>
-
-                      <div>
-                        <label className="block text-xs font-semibold text-slate-700">
-                          Flat Shipping Fee ($)
-                        </label>
-                        <input
-                          type="number"
-                          min={0}
-                          step={1}
-                          value={storeSettings.flatShippingFee}
-                          onChange={(e) => updateStoreSettings({ flatShippingFee: Number(e.target.value) || 0 })}
-                          className="mt-1.5 min-h-[42px] w-full rounded-xl border border-slate-300 px-3.5 text-sm text-slate-900 focus:border-[#0047B3] focus:outline-none"
-                        />
-                      </div>
-                    </div>
-
-                    {/* Enabled Payment Methods */}
-                    <div className="border-t border-slate-100 pt-6">
+                    <div>
                       <span className="block text-sm font-bold text-slate-950">
                         Enabled Payment Methods at Checkout
                       </span>
@@ -1768,10 +1726,10 @@ export function AdminPage() {
                         <div>
                           <h4 className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#021B4D]">
                             <CreditCard className="h-4 w-4 text-[#0047B3]" />
-                            <span>Stripe Gateway Access</span>
+                            <span>Stripe Gateway Controls</span>
                           </h4>
                           <p className="mt-0.5 text-[11px] text-slate-600">
-                            Dynamic Stripe Checkout Sessions use your server <code className="font-mono">STRIPE_SECRET_KEY</code> Secret automatically (never entered or exposed in browser UI). Optionally attach a public Stripe Payment Link fallback below.
+                            Dynamic Stripe Checkout Sessions use <code className="font-mono">STRIPE_SECRET_KEY</code> from Secrets automatically. Optionally enter a public Stripe Payment Link URL below.
                           </p>
                         </div>
                         <button
@@ -1805,12 +1763,12 @@ export function AdminPage() {
                           {stripeVerifyResult.connected ? (
                             <span>
                               Stripe API verified ({stripeVerifyResult.livemode ? 'Live Mode' : 'Test Mode'}
-                              {stripeVerifyResult.currency ? ` · Default currency: ${stripeVerifyResult.currency}` : ''}).
+                              {stripeVerifyResult.currency ? ` · Currency: ${stripeVerifyResult.currency}` : ''}).
                             </span>
                           ) : (
                             <span>
                               {stripeVerifyResult.error ??
-                                'STRIPE_SECRET_KEY is not configured in server Secrets yet. You can set a public Stripe Payment Link URL below or add STRIPE_SECRET_KEY in Secrets.'}
+                                'STRIPE_SECRET_KEY is not configured in server Secrets yet.'}
                             </span>
                           )}
                         </div>
@@ -1849,20 +1807,17 @@ export function AdminPage() {
                       </div>
                     </div>
 
-                    {/* Method Configuration Fields (Zero Secrets) */}
-                    <div className="grid grid-cols-1 gap-6 border-t border-slate-100 pt-6 md:grid-cols-1">
-                      <div>
-                        <label className="block text-xs font-semibold text-slate-700">
-                          Cash on Delivery Instructions
-                        </label>
-                        <input
-                          type="text"
-                          value={storeSettings.codInstructions}
-                          onChange={(e) => updateStoreSettings({ codInstructions: e.target.value })}
-                          placeholder="Pay in cash upon courier arrival at your doorstep."
-                          className="mt-1.5 min-h-[42px] w-full rounded-xl border border-slate-300 px-3.5 text-sm text-slate-900 focus:border-[#0047B3] focus:outline-none"
-                        />
-                      </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700">
+                        Cash on Delivery Instructions
+                      </label>
+                      <input
+                        type="text"
+                        value={storeSettings.codInstructions}
+                        onChange={(e) => updateStoreSettings({ codInstructions: e.target.value })}
+                        placeholder="Pay in cash upon courier arrival at your doorstep."
+                        className="mt-1.5 min-h-[42px] w-full rounded-xl border border-slate-300 px-3.5 text-sm text-slate-900 focus:border-[#0047B3] focus:outline-none"
+                      />
                     </div>
 
                     {storeSettings.acceptedPaymentMethods.includes('Bank Transfer') && (
@@ -1872,7 +1827,7 @@ export function AdminPage() {
                             Public Bank Transfer Remittance Info (Safe Non-Secret Display Only)
                           </h4>
                           <p className="mt-0.5 text-[11px] text-slate-500">
-                            Displayed only on customer receipts when Bank Transfer is selected. Never enter private API secrets here.
+                            Displayed only on customer receipts when Bank Transfer is selected.
                           </p>
                         </div>
 
@@ -1972,119 +1927,646 @@ export function AdminPage() {
                       </div>
                     )}
 
-                    {/* Social Media Links Manager (Conditional Visibility on Storefront) */}
-                    <div className="space-y-4 border-t border-slate-100 pt-6">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div>
-                          <h4 className="flex items-center gap-2 text-sm font-bold text-slate-950">
-                            <Share2 className="h-4 w-4 text-[#0047B3]" />
-                            <span>Social Media Links</span>
-                          </h4>
-                          <p className="mt-0.5 text-xs text-slate-500">
-                            Add a profile URL for any platform you want shown on the storefront. Platforms left empty are completely hidden.
-                          </p>
-                        </div>
+                    <div className="border-t border-slate-100 pt-5">
+                      <button
+                        type="submit"
+                        disabled={settingsSaving}
+                        className="inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-[#0047B3] px-6 py-2.5 text-xs font-bold text-white transition-colors hover:bg-[#00358A] disabled:opacity-60"
+                      >
+                        <CheckCircle2 className="h-4 w-4" />
+                        <span>{settingsSaving ? 'Saving...' : 'Save Stripe & Payment Settings'}</span>
+                      </button>
+                    </div>
+                  </form>
+                </div>
+              </div>
+            )}
+
+            {activeTab === 'socials' && (
+              <div className="space-y-6">
+                <div>
+                  <h2 className="font-display text-xl font-bold text-slate-950">
+                    Social Media Links (Conditional Visibility)
+                  </h2>
+                  <p className="text-xs text-slate-500">
+                    Add a profile link URL for the social platforms you want displayed on the storefront and footer. Platforms with an empty URL remain completely hidden.
+                  </p>
+                </div>
+
+                <div className="rounded-3xl border border-slate-200/90 bg-white p-6 shadow-xs sm:p-8">
+                  <form
+                    onSubmit={async (e) => {
+                      e.preventDefault();
+                      setSettingsMsg(null);
+                      setSettingsSaving(true);
+                      try {
+                        const res = await saveStoreSettings();
+                        setSettingsMsg(
+                          res.ok
+                            ? { ok: true, text: 'Social links updated on storefront and footer.' }
+                            : { ok: false, text: res.error ?? 'Failed to save social links.' }
+                        );
+                      } finally {
+                        setSettingsSaving(false);
+                      }
+                    }}
+                    className="space-y-6"
+                  >
+                    {settingsMsg && (
+                      <div
+                        role="alert"
+                        className={`rounded-xl p-3.5 text-xs font-medium ${
+                          settingsMsg.ok
+                            ? 'border border-emerald-200 bg-emerald-50 text-emerald-800'
+                            : 'border border-red-200 bg-red-50 text-red-700'
+                        }`}
+                      >
+                        {settingsMsg.text}
                       </div>
+                    )}
 
-                      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                        {(
-                          [
-                            { id: 'instagram', label: 'Instagram', placeholder: 'https://instagram.com/yourhandle' },
-                            { id: 'facebook', label: 'Facebook', placeholder: 'https://facebook.com/yourpage' },
-                            { id: 'tiktok', label: 'TikTok', placeholder: 'https://tiktok.com/@yourhandle' },
-                            { id: 'youtube', label: 'YouTube', placeholder: 'https://youtube.com/@yourchannel' },
-                          ] as { id: SocialPlatformId; label: string; placeholder: string }[]
-                        ).map((platform) => {
-                          const entry = storeSettings.socialLinks[platform.id];
-                          const hasLink = entry.url.trim().length > 0;
-                          const updateSocialField = (field: keyof typeof entry, value: string) => {
-                            updateStoreSettings({
-                              socialLinks: {
-                                ...storeSettings.socialLinks,
-                                [platform.id]: {
-                                  ...entry,
-                                  [field]: value,
-                                },
+                    <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                      {(
+                        [
+                          { id: 'instagram', label: 'Instagram', placeholder: 'https://instagram.com/yourhandle' },
+                          { id: 'facebook', label: 'Facebook', placeholder: 'https://facebook.com/yourpage' },
+                          { id: 'tiktok', label: 'TikTok', placeholder: 'https://tiktok.com/@yourhandle' },
+                          { id: 'youtube', label: 'YouTube', placeholder: 'https://youtube.com/@yourchannel' },
+                        ] as { id: SocialPlatformId; label: string; placeholder: string }[]
+                      ).map((platform) => {
+                        const entry = storeSettings.socialLinks[platform.id];
+                        const hasLink = entry.url.trim().length > 0;
+                        const updateSocialField = (field: keyof typeof entry, value: string) => {
+                          updateStoreSettings({
+                            socialLinks: {
+                              ...storeSettings.socialLinks,
+                              [platform.id]: {
+                                ...entry,
+                                [field]: value,
                               },
-                            });
-                          };
+                            },
+                          });
+                        };
 
-                          return (
-                            <div
-                              key={platform.id}
-                              className={`space-y-3 rounded-2xl border p-4 ${
-                                hasLink
-                                  ? 'border-emerald-200 bg-emerald-50/25'
-                                  : 'border-slate-200 bg-slate-50/50'
-                              }`}
-                            >
-                              <div className="flex items-center justify-between">
-                                <span className="font-display text-sm font-bold text-slate-950">
-                                  {platform.label}
-                                </span>
-                                <span
-                                  className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider ${
-                                    hasLink
-                                      ? 'bg-emerald-100 text-emerald-800'
-                                      : 'bg-slate-200 text-slate-600'
-                                  }`}
-                                >
-                                  {hasLink ? 'Visible on Storefront' : 'Hidden'}
-                                </span>
-                              </div>
+                        return (
+                          <div
+                            key={platform.id}
+                            className={`space-y-3 rounded-2xl border p-5 ${
+                              hasLink
+                                ? 'border-emerald-200 bg-emerald-50/25'
+                                : 'border-slate-200 bg-slate-50/50'
+                            }`}
+                          >
+                            <div className="flex items-center justify-between">
+                              <span className="font-display text-base font-bold text-slate-950">
+                                {platform.label}
+                              </span>
+                              <span
+                                className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider ${
+                                  hasLink
+                                    ? 'bg-emerald-100 text-emerald-800'
+                                    : 'bg-slate-200 text-slate-600'
+                                }`}
+                              >
+                                {hasLink ? 'Visible on Storefront' : 'Hidden'}
+                              </span>
+                            </div>
 
+                            <div>
+                              <label className="block text-xs font-semibold text-slate-700">
+                                Profile Link URL (Leave empty to hide)
+                              </label>
+                              <input
+                                type="url"
+                                value={entry.url}
+                                onChange={(e) => updateSocialField('url', e.target.value)}
+                                placeholder={platform.placeholder}
+                                className="mt-1 min-h-[40px] w-full rounded-xl border border-slate-300 bg-white px-3 text-xs text-slate-900 focus:border-[#0047B3] focus:outline-none"
+                              />
+                            </div>
+
+                            <div className="grid grid-cols-2 gap-3">
                               <div>
                                 <label className="block text-[11px] font-semibold text-slate-700">
-                                  Profile Link URL (Leave empty to hide)
-                                </label>
-                                <input
-                                  type="url"
-                                  value={entry.url}
-                                  onChange={(e) => updateSocialField('url', e.target.value)}
-                                  placeholder={platform.placeholder}
-                                  className="mt-1 min-h-[38px] w-full rounded-xl border border-slate-300 bg-white px-3 text-xs text-slate-900 focus:border-[#0047B3] focus:outline-none"
-                                />
-                              </div>
-
-                              <div className="grid grid-cols-2 gap-2.5">
-                                <div>
-                                  <label className="block text-[11px] font-semibold text-slate-700">
-                                    Handle / Name
-                                  </label>
-                                  <input
-                                    type="text"
-                                    value={entry.handle}
-                                    onChange={(e) => updateSocialField('handle', e.target.value)}
-                                    className="mt-1 min-h-[36px] w-full rounded-xl border border-slate-300 bg-white px-3 text-xs text-slate-900 focus:border-[#0047B3] focus:outline-none"
-                                  />
-                                </div>
-                                <div>
-                                  <label className="block text-[11px] font-semibold text-slate-700">
-                                    Followers Label
-                                  </label>
-                                  <input
-                                    type="text"
-                                    value={entry.followers}
-                                    onChange={(e) => updateSocialField('followers', e.target.value)}
-                                    className="mt-1 min-h-[36px] w-full rounded-xl border border-slate-300 bg-white px-3 text-xs text-slate-900 focus:border-[#0047B3] focus:outline-none"
-                                  />
-                                </div>
-                              </div>
-
-                              <div>
-                                <label className="block text-[11px] font-semibold text-slate-700">
-                                  Short Bio / Tagline
+                                  Handle / Name
                                 </label>
                                 <input
                                   type="text"
-                                  value={entry.tagline}
-                                  onChange={(e) => updateSocialField('tagline', e.target.value)}
-                                  className="mt-1 min-h-[36px] w-full rounded-xl border border-slate-300 bg-white px-3 text-xs text-slate-900 focus:border-[#0047B3] focus:outline-none"
+                                  value={entry.handle}
+                                  onChange={(e) => updateSocialField('handle', e.target.value)}
+                                  className="mt-1 min-h-[38px] w-full rounded-xl border border-slate-300 bg-white px-3 text-xs text-slate-900 focus:border-[#0047B3] focus:outline-none"
+                                />
+                              </div>
+                              <div>
+                                <label className="block text-[11px] font-semibold text-slate-700">
+                                  Followers Label
+                                </label>
+                                <input
+                                  type="text"
+                                  value={entry.followers}
+                                  onChange={(e) => updateSocialField('followers', e.target.value)}
+                                  className="mt-1 min-h-[38px] w-full rounded-xl border border-slate-300 bg-white px-3 text-xs text-slate-900 focus:border-[#0047B3] focus:outline-none"
                                 />
                               </div>
                             </div>
+
+                            <div>
+                              <label className="block text-[11px] font-semibold text-slate-700">
+                                Short Bio / Tagline
+                              </label>
+                              <input
+                                type="text"
+                                value={entry.tagline}
+                                onChange={(e) => updateSocialField('tagline', e.target.value)}
+                                className="mt-1 min-h-[38px] w-full rounded-xl border border-slate-300 bg-white px-3 text-xs text-slate-900 focus:border-[#0047B3] focus:outline-none"
+                              />
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+
+                    <div className="border-t border-slate-100 pt-5">
+                      <button
+                        type="submit"
+                        disabled={settingsSaving}
+                        className="inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-[#0047B3] px-6 py-2.5 text-xs font-bold text-white transition-colors hover:bg-[#00358A] disabled:opacity-60"
+                      >
+                        <CheckCircle2 className="h-4 w-4" />
+                        <span>{settingsSaving ? 'Saving...' : 'Save Social Links'}</span>
+                      </button>
+                    </div>
+                  </form>
+                </div>
+              </div>
+            )}
+
+            {activeTab === 'meta' && (
+              <div className="space-y-6">
+                <div>
+                  <h2 className="font-display text-xl font-bold text-slate-950">
+                    Meta Shop &amp; Commerce Catalog Sync
+                  </h2>
+                  <p className="text-xs text-slate-500">
+                    Sync all live WooCommerce products ($50.00 USD) directly to your Meta Commerce Catalog via Graph API or Scheduled XML Product Feed.
+                  </p>
+                </div>
+
+                {/* Connection Status & Actions Banner */}
+                <div className="rounded-3xl border border-slate-200/90 bg-white p-6 shadow-xs sm:p-8">
+                  <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+                    <div className="flex items-start gap-3">
+                      <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#EEF4FF] text-[#0047B3]">
+                        <Globe className="h-5 w-5" />
+                      </span>
+                      <div>
+                        <h3 className="font-display text-base font-bold text-slate-950">
+                          Meta Graph API Secret (<code className="font-mono text-[#0047B3]">META_ACCESS_TOKEN</code>)
+                        </h3>
+                        <p className="mt-0.5 text-xs text-slate-500">
+                          {gatewayStatus.metaConfigured
+                            ? 'META_ACCESS_TOKEN is securely active in server Secrets.'
+                            : 'Add META_ACCESS_TOKEN in server Secrets to enable direct one-click Catalog API sync. No access token is ever stored in browser code.'}
+                        </p>
+                      </div>
+                    </div>
+
+                    <span
+                      className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1 font-mono text-[11px] font-bold uppercase ${
+                        gatewayStatus.metaConfigured
+                          ? 'bg-emerald-100 text-emerald-800'
+                          : 'bg-amber-100 text-amber-800'
+                      }`}
+                    >
+                      {gatewayStatus.metaConfigured ? 'Token Connected' : 'Secret Needed'}
+                    </span>
+                  </div>
+
+                  <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-3">
+                    <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4">
+                      <span className="text-[11px] font-semibold text-slate-500">Catalog Products</span>
+                      <p className="mt-1 font-mono text-lg font-bold text-slate-950">
+                        {products.length} Ready ($50 USD)
+                      </p>
+                    </div>
+                    <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4">
+                      <span className="text-[11px] font-semibold text-slate-500">Last Sync Count</span>
+                      <p className="mt-1 font-mono text-lg font-bold text-[#0047B3]">
+                        {storeSettings.metaShop.lastSyncedCount > 0
+                          ? `${storeSettings.metaShop.lastSyncedCount} Synced`
+                          : 'Not Run Yet'}
+                      </p>
+                    </div>
+                    <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4">
+                      <span className="text-[11px] font-semibold text-slate-500">Storefront Domain</span>
+                      <p className="mt-1 font-mono text-sm font-bold text-slate-950">
+                        https://{storeSettings.metaShop.domain}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="mt-5 flex flex-wrap items-center gap-3">
+                    <button
+                      type="button"
+                      disabled={metaChecking}
+                      onClick={async () => {
+                        setMetaChecking(true);
+                        setMetaResult(null);
+                        try {
+                          await saveStoreSettings();
+                          const res = await verifyMetaConnection(storeSettings.metaShop.catalogId);
+                          setMetaResult(
+                            res.connected
+                              ? {
+                                  ok: true,
+                                  text: `Connected to Meta Catalog "${res.catalogName ?? res.catalogId}" (${res.productCount ?? 0} items currently in Meta).`,
+                                }
+                              : {
+                                  ok: false,
+                                  text: res.error ?? 'Failed to verify Meta Catalog connection.',
+                                }
                           );
-                        })}
+                        } finally {
+                          setMetaChecking(false);
+                        }
+                      }}
+                      className="inline-flex min-h-[40px] items-center gap-2 rounded-xl border border-[#0047B3] bg-white px-4 py-2 text-xs font-bold text-[#0047B3] transition-colors hover:bg-[#EEF4FF] disabled:opacity-60"
+                    >
+                      <RefreshCw className={`h-3.5 w-3.5 ${metaChecking ? 'animate-spin' : ''}`} />
+                      <span>{metaChecking ? 'Checking Catalog...' : 'Test Meta Catalog Connection'}</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      disabled={metaSyncing}
+                      onClick={async () => {
+                        setMetaSyncing(true);
+                        setMetaResult(null);
+                        try {
+                          await saveStoreSettings();
+                          const res = await syncMetaCatalog();
+                          setMetaResult({
+                            ok: res.ok,
+                            text: res.message,
+                            errors: res.validationErrors,
+                          });
+                        } finally {
+                          setMetaSyncing(false);
+                        }
+                      }}
+                      className="inline-flex min-h-[40px] items-center gap-2 rounded-xl bg-[#0047B3] px-5 py-2 text-xs font-bold text-white transition-colors hover:bg-[#00358A] disabled:opacity-60"
+                    >
+                      <Upload className={`h-3.5 w-3.5 ${metaSyncing ? 'animate-bounce' : ''}`} />
+                      <span>
+                        {metaSyncing
+                          ? 'Syncing to Meta Shop...'
+                          : `Sync All ${products.length} Products to Meta Shop`}
+                      </span>
+                    </button>
+                  </div>
+
+                  {metaResult && (
+                    <div
+                      role="status"
+                      className={`mt-4 rounded-xl border p-3.5 text-xs font-medium ${
+                        metaResult.ok
+                          ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
+                          : 'border-amber-200 bg-amber-50 text-amber-900'
+                      }`}
+                    >
+                      <p>{metaResult.text}</p>
+                      {metaResult.errors && metaResult.errors.length > 0 && (
+                        <ul className="mt-2 list-disc space-y-1 pl-4 text-[11px]">
+                          {metaResult.errors.map((err, i) => (
+                            <li key={i}>{err}</li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
+                  )}
+                </div>
+
+                {/* Meta Business & Catalog IDs Form */}
+                <div className="rounded-3xl border border-slate-200/90 bg-white p-6 shadow-xs sm:p-8">
+                  <form
+                    onSubmit={async (e) => {
+                      e.preventDefault();
+                      setSettingsMsg(null);
+                      setSettingsSaving(true);
+                      try {
+                        const res = await saveStoreSettings();
+                        setSettingsMsg(
+                          res.ok
+                            ? { ok: true, text: 'Meta Shop IDs & domain saved on the server.' }
+                            : { ok: false, text: res.error ?? 'Failed to save Meta Shop IDs.' }
+                        );
+                      } finally {
+                        setSettingsSaving(false);
+                      }
+                    }}
+                    className="space-y-5"
+                  >
+                    {settingsMsg && (
+                      <div
+                        role="alert"
+                        className={`rounded-xl p-3.5 text-xs font-medium ${
+                          settingsMsg.ok
+                            ? 'border border-emerald-200 bg-emerald-50 text-emerald-800'
+                            : 'border border-red-200 bg-red-50 text-red-700'
+                        }`}
+                      >
+                        {settingsMsg.text}
+                      </div>
+                    )}
+
+                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-700">
+                          Meta Catalog ID
+                        </label>
+                        <input
+                          type="text"
+                          value={storeSettings.metaShop.catalogId}
+                          onChange={(e) =>
+                            updateStoreSettings({
+                              metaShop: { ...storeSettings.metaShop, catalogId: e.target.value },
+                            })
+                          }
+                          className="mt-1.5 min-h-[42px] w-full rounded-xl border border-slate-300 px-3.5 font-mono text-sm text-slate-900 focus:border-[#0047B3] focus:outline-none"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-700">
+                          Commerce Account ID
+                        </label>
+                        <input
+                          type="text"
+                          value={storeSettings.metaShop.commerceAccountId}
+                          onChange={(e) =>
+                            updateStoreSettings({
+                              metaShop: {
+                                ...storeSettings.metaShop,
+                                commerceAccountId: e.target.value,
+                              },
+                            })
+                          }
+                          className="mt-1.5 min-h-[42px] w-full rounded-xl border border-slate-300 px-3.5 font-mono text-sm text-slate-900 focus:border-[#0047B3] focus:outline-none"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-700">
+                          Meta Business ID
+                        </label>
+                        <input
+                          type="text"
+                          value={storeSettings.metaShop.businessId}
+                          onChange={(e) =>
+                            updateStoreSettings({
+                              metaShop: { ...storeSettings.metaShop, businessId: e.target.value },
+                            })
+                          }
+                          className="mt-1.5 min-h-[42px] w-full rounded-xl border border-slate-300 px-3.5 font-mono text-sm text-slate-900 focus:border-[#0047B3] focus:outline-none"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-700">
+                          Facebook Page ID
+                        </label>
+                        <input
+                          type="text"
+                          value={storeSettings.metaShop.pageId}
+                          onChange={(e) =>
+                            updateStoreSettings({
+                              metaShop: { ...storeSettings.metaShop, pageId: e.target.value },
+                            })
+                          }
+                          className="mt-1.5 min-h-[42px] w-full rounded-xl border border-slate-300 px-3.5 font-mono text-sm text-slate-900 focus:border-[#0047B3] focus:outline-none"
+                        />
+                      </div>
+
+                      <div className="sm:col-span-2">
+                        <label className="block text-xs font-semibold text-slate-700">
+                          Store Domain
+                        </label>
+                        <input
+                          type="text"
+                          value={storeSettings.metaShop.domain}
+                          onChange={(e) =>
+                            updateStoreSettings({
+                              metaShop: { ...storeSettings.metaShop, domain: e.target.value },
+                            })
+                          }
+                          placeholder="fiftydollarshop.com"
+                          className="mt-1.5 min-h-[42px] w-full rounded-xl border border-slate-300 px-3.5 font-mono text-sm text-slate-900 focus:border-[#0047B3] focus:outline-none"
+                        />
+                      </div>
+                    </div>
+
+                    {/* Scheduled Feed URL for Meta Commerce Manager */}
+                    <div className="rounded-2xl border border-slate-200 bg-[#F8FAFD] p-4">
+                      <span className="block text-xs font-bold text-slate-900">
+                        Scheduled Data Feed URL (For Meta Commerce Manager Auto-Sync)
+                      </span>
+                      <p className="mt-0.5 text-[11px] text-slate-500">
+                        You can also paste this XML RSS feed URL inside Meta Commerce Manager → Catalog → Data Sources → Scheduled Feed:
+                      </p>
+                      <div className="mt-2.5 flex flex-wrap items-center gap-2">
+                        <code className="flex-1 rounded-xl border border-slate-200 bg-white px-3 py-2 font-mono text-xs text-[#0047B3]">
+                          https://{storeSettings.metaShop.domain}/api/meta/feed
+                        </code>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const url = `https://${storeSettings.metaShop.domain}/api/meta/feed`;
+                            void navigator.clipboard?.writeText(url);
+                            setFeedCopied(true);
+                            window.setTimeout(() => setFeedCopied(false), 1800);
+                          }}
+                          className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:border-[#0047B3] hover:text-[#0047B3]"
+                        >
+                          {feedCopied ? <Check className="h-3.5 w-3.5 text-emerald-600" /> : <Copy className="h-3.5 w-3.5" />}
+                          <span>{feedCopied ? 'Copied' : 'Copy URL'}</span>
+                        </button>
+                        <a
+                          href="/api/meta/feed"
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-[#0047B3] hover:border-[#0047B3]"
+                        >
+                          <span>Preview XML</span>
+                          <ExternalLink className="h-3.5 w-3.5" />
+                        </a>
+                      </div>
+                    </div>
+
+                    <div className="border-t border-slate-100 pt-4">
+                      <button
+                        type="submit"
+                        disabled={settingsSaving}
+                        className="inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-[#0047B3] px-6 py-2.5 text-xs font-bold text-white transition-colors hover:bg-[#00358A] disabled:opacity-60"
+                      >
+                        <CheckCircle2 className="h-4 w-4" />
+                        <span>{settingsSaving ? 'Saving...' : 'Save Meta Shop Details'}</span>
+                      </button>
+                    </div>
+                  </form>
+                </div>
+              </div>
+            )}
+
+            {activeTab === 'settings' && (
+              <div className="space-y-6">
+                <div className="flex flex-wrap items-center justify-between gap-4">
+                  <div>
+                    <h2 className="font-display text-xl font-bold text-slate-950">
+                      General Store Info &amp; Shipping Policy
+                    </h2>
+                    <p className="text-xs text-slate-500">
+                      Manage store name, support email, base currency, and shipping policy. Use the dedicated tabs above for Stripe, Social Links, and Meta Shop.
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab('payments')}
+                      className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-[#0047B3] hover:border-[#0047B3]"
+                    >
+                      Stripe &amp; Payments →
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab('socials')}
+                      className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-[#0047B3] hover:border-[#0047B3]"
+                    >
+                      Social Links →
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab('meta')}
+                      className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-[#0047B3] hover:border-[#0047B3]"
+                    >
+                      Meta Shop Sync →
+                    </button>
+                  </div>
+                </div>
+
+                <div className="rounded-3xl border border-slate-200/90 bg-white p-6 shadow-xs sm:p-8">
+                  <form
+                    onSubmit={async (e) => {
+                      e.preventDefault();
+                      setSettingsMsg(null);
+                      setSettingsSaving(true);
+                      try {
+                        const res = await saveStoreSettings();
+                        setSettingsMsg(
+                          res.ok
+                            ? { ok: true, text: 'Store details saved securely on the server.' }
+                            : { ok: false, text: res.error ?? 'Failed to save settings.' }
+                        );
+                      } finally {
+                        setSettingsSaving(false);
+                      }
+                    }}
+                    className="space-y-6"
+                  >
+                    {settingsMsg && (
+                      <div
+                        role="alert"
+                        className={`rounded-xl p-3.5 text-xs font-medium ${
+                          settingsMsg.ok
+                            ? 'border border-emerald-200 bg-emerald-50 text-emerald-800'
+                            : 'border border-red-200 bg-red-50 text-red-700'
+                        }`}
+                      >
+                        {settingsMsg.text}
+                      </div>
+                    )}
+
+                    <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-700">
+                          Store Name
+                        </label>
+                        <input
+                          type="text"
+                          value={storeSettings.storeName}
+                          onChange={(e) => updateStoreSettings({ storeName: e.target.value })}
+                          className="mt-1.5 min-h-[42px] w-full rounded-xl border border-slate-300 px-3.5 text-sm text-slate-900 focus:border-[#0047B3] focus:outline-none"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-700">
+                          Support Email
+                        </label>
+                        <input
+                          type="email"
+                          value={storeSettings.supportEmail}
+                          onChange={(e) => updateStoreSettings({ supportEmail: e.target.value })}
+                          className="mt-1.5 min-h-[42px] w-full rounded-xl border border-slate-300 px-3.5 text-sm text-slate-900 focus:border-[#0047B3] focus:outline-none"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 gap-6 sm:grid-cols-3">
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-700">
+                          Default Store Currency
+                        </label>
+                        <select
+                          value={storeSettings.defaultCurrency}
+                          onChange={(e) =>
+                            updateStoreSettings({
+                              defaultCurrency: e.target.value as StoreSettings['defaultCurrency'],
+                            })
+                          }
+                          className="mt-1.5 min-h-[42px] w-full rounded-xl border border-slate-300 bg-white px-3.5 text-sm text-slate-900 focus:border-[#0047B3] focus:outline-none"
+                        >
+                          <option value="USD">USD ($)</option>
+                          <option value="EUR">EUR (€)</option>
+                          <option value="GBP">GBP (£)</option>
+                          <option value="CAD">CAD (C$)</option>
+                          <option value="AUD">AUD (A$)</option>
+                          <option value="PKR">PKR (Rs)</option>
+                        </select>
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-700">
+                          Free Shipping Threshold ($)
+                        </label>
+                        <input
+                          type="number"
+                          min={0}
+                          step={10}
+                          value={storeSettings.freeShippingThreshold}
+                          onChange={(e) =>
+                            updateStoreSettings({
+                              freeShippingThreshold: Number(e.target.value) || 0,
+                            })
+                          }
+                          className="mt-1.5 min-h-[42px] w-full rounded-xl border border-slate-300 px-3.5 text-sm text-slate-900 focus:border-[#0047B3] focus:outline-none"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-700">
+                          Flat Shipping Fee ($)
+                        </label>
+                        <input
+                          type="number"
+                          min={0}
+                          step={1}
+                          value={storeSettings.flatShippingFee}
+                          onChange={(e) =>
+                            updateStoreSettings({
+                              flatShippingFee: Number(e.target.value) || 0,
+                            })
+                          }
+                          className="mt-1.5 min-h-[42px] w-full rounded-xl border border-slate-300 px-3.5 text-sm text-slate-900 focus:border-[#0047B3] focus:outline-none"
+                        />
                       </div>
                     </div>
 
@@ -2095,11 +2577,7 @@ export function AdminPage() {
                         className="inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-[#0047B3] px-6 py-2.5 text-xs font-bold text-white transition-colors hover:bg-[#00358A] disabled:opacity-60"
                       >
                         <CheckCircle2 className="h-4 w-4" />
-                        <span>
-                          {settingsSaving
-                            ? 'Saving Settings...'
-                            : 'Save Store, Stripe & Social Settings'}
-                        </span>
+                        <span>{settingsSaving ? 'Saving Settings...' : 'Save Store Info'}</span>
                       </button>
                     </div>
                   </form>
@@ -2200,6 +2678,12 @@ export function AdminPage() {
                           <span>Stripe Checkout Secret Key</span>
                           <span className="font-mono font-bold text-slate-900">
                             {securityStatus?.stripeConfigured ? 'Set in Secrets' : 'Not Configured'}
+                          </span>
+                        </li>
+                        <li className="flex items-center justify-between">
+                          <span>Meta Access Token (META_ACCESS_TOKEN)</span>
+                          <span className="font-mono font-bold text-slate-900">
+                            {securityStatus?.metaConfigured ? 'Set in Secrets' : 'Not Configured'}
                           </span>
                         </li>
                         <li className="flex items-center justify-between">

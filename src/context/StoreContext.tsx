@@ -43,6 +43,17 @@ export interface BankTransferDetails {
   instructions: string;
 }
 
+export interface MetaShopConfig {
+  catalogId: string;
+  commerceAccountId: string;
+  businessId: string;
+  pageId: string;
+  domain: string;
+  lastSyncedAt: string;
+  lastSyncedCount: number;
+  lastSyncMessage: string;
+}
+
 export interface StoreSettings {
   storeName: string;
   supportEmail: string;
@@ -56,17 +67,20 @@ export interface StoreSettings {
   bankTransferDetails: BankTransferDetails;
   socialLinks: SocialLinksMap;
   heroProductIds: string[];
+  metaShop: MetaShopConfig;
 }
 
 export interface GatewayStatusFlags {
   stripeConfigured: boolean;
   stripeLinkConfigured?: boolean;
   woocommerceWriteConfigured: boolean;
+  metaConfigured?: boolean;
 }
 
 export interface SecurityStatusFlags {
   woocommerceConfigured: boolean;
   stripeConfigured: boolean;
+  metaConfigured?: boolean;
   adminEnvConfigured: boolean;
   sessionSecretConfigured: boolean;
   needsSetup: boolean;
@@ -143,6 +157,17 @@ export const DEFAULT_SOCIAL_LINKS: SocialLinksMap = {
   },
 };
 
+export const DEFAULT_META_SHOP_CONFIG: MetaShopConfig = {
+  catalogId: '1751592613818',
+  commerceAccountId: '4141932032773226',
+  businessId: '1835760214231245',
+  pageId: '1396885723515497',
+  domain: 'fiftydollarshop.com',
+  lastSyncedAt: '',
+  lastSyncedCount: 0,
+  lastSyncMessage: '',
+};
+
 export const DEFAULT_STORE_SETTINGS: StoreSettings = {
   storeName: 'Fifty Dollar Shop',
   supportEmail: 'contact@fiftydollarshop.com',
@@ -162,6 +187,7 @@ export const DEFAULT_STORE_SETTINGS: StoreSettings = {
   },
   socialLinks: DEFAULT_SOCIAL_LINKS,
   heroProductIds: [],
+  metaShop: DEFAULT_META_SHOP_CONFIG,
 };
 
 export function slugifyValue(text: string): string {
@@ -220,7 +246,7 @@ interface StoreContextValue {
   addCategory: (category: CategoryDefinition) => void;
   updateCategory: (originalId: string, updated: CategoryDefinition) => void;
   deleteCategory: (categoryId: string, removeLinkedProducts?: boolean) => void;
-  // Store, Stripe, Socials & Hero Settings
+  // Store, Stripe, Socials, Hero & Meta Shop Settings
   updateStoreSettings: (patch: Partial<StoreSettings>) => void;
   saveStoreSettings: (overrideSettings?: StoreSettings) => Promise<{ ok: boolean; error?: string }>;
   toggleHeroProduct: (productId: string) => Promise<{ ok: boolean; error?: string }>;
@@ -229,6 +255,21 @@ interface StoreContextValue {
     livemode?: boolean;
     currency?: string;
     error?: string;
+  }>;
+  verifyMetaConnection: (overrideCatalogId?: string) => Promise<{
+    connected: boolean;
+    catalogId?: string;
+    catalogName?: string;
+    productCount?: number;
+    vertical?: string;
+    error?: string;
+  }>;
+  syncMetaCatalog: () => Promise<{
+    ok: boolean;
+    syncedCount: number;
+    catalogId: string;
+    message: string;
+    validationErrors?: string[];
   }>;
   // Orders & Analytics
   refreshOrders: () => Promise<void>;
@@ -260,6 +301,16 @@ interface StoreContextValue {
 }
 
 const StoreContext = createContext<StoreContextValue | null>(null);
+
+async function safeParseJson<T>(res: Response): Promise<T | null> {
+  try {
+    const text = await res.text();
+    if (!text) return null;
+    return JSON.parse(text) as T;
+  } catch {
+    return null;
+  }
+}
 
 function readJsonStorage<T>(key: string, fallback: T): T {
   try {
@@ -334,6 +385,10 @@ function mergeSettingsSafely(
     },
     socialLinks,
     heroProductIds,
+    metaShop: {
+      ...base.metaShop,
+      ...(incoming.metaShop ?? {}),
+    },
   };
 }
 
@@ -359,6 +414,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     stripeConfigured: false,
     stripeLinkConfigured: false,
     woocommerceWriteConfigured: false,
+    metaConfigured: false,
   });
 
   const [orders, setOrders] = useState<StoreOrder[]>([]);
@@ -469,6 +525,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           setSecurityStatus({
             woocommerceConfigured: Boolean(data.woocommerceConfigured),
             stripeConfigured: Boolean(data.stripeConfigured),
+            metaConfigured: Boolean(data.metaConfigured),
             adminEnvConfigured: Boolean(data.adminEnvConfigured),
             sessionSecretConfigured: Boolean(data.sessionSecretConfigured),
             needsSetup: Boolean(data.needsSetup),
@@ -826,12 +883,18 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         method: 'POST',
         headers: { Authorization: `Bearer ${adminToken}` },
       });
-      const data = (await res.json()) as {
+      const data = await safeParseJson<{
         connected?: boolean;
         livemode?: boolean;
         currency?: string;
         error?: string;
-      };
+      }>(res);
+      if (!data) {
+        return {
+          connected: false,
+          error: `Stripe verification route returned HTTP ${res.status}.`,
+        };
+      }
       return {
         connected: Boolean(data.connected),
         livemode: data.livemode,
@@ -842,6 +905,108 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       return { connected: false, error: 'Network error contacting verification route.' };
     }
   }, [adminToken]);
+
+  const verifyMetaConnection = useCallback(
+    async (overrideCatalogId?: string) => {
+      if (!adminToken) {
+        return { connected: false, error: 'Admin session required.' };
+      }
+      try {
+        const res = await fetch('/api/admin/meta/verify', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${adminToken}`,
+          },
+          body: JSON.stringify(
+            overrideCatalogId ? { catalogId: overrideCatalogId } : {}
+          ),
+        });
+        const data = await safeParseJson<{
+          connected?: boolean;
+          catalogId?: string;
+          catalogName?: string;
+          productCount?: number;
+          vertical?: string;
+          error?: string;
+        }>(res);
+        if (!data) {
+          return {
+            connected: false,
+            error: `Meta verification route returned HTTP ${res.status}.`,
+          };
+        }
+        return {
+          connected: Boolean(data.connected),
+          catalogId: data.catalogId,
+          catalogName: data.catalogName,
+          productCount: data.productCount,
+          vertical: data.vertical,
+          error: data.error,
+        };
+      } catch {
+        return { connected: false, error: 'Network error contacting Meta verification route.' };
+      }
+    },
+    [adminToken]
+  );
+
+  const syncMetaCatalog = useCallback(async () => {
+    if (!adminToken) {
+      return {
+        ok: false,
+        syncedCount: 0,
+        catalogId: storeSettings.metaShop.catalogId,
+        message: 'Admin session required.',
+      };
+    }
+    try {
+      const res = await fetch('/api/admin/meta/sync', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${adminToken}` },
+      });
+      const data = await safeParseJson<{
+        ok?: boolean;
+        syncedCount?: number;
+        catalogId?: string;
+        message?: string;
+        validationErrors?: string[];
+      }>(res);
+      if (!data) {
+        return {
+          ok: false,
+          syncedCount: 0,
+          catalogId: storeSettings.metaShop.catalogId,
+          message: `Meta sync endpoint returned HTTP ${res.status}.`,
+        };
+      }
+      if (data.ok) {
+        setStoreSettings((prev) => ({
+          ...prev,
+          metaShop: {
+            ...prev.metaShop,
+            lastSyncedAt: new Date().toISOString(),
+            lastSyncedCount: data.syncedCount ?? prev.metaShop.lastSyncedCount,
+            lastSyncMessage: data.message ?? prev.metaShop.lastSyncMessage,
+          },
+        }));
+      }
+      return {
+        ok: Boolean(data.ok),
+        syncedCount: data.syncedCount ?? 0,
+        catalogId: data.catalogId ?? storeSettings.metaShop.catalogId,
+        message: data.message ?? 'Meta Shop sync finished.',
+        validationErrors: data.validationErrors,
+      };
+    } catch {
+      return {
+        ok: false,
+        syncedCount: 0,
+        catalogId: storeSettings.metaShop.catalogId,
+        message: 'Network error reaching Meta Shop sync server.',
+      };
+    }
+  }, [adminToken, storeSettings.metaShop.catalogId]);
 
   const updateOrderStatus = useCallback(
     async (orderNumber: string, status: OrderStatus) => {
@@ -892,7 +1057,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ password }),
       });
-      const data = (await res.json()) as { ok?: boolean; token?: string; error?: string };
+      const data = await safeParseJson<{ ok?: boolean; token?: string; error?: string }>(res);
+      if (!data) {
+        return {
+          ok: false,
+          error: `Authentication service unavailable (HTTP ${res.status}). Ensure backend API is deployed.`,
+        };
+      }
       if (!res.ok || !data.ok || !data.token) {
         return { ok: false, error: data.error ?? 'Unable to initialize admin password.' };
       }
@@ -911,7 +1082,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ password }),
       });
-      const data = (await res.json()) as { ok?: boolean; token?: string; error?: string };
+      const data = await safeParseJson<{ ok?: boolean; token?: string; error?: string }>(res);
+      if (!data) {
+        return {
+          ok: false,
+          error: `Authentication service unavailable (HTTP ${res.status}). Ensure backend API is deployed.`,
+        };
+      }
       if (!res.ok || !data.ok || !data.token) {
         return { ok: false, error: data.error ?? 'Incorrect administrator password.' };
       }
@@ -941,9 +1118,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           },
           body: JSON.stringify({ currentPassword, newPassword }),
         });
-        const data = (await res.json()) as { ok?: boolean; error?: string };
-        if (!res.ok || !data.ok) {
-          return { ok: false, error: data.error ?? 'Failed to update password.' };
+        const data = await safeParseJson<{ ok?: boolean; error?: string }>(res);
+        if (!data || !res.ok || !data.ok) {
+          return { ok: false, error: data?.error ?? 'Failed to update password.' };
         }
         return { ok: true };
       } catch {
@@ -1034,6 +1211,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     saveStoreSettings,
     toggleHeroProduct,
     verifyStripeConnection,
+    verifyMetaConnection,
+    syncMetaCatalog,
     refreshOrders,
     updateOrderStatus,
     deleteOrder,

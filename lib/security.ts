@@ -1,10 +1,43 @@
 import crypto from 'crypto';
 import fs from 'fs';
+import os from 'os';
 import path from 'path';
 
-const DATA_DIR = path.resolve(process.cwd(), '.studio-data');
-const ADMIN_CRED_FILE = path.join(DATA_DIR, 'admin-cred.json');
-const CUSTOMERS_FILE = path.join(DATA_DIR, 'customers.json');
+let resolvedDataDir: string | null = null;
+
+export function getWritableStudioDataDir(): string {
+  if (resolvedDataDir) return resolvedDataDir;
+  const preferred = path.resolve(process.cwd(), '.studio-data');
+  if (!process.env.VERCEL && !process.env.AWS_LAMBDA_FUNCTION_NAME) {
+    try {
+      if (!fs.existsSync(preferred)) {
+        fs.mkdirSync(preferred, { recursive: true, mode: 0o700 });
+      }
+      fs.accessSync(preferred, fs.constants.W_OK);
+      resolvedDataDir = preferred;
+      return resolvedDataDir;
+    } catch {
+      // Fallback to OS temp dir if workspace root is read-only
+    }
+  }
+  resolvedDataDir = path.join(os.tmpdir(), '.studio-data');
+  try {
+    if (!fs.existsSync(resolvedDataDir)) {
+      fs.mkdirSync(resolvedDataDir, { recursive: true, mode: 0o700 });
+    }
+  } catch {
+    // Ignore if ephemeral FS blocks mkdir
+  }
+  return resolvedDataDir;
+}
+
+function getAdminCredFile(): string {
+  return path.join(getWritableStudioDataDir(), 'admin-cred.json');
+}
+
+function getCustomersFile(): string {
+  return path.join(getWritableStudioDataDir(), 'customers.json');
+}
 
 const EPHEMERAL_SESSION_KEY = crypto.randomBytes(32);
 
@@ -169,21 +202,12 @@ interface AdminCredRecord {
 
 let memoryAdminCred: AdminCredRecord | null = null;
 
-function ensureDataDir(): void {
-  try {
-    if (!fs.existsSync(DATA_DIR)) {
-      fs.mkdirSync(DATA_DIR, { recursive: true, mode: 0o700 });
-    }
-  } catch {
-    // Ignore read-only filesystems (e.g. serverless environments)
-  }
-}
-
 function readAdminCred(): AdminCredRecord | null {
   if (memoryAdminCred) return memoryAdminCred;
   try {
-    if (fs.existsSync(ADMIN_CRED_FILE)) {
-      const raw = JSON.parse(fs.readFileSync(ADMIN_CRED_FILE, 'utf8')) as Partial<AdminCredRecord>;
+    const file = getAdminCredFile();
+    if (fs.existsSync(file)) {
+      const raw = JSON.parse(fs.readFileSync(file, 'utf8')) as Partial<AdminCredRecord>;
       if (raw && typeof raw.passwordHash === 'string' && raw.passwordHash.includes(':')) {
         memoryAdminCred = {
           passwordHash: raw.passwordHash,
@@ -200,9 +224,8 @@ function readAdminCred(): AdminCredRecord | null {
 
 function writeAdminCred(record: AdminCredRecord): void {
   memoryAdminCred = record;
-  ensureDataDir();
   try {
-    fs.writeFileSync(ADMIN_CRED_FILE, JSON.stringify(record, null, 2), {
+    fs.writeFileSync(getAdminCredFile(), JSON.stringify(record, null, 2), {
       encoding: 'utf8',
       mode: 0o600,
     });
@@ -299,8 +322,9 @@ let memoryCustomers: Record<string, CustomerRecord> | null = null;
 function readCustomers(): Record<string, CustomerRecord> {
   if (memoryCustomers) return memoryCustomers;
   try {
-    if (fs.existsSync(CUSTOMERS_FILE)) {
-      const parsed = JSON.parse(fs.readFileSync(CUSTOMERS_FILE, 'utf8'));
+    const file = getCustomersFile();
+    if (fs.existsSync(file)) {
+      const parsed = JSON.parse(fs.readFileSync(file, 'utf8'));
       if (parsed && typeof parsed === 'object') {
         memoryCustomers = parsed as Record<string, CustomerRecord>;
         return memoryCustomers;
@@ -315,9 +339,8 @@ function readCustomers(): Record<string, CustomerRecord> {
 
 function writeCustomers(map: Record<string, CustomerRecord>): void {
   memoryCustomers = map;
-  ensureDataDir();
   try {
-    fs.writeFileSync(CUSTOMERS_FILE, JSON.stringify(map, null, 2), {
+    fs.writeFileSync(getCustomersFile(), JSON.stringify(map, null, 2), {
       encoding: 'utf8',
       mode: 0o600,
     });
@@ -407,6 +430,7 @@ export function getEnvSecretStatus() {
         (process.env.WOOCOMMERCE_API_SECRET ?? '').trim()
     ),
     stripeConfigured: Boolean((process.env.STRIPE_SECRET_KEY ?? '').trim()),
+    metaConfigured: Boolean((process.env.META_ACCESS_TOKEN ?? '').trim()),
     adminEnvConfigured: Boolean((process.env.ADMIN_PASSWORD ?? '').trim()),
     sessionSecretConfigured: (process.env.SESSION_SECRET ?? '').trim().length >= 16,
   };

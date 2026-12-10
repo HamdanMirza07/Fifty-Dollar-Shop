@@ -18,6 +18,7 @@ export default function handler(_req: unknown, res: ServerlessRes) {
       stripeConfigured: envFlags.stripeConfigured,
       stripeLinkConfigured: Boolean(settings.stripePaymentLinkUrl),
       woocommerceWriteConfigured: envFlags.woocommerceConfigured,
+      metaConfigured: envFlags.metaConfigured,
     },
   });
 }
