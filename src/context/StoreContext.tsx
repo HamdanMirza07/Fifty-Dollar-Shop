@@ -52,6 +52,7 @@ export interface MetaShopConfig {
   lastSyncedAt: string;
   lastSyncedCount: number;
   lastSyncMessage: string;
+  syncedProductIds?: string[];
 }
 
 export interface StoreSettings {
@@ -988,6 +989,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             lastSyncedAt: new Date().toISOString(),
             lastSyncedCount: data.syncedCount ?? prev.metaShop.lastSyncedCount,
             lastSyncMessage: data.message ?? prev.metaShop.lastSyncMessage,
+            syncedProductIds: products.map((p) => p.id),
           },
         }));
       }

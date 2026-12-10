@@ -32,6 +32,7 @@ import {
 } from 'lucide-react';
 import {
   useStore,
+  productBelongsToCategory,
   type PaymentMethodOption,
   type SocialPlatformId,
   type StoreSettings,
@@ -933,99 +934,122 @@ export function AdminPage() {
                   </div>
                 )}
 
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                  {(heroFilterOnly
-                    ? products.filter((p) => storeSettings.heroProductIds.includes(p.id))
-                    : products
-                  ).map((p) => {
-                    const isHeroSelected = storeSettings.heroProductIds.includes(p.id);
+                                <div className="space-y-8">
+                  {Object.entries(
+                    categories.reduce((acc, cat) => {
+                      acc[cat.id] = {
+                        label: cat.label,
+                        items: (heroFilterOnly
+                          ? products.filter((p) => storeSettings.heroProductIds.includes(p.id))
+                          : products
+                        ).filter((p) => productBelongsToCategory(p, cat.id)),
+                      };
+                      return acc;
+                    }, {} as Record<string, { label: string; items: Product[] }>)
+                  ).map(([catIdKey, group]) => {
+                    if (group.items.length === 0) return null;
                     return (
-                    <div
-                      key={p.id}
-                      className={`flex flex-col justify-between overflow-hidden rounded-2xl border bg-white p-4 shadow-xs transition-shadow hover:shadow-md ${
-                        isHeroSelected ? 'border-[#0047B3] ring-1 ring-[#0047B3]/25' : 'border-slate-200/90'
-                      }`}
-                    >
-                      <div>
-                        <div className="flex items-start gap-3">
-                          <div className="relative h-16 w-20 shrink-0 overflow-hidden rounded-xl bg-slate-100">
-                            <ProductImage src={p.image} alt={p.name} title={p.name} className="h-full w-full object-cover" />
-                            {isHeroSelected && (
-                              <span className="absolute top-1 left-1 rounded bg-[#0047B3] px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase text-[#FFC20E]">
-                                Hero
-                              </span>
-                            )}
-                          </div>
-                          <div className="min-w-0 flex-1">
-                            <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-[#0047B3]">
-                              {p.category} · {p.sku}
-                            </span>
-                            <h3 className="mt-0.5 truncate font-display text-sm font-bold text-slate-950">
-                              {p.name}
-                            </h3>
-                            <div className="mt-1 flex items-baseline gap-2">
-                              <span className="font-mono text-sm font-bold text-slate-950 tabular-nums">
-                                {formatPrice(p.price)}
-                              </span>
-                              {p.compareAtPrice > p.price && (
-                                <span className="font-mono text-xs text-slate-400 line-through tabular-nums">
-                                  {formatPrice(p.compareAtPrice)}
-                                </span>
-                              )}
-                            </div>
-                          </div>
+                      <div key={catIdKey} className="space-y-4">
+                        <div className="flex items-center justify-between border-b border-slate-200 pb-2">
+                          <h3 className="font-display text-base font-bold text-slate-950">
+                            {group.label} <span className="font-mono text-xs font-normal text-slate-500">({group.items.length})</span>
+                          </h3>
                         </div>
-                      </div>
+                        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                          {group.items.map((p) => {
+                            const isHeroSelected = storeSettings.heroProductIds.includes(p.id);
+                            return (
+                              <div
+                                key={p.id}
+                                className={`flex flex-col justify-between overflow-hidden rounded-2xl border bg-white p-4 shadow-xs transition-shadow hover:shadow-md ${
+                                  isHeroSelected ? 'border-[#0047B3] ring-1 ring-[#0047B3]/25' : 'border-slate-200/90'
+                                }`}
+                              >
+                                <div>
+                                  <div className="flex items-start gap-3">
+                                    <div className="relative h-16 w-20 shrink-0 overflow-hidden rounded-xl bg-slate-100">
+                                      <ProductImage src={p.image} alt={p.name} title={p.name} className="h-full w-full object-cover" />
+                                      {isHeroSelected && (
+                                        <span className="absolute top-1 left-1 rounded bg-[#0047B3] px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase text-[#FFC20E]">
+                                          Hero
+                                        </span>
+                                      )}
+                                    </div>
+                                    <div className="min-w-0 flex-1">
+                                      <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-[#0047B3]">
+                                        {p.sku}
+                                      </span>
+                                      <h4 className="mt-0.5 truncate font-display text-sm font-bold text-slate-950">
+                                        {p.name}
+                                      </h4>
+                                      <div className="mt-1 flex items-baseline gap-2">
+                                        <span className="font-mono text-sm font-bold text-slate-950 tabular-nums">
+                                          {formatPrice(p.price)}
+                                        </span>
+                                        {p.compareAtPrice > p.price && (
+                                          <span className="font-mono text-xs text-slate-400 line-through tabular-nums">
+                                            {formatPrice(p.compareAtPrice)}
+                                          </span>
+                                        )}
+                                      </div>
+                                    </div>
+                                  </div>
+                                </div>
 
-                      <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3">
-                        <button
-                          type="button"
-                          onClick={async () => {
-                            setHeroFeedback(null);
-                            const res = await toggleHeroProduct(p.id);
-                            if (res.ok) {
-                              setHeroFeedback({
-                                ok: true,
-                                text: isHeroSelected
-                                  ? `Removed "${p.name}" from Homepage Hero.`
-                                  : `Marked "${p.name}" for Homepage Hero.`,
-                              });
-                            } else {
-                              setHeroFeedback({
-                                ok: false,
-                                text: res.error ?? 'Failed to update Hero selection.',
-                              });
-                            }
-                          }}
-                          className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[11px] font-bold transition-colors ${
-                            isHeroSelected
-                              ? 'border-[#0047B3] bg-[#0047B3] text-[#FFC20E]'
-                              : 'border-slate-200 bg-[#F8FAFD] text-slate-700 hover:border-[#0047B3] hover:text-[#0047B3]'
-                          }`}
-                        >
-                          <Star className={`h-3.5 w-3.5 ${isHeroSelected ? 'fill-current' : ''}`} />
-                          <span>{isHeroSelected ? 'In Hero Showcase' : 'Show in Hero'}</span>
-                        </button>
-                        <div className="flex items-center gap-2">
-                          <button
-                            type="button"
-                            onClick={() => handleEditProduct(p)}
-                            className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-                          >
-                            Edit
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => deleteProduct(p.id)}
-                            aria-label={`Delete ${p.name}`}
-                            className="flex h-8 w-8 items-center justify-center rounded-lg border border-red-200 text-red-600 hover:bg-red-50"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </button>
+                                <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3">
+                                  <button
+                                    type="button"
+                                    onClick={async () => {
+                                      setHeroFeedback(null);
+                                      const res = await toggleHeroProduct(p.id);
+                                      if (res.ok) {
+                                        setHeroFeedback({
+                                          ok: true,
+                                          text: isHeroSelected
+                                            ? `Removed "${p.name}" from Homepage Hero.`
+                                            : `Marked "${p.name}" for Homepage Hero.`,
+                                        });
+                                      } else {
+                                        setHeroFeedback({
+                                          ok: false,
+                                          text: res.error ?? 'Failed to update Hero selection.',
+                                        });
+                                      }
+                                    }}
+                                    className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[11px] font-bold transition-colors ${
+                                      isHeroSelected
+                                        ? 'border-[#0047B3] bg-[#0047B3] text-[#FFC20E]'
+                                        : 'border-slate-200 bg-[#F8FAFD] text-slate-700 hover:border-[#0047B3] hover:text-[#0047B3]'
+                                    }`}
+                                  >
+                                    <Star className={`h-3.5 w-3.5 ${isHeroSelected ? 'fill-current' : ''}`} />
+                                    <span>{isHeroSelected ? 'In Hero Showcase' : 'Show in Hero'}</span>
+                                  </button>
+                                  <div className="flex items-center gap-2">
+                                    <button
+                                      type="button"
+                                      onClick={() => handleEditProduct(p)}
+                                      className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                                    >
+                                      Edit
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => deleteProduct(p.id)}
+                                      aria-label={`Delete ${p.name}`}
+                                      className="flex h-8 w-8 items-center justify-center rounded-lg border border-red-200 text-red-600 hover:bg-red-50"
+                                    >
+                                      <Trash2 className="h-3.5 w-3.5" />
+                                    </button>
+                                  </div>
+                                </div>
+                              </div>
+                            );
+                          })}
                         </div>
                       </div>
-                    </div>
-                  );})}
+                    );
+                  })}
                 </div>
               </div>
             )}
@@ -2244,6 +2268,119 @@ export function AdminPage() {
                       )}
                     </div>
                   )}
+                </div>
+
+                {/* Synced vs Not Synced Product Status Breakdown */}
+                <div className="rounded-3xl border border-slate-200/90 bg-white p-6 shadow-xs sm:p-8 space-y-6">
+                  <div>
+                    <h3 className="font-display text-lg font-bold text-slate-950">
+                      Product Meta Sync Status Breakdown
+                    </h3>
+                    <p className="mt-0.5 text-xs text-slate-500">
+                      Products successfully synced to your Meta Commerce Catalog vs. pending sync items.
+                    </p>
+                  </div>
+
+                  {(() => {
+                    const syncedSet = new Set(
+                      storeSettings.metaShop.syncedProductIds ??
+                        (storeSettings.metaShop.lastSyncedCount > 0
+                          ? products.slice(0, storeSettings.metaShop.lastSyncedCount).map((p) => p.id)
+                          : [])
+                    );
+                    const syncedList = products.filter((p) => syncedSet.has(p.id));
+                    const notSyncedList = products.filter((p) => !syncedSet.has(p.id));
+
+                    return (
+                      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+                        {/* Synced Column */}
+                        <div className="rounded-2xl border border-emerald-200 bg-emerald-50/30 p-5">
+                          <div className="flex items-center justify-between border-b border-emerald-200/60 pb-3">
+                            <div className="flex items-center gap-2">
+                              <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+                              <span className="font-display text-sm font-bold text-emerald-950">
+                                Synced to Meta ({syncedList.length})
+                              </span>
+                            </div>
+                            <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase text-emerald-800">
+                              Active
+                            </span>
+                          </div>
+
+                          {syncedList.length === 0 ? (
+                            <p className="mt-4 text-xs text-slate-500">
+                              No products synced yet. Click &quot;Sync All Products to Meta Shop&quot; above.
+                            </p>
+                          ) : (
+                            <div className="mt-3 max-h-72 space-y-2 overflow-y-auto pr-1">
+                              {syncedList.map((p) => (
+                                <div
+                                  key={p.id}
+                                  className="flex items-center justify-between rounded-xl border border-emerald-200/80 bg-white p-2.5 shadow-2xs"
+                                >
+                                  <div className="flex items-center gap-2.5">
+                                    <div className="h-9 w-11 shrink-0 overflow-hidden rounded-lg bg-slate-100">
+                                      <ProductImage src={p.image} alt={p.name} title={p.name} className="h-full w-full object-cover" />
+                                    </div>
+                                    <div className="min-w-0">
+                                      <p className="truncate text-xs font-bold text-slate-900">{p.name}</p>
+                                      <p className="font-mono text-[10px] text-slate-500">{p.category} · {formatPrice(p.price)}</p>
+                                    </div>
+                                  </div>
+                                  <span className="rounded bg-emerald-100 px-2 py-0.5 font-mono text-[10px] font-semibold text-emerald-800">
+                                    Synced
+                                  </span>
+                                </div>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+
+                        {/* Not Synced Column */}
+                        <div className="rounded-2xl border border-amber-200 bg-amber-50/30 p-5">
+                          <div className="flex items-center justify-between border-b border-amber-200/60 pb-3">
+                            <div className="flex items-center gap-2">
+                              <Package className="h-4 w-4 text-amber-700" />
+                              <span className="font-display text-sm font-bold text-amber-950">
+                                Not Synced / Pending ({notSyncedList.length})
+                              </span>
+                            </div>
+                            <span className="rounded-full bg-amber-100 px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase text-amber-800">
+                              Pending
+                            </span>
+                          </div>
+
+                          {notSyncedList.length === 0 ? (
+                            <p className="mt-4 text-xs text-slate-500">
+                              All products are currently synced with Meta!
+                            </p>
+                          ) : (
+                            <div className="mt-3 max-h-72 space-y-2 overflow-y-auto pr-1">
+                              {notSyncedList.map((p) => (
+                                <div
+                                  key={p.id}
+                                  className="flex items-center justify-between rounded-xl border border-amber-200/80 bg-white p-2.5 shadow-2xs"
+                                >
+                                  <div className="flex items-center gap-2.5">
+                                    <div className="h-9 w-11 shrink-0 overflow-hidden rounded-lg bg-slate-100">
+                                      <ProductImage src={p.image} alt={p.name} title={p.name} className="h-full w-full object-cover" />
+                                    </div>
+                                    <div className="min-w-0">
+                                      <p className="truncate text-xs font-bold text-slate-900">{p.name}</p>
+                                      <p className="font-mono text-[10px] text-slate-500">{p.category} · {formatPrice(p.price)}</p>
+                                    </div>
+                                  </div>
+                                  <span className="rounded bg-amber-100 px-2 py-0.5 font-mono text-[10px] font-semibold text-amber-800">
+                                    Not Synced
+                                  </span>
+                                </div>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })()}
                 </div>
 
                 {/* Meta Business & Catalog IDs Form */}

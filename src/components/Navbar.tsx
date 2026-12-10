@@ -866,34 +866,25 @@ export function Navbar() {
                       )}
                     </div>
 
-                    <div className="flex items-center justify-between gap-2">
-                      <Link
-                        to="/admin"
-                        onClick={() => setLoginModalOpen(false)}
-                        className="inline-flex min-h-[40px] items-center rounded-xl border border-blue-200 bg-blue-50 px-4 py-2 text-xs font-bold text-[#0047B3] hover:bg-blue-100"
+                    <div className="flex items-center justify-end gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setCustomerToken(null);
+                          setSignedInEmail(null);
+                        }}
+                        className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
                       >
-                        Open Admin Panel
-                      </Link>
-                      <div className="flex items-center gap-2">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setCustomerToken(null);
-                            setSignedInEmail(null);
-                          }}
-                          className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-                        >
-                          <LogOut className="h-3.5 w-3.5" />
-                          <span>Sign Out</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setLoginModalOpen(false)}
-                          className="inline-flex min-h-[40px] items-center rounded-xl bg-[#0047B3] px-5 py-2 text-xs font-bold text-white hover:bg-[#00358A]"
-                        >
-                          Done
-                        </button>
-                      </div>
+                        <LogOut className="h-3.5 w-3.5" />
+                        <span>Sign Out</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setLoginModalOpen(false)}
+                        className="inline-flex min-h-[40px] items-center rounded-xl bg-[#0047B3] px-5 py-2 text-xs font-bold text-white hover:bg-[#00358A]"
+                      >
+                        Done
+                      </button>
                     </div>
                   </div>
                 ) : (
