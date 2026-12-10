@@ -89,14 +89,43 @@ export function Navbar() {
   const [loginName, setLoginName] = useState('');
   const [loginEmail, setLoginEmail] = useState('');
   const [loginPassword, setLoginPassword] = useState('');
-  const [signedInEmail, setSignedInEmail] = useState<string | null>(() => {
-    try {
-      return window.localStorage.getItem('fds_account_email');
-    } catch {
-      return null;
-    }
-  });
+  const [customerAuthError, setCustomerAuthError] = useState('');
+  const [customerAuthBusy, setCustomerAuthBusy] = useState(false);
+  const [signedInEmail, setSignedInEmail] = useState<string | null>(null);
+  const [customerToken, setCustomerToken] = useState<string | null>(null);
+  const [customerOrders, setCustomerOrders] = useState<
+    Array<{ orderNumber: string; placedAt: string; status: string; total: number }>
+  >([]);
   const [scrolled, setScrolled] = useState(false);
+
+  useEffect(() => {
+    if (!customerToken) {
+      setCustomerOrders([]);
+      return;
+    }
+    let active = true;
+    void (async () => {
+      try {
+        const res = await fetch('/api/customer/orders', {
+          headers: { Authorization: `Bearer ${customerToken}` },
+          cache: 'no-store',
+        });
+        if (!res.ok) return;
+        const data = (await res.json()) as {
+          ok?: boolean;
+          orders?: Array<{ orderNumber: string; placedAt: string; status: string; total: number }>;
+        };
+        if (active && data.ok && Array.isArray(data.orders)) {
+          setCustomerOrders(data.orders);
+        }
+      } catch {
+        // Ignore transient network failure
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [customerToken]);
 
   const location = useLocation();
   const navigate = useNavigate();
@@ -808,6 +837,35 @@ export function Navbar() {
                         <p className="truncate font-medium">{signedInEmail}</p>
                       </div>
                     </div>
+
+                    <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-xs">
+                      <p className="font-semibold text-slate-800">
+                        Your Orders ({customerOrders.length})
+                      </p>
+                      {customerOrders.length === 0 ? (
+                        <p className="mt-1 text-slate-500">
+                          No orders found for this email yet.
+                        </p>
+                      ) : (
+                        <ul className="mt-2 space-y-1.5">
+                          {customerOrders.slice(0, 4).map((ord) => (
+                            <li
+                              key={ord.orderNumber}
+                              className="flex items-center justify-between text-slate-700"
+                            >
+                              <span className="font-mono font-semibold text-slate-900">
+                                #{ord.orderNumber}
+                              </span>
+                              <span>{ord.status}</span>
+                              <span className="font-mono font-semibold">
+                                {formatPrice(ord.total)}
+                              </span>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
+
                     <div className="flex items-center justify-between gap-2">
                       <Link
                         to="/admin"
@@ -820,11 +878,7 @@ export function Navbar() {
                         <button
                           type="button"
                           onClick={() => {
-                            try {
-                              window.localStorage.removeItem('fds_account_email');
-                            } catch {
-                              // Ignore storage error
-                            }
+                            setCustomerToken(null);
                             setSignedInEmail(null);
                           }}
                           className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
@@ -848,7 +902,10 @@ export function Navbar() {
                     <div className="mb-4 grid grid-cols-2 rounded-xl bg-slate-100 p-1">
                       <button
                         type="button"
-                        onClick={() => setAuthMode('signin')}
+                        onClick={() => {
+                          setAuthMode('signin');
+                          setCustomerAuthError('');
+                        }}
                         className={`rounded-lg py-2 text-xs font-bold transition-colors ${
                           authMode === 'signin'
                             ? 'bg-white text-[#0047B3] shadow-xs'
@@ -859,7 +916,10 @@ export function Navbar() {
                       </button>
                       <button
                         type="button"
-                        onClick={() => setAuthMode('signup')}
+                        onClick={() => {
+                          setAuthMode('signup');
+                          setCustomerAuthError('');
+                        }}
                         className={`rounded-lg py-2 text-xs font-bold transition-colors ${
                           authMode === 'signup'
                             ? 'bg-white text-[#0047B3] shadow-xs'
@@ -871,22 +931,58 @@ export function Navbar() {
                     </div>
 
                     <form
-                      onSubmit={(e) => {
+                      onSubmit={async (e) => {
                         e.preventDefault();
-                        const clean = loginEmail.trim();
-                        if (!clean) return;
+                        if (customerAuthBusy) return;
+                        setCustomerAuthError('');
+                        setCustomerAuthBusy(true);
                         try {
-                          window.localStorage.setItem('fds_account_email', clean);
+                          const endpoint =
+                            authMode === 'signup'
+                              ? '/api/customer/register'
+                              : '/api/customer/login';
+                          const res = await fetch(endpoint, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({
+                              name: loginName.trim(),
+                              email: loginEmail.trim(),
+                              password: loginPassword,
+                            }),
+                          });
+                          const data = (await res.json()) as {
+                            ok?: boolean;
+                            token?: string;
+                            error?: string;
+                            customer?: { email: string; name: string };
+                          };
+                          if (!res.ok || !data.ok || !data.token || !data.customer) {
+                            setCustomerAuthError(
+                              data.error ?? 'Authentication failed. Check your details.'
+                            );
+                            return;
+                          }
+                          setCustomerToken(data.token);
+                          setSignedInEmail(data.customer.email);
+                          setLoginName('');
+                          setLoginEmail('');
+                          setLoginPassword('');
                         } catch {
-                          // Ignore storage error
+                          setCustomerAuthError('Unable to reach authentication server.');
+                        } finally {
+                          setCustomerAuthBusy(false);
                         }
-                        setSignedInEmail(clean);
-                        setLoginName('');
-                        setLoginEmail('');
-                        setLoginPassword('');
                       }}
                       className="space-y-4"
                     >
+                      {customerAuthError && (
+                        <div
+                          role="alert"
+                          className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-700"
+                        >
+                          {customerAuthError}
+                        </div>
+                      )}
                       {authMode === 'signup' && (
                         <div>
                           <label className="block text-xs font-semibold text-slate-700">
@@ -917,11 +1013,12 @@ export function Navbar() {
                       </div>
                       <div>
                         <label className="block text-xs font-semibold text-slate-700">
-                          Password
+                          Password {authMode === 'signup' ? '(Min 8 chars)' : ''}
                         </label>
                         <input
                           type="password"
                           required
+                          minLength={authMode === 'signup' ? 8 : undefined}
                           value={loginPassword}
                           onChange={(e) => setLoginPassword(e.target.value)}
                           placeholder="••••••••"
@@ -930,9 +1027,14 @@ export function Navbar() {
                       </div>
                       <button
                         type="submit"
-                        className="min-h-[42px] w-full rounded-xl bg-[#0047B3] text-xs font-bold uppercase tracking-wider text-white transition-colors hover:bg-[#021B4D]"
+                        disabled={customerAuthBusy}
+                        className="min-h-[42px] w-full rounded-xl bg-[#0047B3] text-xs font-bold uppercase tracking-wider text-white transition-colors hover:bg-[#021B4D] disabled:opacity-60"
                       >
-                        {authMode === 'signin' ? 'Sign In' : 'Create Account'}
+                        {customerAuthBusy
+                          ? 'Verifying...'
+                          : authMode === 'signin'
+                            ? 'Sign In'
+                            : 'Create Account'}
                       </button>
                     </form>
                   </div>

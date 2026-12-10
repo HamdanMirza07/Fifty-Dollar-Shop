@@ -28,10 +28,10 @@ const STORAGE_ROWS = [
     duration: 'Persistent (until cleared)',
   },
   {
-    keyName: 'fds_account_email',
-    category: 'Essential',
-    purpose: 'Maintains your signed-in member session indicator from the header login dialog.',
-    duration: 'Until Sign Out',
+    keyName: 'fifty_dollar_shop_currency_v1',
+    category: 'Functional',
+    purpose: 'Stores your selected display currency preference (USD, EUR, GBP, CAD, AUD, PKR) without tracking personal data.',
+    duration: 'Persistent (until cleared)',
   },
   {
     keyName: 'fds_cookie_prefs',

@@ -199,3 +199,101 @@ export async function fetchLiveWooCatalog(
   catalogCache = payload;
   return payload;
 }
+
+export interface WooOrderCreateInput {
+  customerName: string;
+  email: string;
+  phone: string;
+  address: string;
+  city: string;
+  postalCode: string;
+  paymentMethodTitle: string;
+  paymentMethodId: string;
+  setPaid: boolean;
+  lineItems: Array<{ product_id: number; quantity: number }>;
+  shippingTotal: number;
+  orderNumberRef: string;
+}
+
+export async function createWooOrder(
+  input: WooOrderCreateInput
+): Promise<{ synced: boolean; wooOrderId?: number }> {
+  const creds = getWooCredentials();
+  if (!creds || input.lineItems.length === 0) {
+    return { synced: false };
+  }
+
+  const nameParts = input.customerName.trim().split(/\s+/);
+  const firstName = nameParts[0] || 'Customer';
+  const lastName = nameParts.slice(1).join(' ') || 'Studio';
+
+  const body = {
+    payment_method: input.paymentMethodId,
+    payment_method_title: input.paymentMethodTitle,
+    set_paid: input.setPaid,
+    status: input.setPaid ? 'processing' : 'on-hold',
+    billing: {
+      first_name: firstName,
+      last_name: lastName,
+      address_1: input.address,
+      city: input.city,
+      postcode: input.postalCode,
+      country: 'US',
+      email: input.email,
+      phone: input.phone,
+    },
+    shipping: {
+      first_name: firstName,
+      last_name: lastName,
+      address_1: input.address,
+      city: input.city,
+      postcode: input.postalCode,
+      country: 'US',
+    },
+    line_items: input.lineItems,
+    shipping_lines:
+      input.shippingTotal > 0
+        ? [
+            {
+              method_id: 'flat_rate',
+              method_title: 'Express Shipping',
+              total: input.shippingTotal.toFixed(2),
+            },
+          ]
+        : [
+            {
+              method_id: 'free_shipping',
+              method_title: 'Free Express Shipping',
+              total: '0.00',
+            },
+          ],
+    customer_note: `Fifty Dollar Shop Reference: ${input.orderNumberRef}`,
+  };
+
+  try {
+    const url = new URL('orders', WOO_BASE_URL);
+    const basicToken = Buffer.from(`${creds.key}:${creds.secret}`).toString('base64');
+    const response = await fetch(url.toString(), {
+      method: 'POST',
+      headers: {
+        Authorization: `Basic ${basicToken}`,
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+        'User-Agent': 'FiftyDollarShop-Storefront/1.0',
+      },
+      body: JSON.stringify(body),
+    });
+
+    if (!response.ok) {
+      return { synced: false };
+    }
+    const created = (await response.json()) as { id?: number };
+    return {
+      synced: true,
+      wooOrderId: typeof created?.id === 'number' ? created.id : undefined,
+    };
+  } catch {
+    return { synced: false };
+  }
+}
+

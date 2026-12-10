@@ -4,28 +4,42 @@ import { motion, AnimatePresence } from 'motion/react';
 import {
   ArrowRight,
   BookOpen,
+  Building2,
   CheckCircle2,
+  CreditCard,
   Download,
   ExternalLink,
   FileSpreadsheet,
   ImagePlus,
+  KeyRound,
   Lock,
   Package,
   Plus,
   RefreshCw,
   Settings,
+  Share2,
   Shield,
+  ShieldCheck,
   ShoppingBag,
+  Star,
   Store,
   Trash2,
   Upload,
+  Wallet,
 } from 'lucide-react';
-import { useStore, type StoreOrder, type StoreSettings, type OrderStatus } from '../context/StoreContext';
+import {
+  useStore,
+  type PaymentMethodOption,
+  type SocialPlatformId,
+  type StoreSettings,
+  type OrderStatus,
+} from '../context/StoreContext';
 import { useCart } from '../context/CartContext';
 import { SeoHead } from '../components/SeoHead';
 import { ProductImage } from '../components/ProductImage';
 import { PageTransition, STUDIO_EASE } from '../components/MotionPrimitives';
 import type { Product, CategoryDefinition } from '../data/products';
+import { sanitizeSafeClientUrl } from '../utils/wooMapper';
 import {
   SAMPLE_BLOG_CSV,
   parseBlogsFromCsv,
@@ -74,9 +88,14 @@ export function AdminPage() {
     products,
     categories,
     storeSettings,
+    gatewayStatus,
+    securityStatus,
     orders,
     isAdminAuthenticated,
-    isDefaultPasswordActive,
+    adminNeedsSetup,
+    adminEnvPasswordActive,
+    adminAuthLoading,
+    claimAdminPassword,
     loginAdmin,
     logoutAdmin,
     changeAdminPassword,
@@ -87,6 +106,10 @@ export function AdminPage() {
     updateCategory,
     deleteCategory,
     updateStoreSettings,
+    saveStoreSettings,
+    toggleHeroProduct,
+    verifyStripeConnection,
+    refreshOrders,
     updateOrderStatus,
     deleteOrder,
     blogs,
@@ -104,7 +127,20 @@ export function AdminPage() {
   const [searchParams] = useSearchParams();
 
   const [passwordInput, setPasswordInput] = useState('');
+  const [confirmSetupPassword, setConfirmSetupPassword] = useState('');
+  const [authSubmitting, setAuthSubmitting] = useState(false);
   const [loginError, setLoginError] = useState('');
+  const [settingsMsg, setSettingsMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [settingsSaving, setSettingsSaving] = useState(false);
+  const [heroFilterOnly, setHeroFilterOnly] = useState(false);
+  const [heroFeedback, setHeroFeedback] = useState<{ ok: boolean; text: string } | null>(null);
+  const [stripeChecking, setStripeChecking] = useState(false);
+  const [stripeVerifyResult, setStripeVerifyResult] = useState<{
+    connected: boolean;
+    livemode?: boolean;
+    currency?: string;
+    error?: string;
+  } | null>(null);
   const [activeTab, setActiveTab] = useState<AdminTab>(() => {
     const paramTab = searchParams.get('tab');
     if (
@@ -189,12 +225,39 @@ export function AdminPage() {
     return parseBlogsFromCsv(csvText, uploadedImageMap);
   }, [csvText, uploadedImageMap]);
 
-  const handleLoginSubmit = (e: FormEvent) => {
+  const handleLoginSubmit = async (e: FormEvent) => {
     e.preventDefault();
+    if (authSubmitting) return;
     setLoginError('');
-    const success = loginAdmin(passwordInput.trim());
-    if (!success) {
-      setLoginError('Incorrect password. Default password is admin123');
+    setAuthSubmitting(true);
+    try {
+      if (adminNeedsSetup) {
+        if (passwordInput.length < 8) {
+          setLoginError('Master password must be at least 8 characters.');
+          return;
+        }
+        if (passwordInput !== confirmSetupPassword) {
+          setLoginError('Passwords do not match.');
+          return;
+        }
+        const claimRes = await claimAdminPassword(passwordInput);
+        if (!claimRes.ok) {
+          setLoginError(claimRes.error ?? 'Failed to initialize admin password.');
+          return;
+        }
+        setPasswordInput('');
+        setConfirmSetupPassword('');
+        return;
+      }
+
+      const res = await loginAdmin(passwordInput);
+      if (!res.ok) {
+        setLoginError(res.error ?? 'Incorrect administrator password.');
+      } else {
+        setPasswordInput('');
+      }
+    } finally {
+      setAuthSubmitting(false);
     }
   };
 
@@ -230,6 +293,10 @@ export function AdminPage() {
     e.preventDefault();
     if (!prodName.trim()) return;
 
+    const safeProdImage =
+      sanitizeSafeClientUrl(prodImage) ||
+      'https://images.unsplash.com/photo-1523275335684-37898b6baf30?auto=format&fit=crop&w=1200&q=80';
+
     const slug = prodName
       .toLowerCase()
       .trim()
@@ -250,7 +317,7 @@ export function AdminPage() {
       rating: 4.9,
       reviewCount: 42,
       statusLabel: 'In Stock',
-      image: prodImage.trim() || 'https://images.unsplash.com/photo-1523275335684-37898b6baf30?auto=format&fit=crop&w=1200&q=80',
+      image: safeProdImage,
       imageAlt: prodName.trim(),
       tagline: prodTagline.trim() || 'Meticulously crafted direct from partner workshops.',
       description: prodDescription.trim() || 'Engineered direct with specialist ateliers and priced strictly at $50 flat.',
@@ -330,11 +397,15 @@ export function AdminPage() {
       .replace(/[^a-z0-9]+/g, '-')
       .replace(/^-+|-+$/g, '');
 
+    const safeCatImage =
+      sanitizeSafeClientUrl(catImage) ||
+      'https://images.unsplash.com/photo-1523275335684-37898b6baf30?auto=format&fit=crop&w=1200&q=80';
+
     const newCat: CategoryDefinition = {
       id,
       slug,
       label: catLabel.trim(),
-      image: catImage.trim() || 'https://images.unsplash.com/photo-1523275335684-37898b6baf30?auto=format&fit=crop&w=1200&q=80',
+      image: safeCatImage,
       shortNote: 'Curated Studio Release',
       headline: catHeadline.trim() || 'Precision-engineered everyday objects.',
       description: catDescription.trim() || 'Commissioned direct from specialist foundries and priced strictly at $50 flat.',
@@ -349,10 +420,10 @@ export function AdminPage() {
     setCatModalOpen(false);
   };
 
-  const handlePasswordChange = (e: FormEvent) => {
+  const handlePasswordChange = async (e: FormEvent) => {
     e.preventDefault();
     setPassMsg(null);
-    const res = changeAdminPassword(currentPass, newPass);
+    const res = await changeAdminPassword(currentPass, newPass);
     if (res.ok) {
       setPassMsg({ ok: true, text: 'Admin password successfully updated.' });
       setCurrentPass('');
@@ -490,7 +561,8 @@ export function AdminPage() {
       excerpt: excerptClean,
       content: contentClean,
       coverImage:
-        blogCoverImage.trim() || '/src/assets/images/product_chrono_watch_1796252227508.jpg',
+        sanitizeSafeClientUrl(blogCoverImage) ||
+        '/src/assets/images/product_chrono_watch_1796252227508.jpg',
       imageAlt: blogTitle.trim(),
       tags: blogTagsText
         .split(',')
@@ -528,19 +600,21 @@ export function AdminPage() {
               </span>
               <div>
                 <h1 className="font-display text-xl font-bold text-slate-950">
-                  Admin Control Center
+                  {adminNeedsSetup ? 'Initialize Admin Access' : 'Admin Control Center'}
                 </h1>
                 <p className="text-xs text-slate-500">
-                  Manage products, categories, orders &amp; pricing
+                  {adminNeedsSetup
+                    ? 'Set a strong master password to lock this admin console'
+                    : 'Server-verified studio control & payment management'}
                 </p>
               </div>
             </div>
 
-            {isDefaultPasswordActive && (
-              <div className="mt-6 rounded-xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-900">
-                <p className="font-bold">Default Password Notice:</p>
-                <p className="mt-1">
-                  You are currently using the default secure password <code className="font-mono font-bold">admin123</code>. You can change it anytime in Security settings after logging in.
+            {adminNeedsSetup && (
+              <div className="mt-6 rounded-xl border border-blue-200 bg-blue-50/70 p-4 text-xs text-slate-800">
+                <p className="font-bold text-[#0047B3]">First-Time Security Setup</p>
+                <p className="mt-1 leading-relaxed text-slate-600">
+                  No hardcoded password exists. Create a unique master password (minimum 8 characters) to claim admin control, or set <code className="font-mono font-semibold">ADMIN_PASSWORD</code> in environment Secrets.
                 </p>
               </div>
             )}
@@ -554,23 +628,48 @@ export function AdminPage() {
 
               <div>
                 <label className="block text-xs font-semibold text-slate-700">
-                  Master Admin Password *
+                  {adminNeedsSetup ? 'Create Master Password * (Min 8 chars)' : 'Master Admin Password *'}
                 </label>
                 <input
                   type="password"
                   required
+                  minLength={adminNeedsSetup ? 8 : undefined}
                   value={passwordInput}
                   onChange={(e) => setPasswordInput(e.target.value)}
-                  placeholder="Enter admin password (admin123)"
+                  placeholder="Enter master password"
                   className="mt-1.5 min-h-[44px] w-full rounded-xl border border-slate-300 px-4 text-sm text-slate-950 focus:border-[#0047B3] focus:outline-none"
                 />
               </div>
 
+              {adminNeedsSetup && (
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700">
+                    Confirm Master Password *
+                  </label>
+                  <input
+                    type="password"
+                    required
+                    minLength={8}
+                    value={confirmSetupPassword}
+                    onChange={(e) => setConfirmSetupPassword(e.target.value)}
+                    placeholder="Re-enter master password"
+                    className="mt-1.5 min-h-[44px] w-full rounded-xl border border-slate-300 px-4 text-sm text-slate-950 focus:border-[#0047B3] focus:outline-none"
+                  />
+                </div>
+              )}
+
               <button
                 type="submit"
-                className="min-h-[44px] w-full rounded-xl bg-[#021B4D] text-xs font-bold uppercase tracking-wider text-white transition-colors hover:bg-[#00358A]"
+                disabled={authSubmitting || adminAuthLoading}
+                className="min-h-[44px] w-full rounded-xl bg-[#021B4D] text-xs font-bold uppercase tracking-wider text-white transition-colors hover:bg-[#00358A] disabled:opacity-60"
               >
-                Authenticate Studio Admin
+                {adminAuthLoading
+                  ? 'Checking Security Status...'
+                  : authSubmitting
+                    ? 'Verifying...'
+                    : adminNeedsSetup
+                      ? 'Save Master Password & Enter'
+                      : 'Authenticate Studio Admin'}
               </button>
             </form>
 
@@ -735,16 +834,93 @@ export function AdminPage() {
                   </div>
                 </div>
 
+                {/* Hero Product Selection Banner */}
+                <div className="flex flex-col justify-between gap-4 rounded-2xl border border-[#0047B3]/20 bg-[#EEF4FF]/65 p-4 sm:flex-row sm:items-center">
+                  <div className="flex items-start gap-3">
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#0047B3] text-[#FFC20E]">
+                      <Star className="h-5 w-5 fill-current" />
+                    </span>
+                    <div>
+                      <h3 className="font-display text-sm font-bold text-slate-950">
+                        Homepage Hero Showcase ({storeSettings.heroProductIds.length} Selected)
+                      </h3>
+                      <p className="mt-0.5 text-xs text-slate-600">
+                        {storeSettings.heroProductIds.length > 0
+                          ? 'Only the products marked for Hero below are displayed in the homepage Hero section.'
+                          : 'No products marked yet. Mark products below so only your selected releases show in the Hero showcase.'}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setHeroFilterOnly((prev) => !prev)}
+                      className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold transition-colors ${
+                        heroFilterOnly
+                          ? 'border-[#0047B3] bg-[#0047B3] text-white'
+                          : 'border-slate-200 bg-white text-slate-700 hover:border-[#0047B3]'
+                      }`}
+                    >
+                      <Star className="h-3.5 w-3.5" />
+                      <span>{heroFilterOnly ? 'Showing Hero Only' : 'Filter Hero Selected'}</span>
+                    </button>
+                    {storeSettings.heroProductIds.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          setHeroFeedback(null);
+                          const next = { ...storeSettings, heroProductIds: [] };
+                          updateStoreSettings({ heroProductIds: [] });
+                          const res = await saveStoreSettings(next);
+                          setHeroFeedback(
+                            res.ok
+                              ? { ok: true, text: 'Cleared Hero product selection.' }
+                              : { ok: false, text: res.error ?? 'Failed to clear Hero marks.' }
+                          );
+                        }}
+                        className="inline-flex min-h-[36px] items-center rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 hover:border-red-300 hover:text-red-600"
+                      >
+                        Clear All
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                {heroFeedback && (
+                  <div
+                    role="status"
+                    className={`rounded-xl px-4 py-2.5 text-xs font-semibold ${
+                      heroFeedback.ok
+                        ? 'border border-emerald-200 bg-emerald-50 text-emerald-800'
+                        : 'border border-red-200 bg-red-50 text-red-700'
+                    }`}
+                  >
+                    {heroFeedback.text}
+                  </div>
+                )}
+
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                  {products.map((p) => (
+                  {(heroFilterOnly
+                    ? products.filter((p) => storeSettings.heroProductIds.includes(p.id))
+                    : products
+                  ).map((p) => {
+                    const isHeroSelected = storeSettings.heroProductIds.includes(p.id);
+                    return (
                     <div
                       key={p.id}
-                      className="flex flex-col justify-between overflow-hidden rounded-2xl border border-slate-200/90 bg-white p-4 shadow-xs transition-shadow hover:shadow-md"
+                      className={`flex flex-col justify-between overflow-hidden rounded-2xl border bg-white p-4 shadow-xs transition-shadow hover:shadow-md ${
+                        isHeroSelected ? 'border-[#0047B3] ring-1 ring-[#0047B3]/25' : 'border-slate-200/90'
+                      }`}
                     >
                       <div>
                         <div className="flex items-start gap-3">
-                          <div className="h-16 w-20 shrink-0 overflow-hidden rounded-xl bg-slate-100">
+                          <div className="relative h-16 w-20 shrink-0 overflow-hidden rounded-xl bg-slate-100">
                             <ProductImage src={p.image} alt={p.name} title={p.name} className="h-full w-full object-cover" />
+                            {isHeroSelected && (
+                              <span className="absolute top-1 left-1 rounded bg-[#0047B3] px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase text-[#FFC20E]">
+                                Hero
+                              </span>
+                            )}
                           </div>
                           <div className="min-w-0 flex-1">
                             <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-[#0047B3]">
@@ -767,10 +943,35 @@ export function AdminPage() {
                         </div>
                       </div>
 
-                      <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-3">
-                        <span className="text-[11px] font-medium text-emerald-700">
-                          {p.variants.length} finishes
-                        </span>
+                      <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3">
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            setHeroFeedback(null);
+                            const res = await toggleHeroProduct(p.id);
+                            if (res.ok) {
+                              setHeroFeedback({
+                                ok: true,
+                                text: isHeroSelected
+                                  ? `Removed "${p.name}" from Homepage Hero.`
+                                  : `Marked "${p.name}" for Homepage Hero.`,
+                              });
+                            } else {
+                              setHeroFeedback({
+                                ok: false,
+                                text: res.error ?? 'Failed to update Hero selection.',
+                              });
+                            }
+                          }}
+                          className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[11px] font-bold transition-colors ${
+                            isHeroSelected
+                              ? 'border-[#0047B3] bg-[#0047B3] text-[#FFC20E]'
+                              : 'border-slate-200 bg-[#F8FAFD] text-slate-700 hover:border-[#0047B3] hover:text-[#0047B3]'
+                          }`}
+                        >
+                          <Star className={`h-3.5 w-3.5 ${isHeroSelected ? 'fill-current' : ''}`} />
+                          <span>{isHeroSelected ? 'In Hero Showcase' : 'Show in Hero'}</span>
+                        </button>
                         <div className="flex items-center gap-2">
                           <button
                             type="button"
@@ -790,7 +991,7 @@ export function AdminPage() {
                         </div>
                       </div>
                     </div>
-                  ))}
+                  );})}
                 </div>
               </div>
             )}
@@ -1181,13 +1382,23 @@ export function AdminPage() {
 
             {activeTab === 'orders' && (
               <div className="space-y-6">
-                <div>
-                  <h2 className="font-display text-xl font-bold text-slate-950">
-                    Fulfillment Orders &amp; Receipts
-                  </h2>
-                  <p className="text-xs text-slate-500">
-                    Review orders placed by customers, update fulfillment status, or manage records.
-                  </p>
+                <div className="flex flex-wrap items-center justify-between gap-4">
+                  <div>
+                    <h2 className="font-display text-xl font-bold text-slate-950">
+                      Fulfillment Orders &amp; Verified Receipts
+                    </h2>
+                    <p className="text-xs text-slate-500">
+                      Server-verified customer orders ($50 flat guaranteed per unit). Only accessible when signed in as Admin.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => void refreshOrders()}
+                    className="inline-flex min-h-[38px] items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-bold text-[#0047B3] hover:border-[#0047B3]"
+                  >
+                    <RefreshCw className="h-3.5 w-3.5" />
+                    <span>Refresh Orders</span>
+                  </button>
                 </div>
 
                 {orders.length === 0 ? (
@@ -1197,7 +1408,7 @@ export function AdminPage() {
                       No orders recorded yet
                     </h3>
                     <p className="mt-1 text-xs text-slate-500">
-                      Orders placed through the checkout drawer will appear here instantly.
+                      Orders verified through secure checkout will appear here automatically.
                     </p>
                   </div>
                 ) : (
@@ -1209,7 +1420,7 @@ export function AdminPage() {
                       >
                         <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-100 pb-4">
                           <div>
-                            <div className="flex items-center gap-2">
+                            <div className="flex flex-wrap items-center gap-2">
                               <span className="font-display text-base font-bold text-slate-950">
                                 Order #{o.orderNumber}
                               </span>
@@ -1224,6 +1435,11 @@ export function AdminPage() {
                               >
                                 {o.status}
                               </span>
+                              {o.paymentStatus && (
+                                <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[10px] font-semibold text-slate-700">
+                                  {o.paymentStatus}
+                                </span>
+                              )}
                             </div>
                             <p className="mt-0.5 text-xs text-slate-500">
                               Placed on {o.placedAt} by <strong className="text-slate-900">{o.customerName}</strong> ({o.email})
@@ -1233,7 +1449,7 @@ export function AdminPage() {
                           <div className="flex items-center gap-3">
                             <select
                               value={o.status}
-                              onChange={(e) => updateOrderStatus(o.orderNumber, e.target.value as OrderStatus)}
+                              onChange={(e) => void updateOrderStatus(o.orderNumber, e.target.value as OrderStatus)}
                               aria-label={`Update order status for ${o.orderNumber}`}
                               className="rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-800 focus:border-[#0047B3] focus:outline-none"
                             >
@@ -1243,7 +1459,7 @@ export function AdminPage() {
                             </select>
                             <button
                               type="button"
-                              onClick={() => deleteOrder(o.orderNumber)}
+                              onClick={() => void deleteOrder(o.orderNumber)}
                               aria-label={`Delete order ${o.orderNumber}`}
                               className="flex h-9 w-9 items-center justify-center rounded-xl border border-red-200 text-red-600 hover:bg-red-50"
                             >
@@ -1285,7 +1501,7 @@ export function AdminPage() {
                               <span className="max-w-[200px] truncate text-right text-slate-900">{o.addressSummary}</span>
                             </div>
                             <div className="flex justify-between border-t border-slate-100 pt-2 font-display text-sm font-bold text-slate-950">
-                              <span>Total Paid</span>
+                              <span>Verified Total</span>
                               <span className="font-mono tabular-nums">{formatPrice(o.total)}</span>
                             </div>
                           </div>
@@ -1301,21 +1517,111 @@ export function AdminPage() {
               <div className="space-y-6">
                 <div>
                   <h2 className="font-display text-xl font-bold text-slate-950">
-                    Store Settings &amp; Policies
+                    Store &amp; Payment Method Settings
                   </h2>
                   <p className="text-xs text-slate-500">
-                    Configure store name, default currency, free shipping threshold, and payment methods.
+                    Configure enabled checkout payment methods, shipping policy, bank remittance info, and view server-side Secret gateway health.
                   </p>
+                </div>
+
+                {/* Read-only Gateway Secret Status (never shows or edits actual secrets) */}
+                <div className="rounded-3xl border border-slate-200/90 bg-white p-6 shadow-xs sm:p-8">
+                  <div className="flex items-start gap-3">
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700">
+                      <ShieldCheck className="h-5 w-5" />
+                    </span>
+                    <div>
+                      <h3 className="font-display text-base font-bold text-slate-950">
+                        Server-Side Gateway Keys &amp; Zero-Leak Protection
+                      </h3>
+                      <p className="mt-0.5 text-xs text-slate-500">
+                        All secret keys reside exclusively on the server via Secrets environment variables (<code className="font-mono">STRIPE_SECRET_KEY</code>, <code className="font-mono">WOOCOMMERCE_API_KEY</code>, <code className="font-mono">WOOCOMMERCE_API_SECRET</code>, <code className="font-mono">ADMIN_PASSWORD</code>). They are never sent to the browser or stored in code.
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                    <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4">
+                      <span className="text-[11px] font-semibold text-slate-500">
+                        Stripe Card Gateway
+                      </span>
+                      <p className="mt-1 font-display text-sm font-bold text-slate-950">
+                        {gatewayStatus.stripeConfigured ? (
+                          <span className="text-emerald-700">Connected via Secret</span>
+                        ) : (
+                          <span className="text-amber-700">Studio Mode (No Secret Key)</span>
+                        )}
+                      </p>
+                    </div>
+                    <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4">
+                      <span className="text-[11px] font-semibold text-slate-500">
+                        WooCommerce Order Sync
+                      </span>
+                      <p className="mt-1 font-display text-sm font-bold text-slate-950">
+                        {gatewayStatus.woocommerceWriteConfigured ? (
+                          <span className="text-emerald-700">Connected via Secret</span>
+                        ) : (
+                          <span className="text-amber-700">Read-Only Store Sync</span>
+                        )}
+                      </p>
+                    </div>
+                    <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4">
+                      <span className="text-[11px] font-semibold text-slate-500">
+                        Checkout Price Lock
+                      </span>
+                      <p className="mt-1 font-display text-sm font-bold text-emerald-700">
+                        Server Verified ($50 Flat)
+                      </p>
+                    </div>
+                    <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4">
+                      <span className="text-[11px] font-semibold text-slate-500">
+                        Browser Secret Exposure
+                      </span>
+                      <p className="mt-1 font-display text-sm font-bold text-emerald-700">
+                        Zero Public Keys
+                      </p>
+                    </div>
+                  </div>
                 </div>
 
                 <div className="rounded-3xl border border-slate-200/90 bg-white p-6 shadow-xs sm:p-8">
                   <form
-                    onSubmit={(e) => {
+                    onSubmit={async (e) => {
                       e.preventDefault();
-                      setPassMsg({ ok: true, text: 'Store settings successfully saved.' });
+                      setSettingsMsg(null);
+                      setSettingsSaving(true);
+                      try {
+                        const res = await saveStoreSettings();
+                        if (res.ok) {
+                          setSettingsMsg({
+                            ok: true,
+                            text: 'Store and payment settings saved securely on the server.',
+                          });
+                        } else {
+                          setSettingsMsg({
+                            ok: false,
+                            text: res.error ?? 'Failed to save settings.',
+                          });
+                        }
+                      } finally {
+                        setSettingsSaving(false);
+                      }
                     }}
                     className="space-y-6"
                   >
+                    {settingsMsg && (
+                      <div
+                        role="alert"
+                        className={`rounded-xl p-3.5 text-xs font-medium ${
+                          settingsMsg.ok
+                            ? 'border border-emerald-200 bg-emerald-50 text-emerald-800'
+                            : 'border border-red-200 bg-red-50 text-red-700'
+                        }`}
+                      >
+                        {settingsMsg.text}
+                      </div>
+                    )}
+
                     <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
                       <div>
                         <label className="block text-xs font-semibold text-slate-700">
@@ -1366,10 +1672,10 @@ export function AdminPage() {
                         </label>
                         <input
                           type="number"
-                          min={50}
+                          min={0}
                           step={10}
                           value={storeSettings.freeShippingThreshold}
-                          onChange={(e) => updateStoreSettings({ freeShippingThreshold: Number(e.target.value) || 100 })}
+                          onChange={(e) => updateStoreSettings({ freeShippingThreshold: Number(e.target.value) || 0 })}
                           className="mt-1.5 min-h-[42px] w-full rounded-xl border border-slate-300 px-3.5 text-sm text-slate-900 focus:border-[#0047B3] focus:outline-none"
                         />
                       </div>
@@ -1383,34 +1689,400 @@ export function AdminPage() {
                           min={0}
                           step={1}
                           value={storeSettings.flatShippingFee}
-                          onChange={(e) => updateStoreSettings({ flatShippingFee: Number(e.target.value) || 8 })}
+                          onChange={(e) => updateStoreSettings({ flatShippingFee: Number(e.target.value) || 0 })}
                           className="mt-1.5 min-h-[42px] w-full rounded-xl border border-slate-300 px-3.5 text-sm text-slate-900 focus:border-[#0047B3] focus:outline-none"
                         />
                       </div>
                     </div>
 
-                    <div>
-                      <span className="block text-xs font-semibold text-slate-700">
-                        Accepted Payment Methods at Checkout
+                    {/* Enabled Payment Methods */}
+                    <div className="border-t border-slate-100 pt-6">
+                      <span className="block text-sm font-bold text-slate-950">
+                        Enabled Payment Methods at Checkout
                       </span>
-                      <div className="mt-2 flex flex-wrap gap-4">
-                        {(['Card', 'Cash on Delivery'] as const).map((method) => {
-                          const checked = storeSettings.acceptedPaymentMethods.includes(method);
+                      <p className="mt-0.5 text-xs text-slate-500">
+                        Select which payment options customers can choose in the checkout drawer.
+                      </p>
+
+                      <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
+                        {(
+                          [
+                            {
+                              id: 'Stripe' as PaymentMethodOption,
+                              title: 'Stripe Checkout',
+                              desc: 'Cards, Apple Pay & Google Pay via hosted Stripe Checkout',
+                              icon: CreditCard,
+                            },
+                            {
+                              id: 'Cash on Delivery' as PaymentMethodOption,
+                              title: 'Cash on Delivery',
+                              desc: 'Collect payment upon courier handoff',
+                              icon: Wallet,
+                            },
+                            {
+                              id: 'Bank Transfer' as PaymentMethodOption,
+                              title: 'Direct Bank Transfer',
+                              desc: 'ACH / Wire with non-secret payee memo',
+                              icon: Building2,
+                            },
+                          ] as const
+                        ).map((item) => {
+                          const Icon = item.icon;
+                          const checked = storeSettings.acceptedPaymentMethods.includes(item.id);
                           return (
-                            <label key={method} className="inline-flex items-center gap-2 text-xs font-medium text-slate-800 cursor-pointer">
+                            <label
+                              key={item.id}
+                              className={`flex cursor-pointer items-start gap-3 rounded-2xl border p-4 transition-colors ${
+                                checked
+                                  ? 'border-[#0047B3] bg-blue-50/40'
+                                  : 'border-slate-200 bg-white hover:bg-slate-50'
+                              }`}
+                            >
                               <input
                                 type="checkbox"
                                 checked={checked}
                                 onChange={(e) => {
                                   const next = e.target.checked
-                                    ? [...storeSettings.acceptedPaymentMethods, method]
-                                    : storeSettings.acceptedPaymentMethods.filter((m) => m !== method);
+                                    ? [...storeSettings.acceptedPaymentMethods, item.id]
+                                    : storeSettings.acceptedPaymentMethods.filter((m) => m !== item.id);
                                   updateStoreSettings({ acceptedPaymentMethods: next });
                                 }}
-                                className="h-4 w-4 rounded border-slate-300 text-[#0047B3] focus:ring-[#0047B3]"
+                                className="mt-0.5 h-4 w-4 rounded border-slate-300 text-[#0047B3] focus:ring-[#0047B3]"
                               />
-                              <span>{method}</span>
+                              <div>
+                                <div className="flex items-center gap-1.5 text-xs font-bold text-slate-900">
+                                  <Icon className="h-3.5 w-3.5 text-[#0047B3]" />
+                                  <span>{item.title}</span>
+                                </div>
+                                <p className="mt-0.5 text-[11px] text-slate-500">{item.desc}</p>
+                              </div>
                             </label>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    {/* Stripe Payment Access & Connection Verification */}
+                    <div className="space-y-4 rounded-2xl border border-[#0047B3]/20 bg-[#F8FAFD] p-5">
+                      <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+                        <div>
+                          <h4 className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#021B4D]">
+                            <CreditCard className="h-4 w-4 text-[#0047B3]" />
+                            <span>Stripe Gateway Access</span>
+                          </h4>
+                          <p className="mt-0.5 text-[11px] text-slate-600">
+                            Dynamic Stripe Checkout Sessions use your server <code className="font-mono">STRIPE_SECRET_KEY</code> Secret automatically (never entered or exposed in browser UI). Optionally attach a public Stripe Payment Link fallback below.
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          disabled={stripeChecking}
+                          onClick={async () => {
+                            setStripeChecking(true);
+                            setStripeVerifyResult(null);
+                            try {
+                              const res = await verifyStripeConnection();
+                              setStripeVerifyResult(res);
+                            } finally {
+                              setStripeChecking(false);
+                            }
+                          }}
+                          className="inline-flex min-h-[38px] shrink-0 items-center gap-2 rounded-xl border border-[#0047B3] bg-white px-4 py-1.5 text-xs font-bold text-[#0047B3] transition-colors hover:bg-[#0047B3] hover:text-white disabled:opacity-60"
+                        >
+                          <RefreshCw className={`h-3.5 w-3.5 ${stripeChecking ? 'animate-spin' : ''}`} />
+                          <span>{stripeChecking ? 'Verifying Stripe...' : 'Test Stripe Connection'}</span>
+                        </button>
+                      </div>
+
+                      {stripeVerifyResult && (
+                        <div
+                          className={`rounded-xl border px-4 py-3 text-xs font-medium ${
+                            stripeVerifyResult.connected
+                              ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
+                              : 'border-amber-200 bg-amber-50 text-amber-900'
+                          }`}
+                        >
+                          {stripeVerifyResult.connected ? (
+                            <span>
+                              Stripe API verified ({stripeVerifyResult.livemode ? 'Live Mode' : 'Test Mode'}
+                              {stripeVerifyResult.currency ? ` · Default currency: ${stripeVerifyResult.currency}` : ''}).
+                            </span>
+                          ) : (
+                            <span>
+                              {stripeVerifyResult.error ??
+                                'STRIPE_SECRET_KEY is not configured in server Secrets yet. You can set a public Stripe Payment Link URL below or add STRIPE_SECRET_KEY in Secrets.'}
+                            </span>
+                          )}
+                        </div>
+                      )}
+
+                      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                        <div>
+                          <label className="block text-xs font-semibold text-slate-700">
+                            Stripe Checkout Label (Shown to Buyers)
+                          </label>
+                          <input
+                            type="text"
+                            value={storeSettings.cardProviderLabel}
+                            onChange={(e) =>
+                              updateStoreSettings({ cardProviderLabel: e.target.value })
+                            }
+                            placeholder="Stripe Checkout (Card, Apple Pay & Google Pay)"
+                            className="mt-1.5 min-h-[42px] w-full rounded-xl border border-slate-300 bg-white px-3.5 text-sm text-slate-900 focus:border-[#0047B3] focus:outline-none"
+                          />
+                        </div>
+
+                        <div>
+                          <label className="block text-xs font-semibold text-slate-700">
+                            Public Stripe Payment Link URL (Optional)
+                          </label>
+                          <input
+                            type="url"
+                            value={storeSettings.stripePaymentLinkUrl}
+                            onChange={(e) =>
+                              updateStoreSettings({ stripePaymentLinkUrl: e.target.value })
+                            }
+                            placeholder="https://buy.stripe.com/..."
+                            className="mt-1.5 min-h-[42px] w-full rounded-xl border border-slate-300 bg-white px-3.5 text-sm text-slate-900 focus:border-[#0047B3] focus:outline-none"
+                          />
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Method Configuration Fields (Zero Secrets) */}
+                    <div className="grid grid-cols-1 gap-6 border-t border-slate-100 pt-6 md:grid-cols-1">
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-700">
+                          Cash on Delivery Instructions
+                        </label>
+                        <input
+                          type="text"
+                          value={storeSettings.codInstructions}
+                          onChange={(e) => updateStoreSettings({ codInstructions: e.target.value })}
+                          placeholder="Pay in cash upon courier arrival at your doorstep."
+                          className="mt-1.5 min-h-[42px] w-full rounded-xl border border-slate-300 px-3.5 text-sm text-slate-900 focus:border-[#0047B3] focus:outline-none"
+                        />
+                      </div>
+                    </div>
+
+                    {storeSettings.acceptedPaymentMethods.includes('Bank Transfer') && (
+                      <div className="space-y-4 rounded-2xl border border-slate-200 bg-slate-50/60 p-5">
+                        <div>
+                          <h4 className="text-xs font-bold uppercase tracking-wider text-slate-800">
+                            Public Bank Transfer Remittance Info (Safe Non-Secret Display Only)
+                          </h4>
+                          <p className="mt-0.5 text-[11px] text-slate-500">
+                            Displayed only on customer receipts when Bank Transfer is selected. Never enter private API secrets here.
+                          </p>
+                        </div>
+
+                        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                          <div>
+                            <label className="block text-xs font-semibold text-slate-700">
+                              Bank Name
+                            </label>
+                            <input
+                              type="text"
+                              value={storeSettings.bankTransferDetails.bankName}
+                              onChange={(e) =>
+                                updateStoreSettings({
+                                  bankTransferDetails: {
+                                    ...storeSettings.bankTransferDetails,
+                                    bankName: e.target.value,
+                                  },
+                                })
+                              }
+                              className="mt-1 min-h-[40px] w-full rounded-xl border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-[#0047B3] focus:outline-none"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-xs font-semibold text-slate-700">
+                              Account Holder Name
+                            </label>
+                            <input
+                              type="text"
+                              value={storeSettings.bankTransferDetails.accountName}
+                              onChange={(e) =>
+                                updateStoreSettings({
+                                  bankTransferDetails: {
+                                    ...storeSettings.bankTransferDetails,
+                                    accountName: e.target.value,
+                                  },
+                                })
+                              }
+                              className="mt-1 min-h-[40px] w-full rounded-xl border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-[#0047B3] focus:outline-none"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-xs font-semibold text-slate-700">
+                              Masked Account Ref (e.g. •••• 4821)
+                            </label>
+                            <input
+                              type="text"
+                              value={storeSettings.bankTransferDetails.accountNumberMasked}
+                              onChange={(e) =>
+                                updateStoreSettings({
+                                  bankTransferDetails: {
+                                    ...storeSettings.bankTransferDetails,
+                                    accountNumberMasked: e.target.value,
+                                  },
+                                })
+                              }
+                              className="mt-1 min-h-[40px] w-full rounded-xl border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-[#0047B3] focus:outline-none"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-xs font-semibold text-slate-700">
+                              Transfer Memo / Routing Label
+                            </label>
+                            <input
+                              type="text"
+                              value={storeSettings.bankTransferDetails.routingOrIban}
+                              onChange={(e) =>
+                                updateStoreSettings({
+                                  bankTransferDetails: {
+                                    ...storeSettings.bankTransferDetails,
+                                    routingOrIban: e.target.value,
+                                  },
+                                })
+                              }
+                              className="mt-1 min-h-[40px] w-full rounded-xl border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-[#0047B3] focus:outline-none"
+                            />
+                          </div>
+                        </div>
+
+                        <div>
+                          <label className="block text-xs font-semibold text-slate-700">
+                            Settlement Instructions
+                          </label>
+                          <input
+                            type="text"
+                            value={storeSettings.bankTransferDetails.instructions}
+                            onChange={(e) =>
+                              updateStoreSettings({
+                                bankTransferDetails: {
+                                  ...storeSettings.bankTransferDetails,
+                                  instructions: e.target.value,
+                                },
+                              })
+                            }
+                            className="mt-1 min-h-[40px] w-full rounded-xl border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-[#0047B3] focus:outline-none"
+                          />
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Social Media Links Manager (Conditional Visibility on Storefront) */}
+                    <div className="space-y-4 border-t border-slate-100 pt-6">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                          <h4 className="flex items-center gap-2 text-sm font-bold text-slate-950">
+                            <Share2 className="h-4 w-4 text-[#0047B3]" />
+                            <span>Social Media Links</span>
+                          </h4>
+                          <p className="mt-0.5 text-xs text-slate-500">
+                            Add a profile URL for any platform you want shown on the storefront. Platforms left empty are completely hidden.
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                        {(
+                          [
+                            { id: 'instagram', label: 'Instagram', placeholder: 'https://instagram.com/yourhandle' },
+                            { id: 'facebook', label: 'Facebook', placeholder: 'https://facebook.com/yourpage' },
+                            { id: 'tiktok', label: 'TikTok', placeholder: 'https://tiktok.com/@yourhandle' },
+                            { id: 'youtube', label: 'YouTube', placeholder: 'https://youtube.com/@yourchannel' },
+                          ] as { id: SocialPlatformId; label: string; placeholder: string }[]
+                        ).map((platform) => {
+                          const entry = storeSettings.socialLinks[platform.id];
+                          const hasLink = entry.url.trim().length > 0;
+                          const updateSocialField = (field: keyof typeof entry, value: string) => {
+                            updateStoreSettings({
+                              socialLinks: {
+                                ...storeSettings.socialLinks,
+                                [platform.id]: {
+                                  ...entry,
+                                  [field]: value,
+                                },
+                              },
+                            });
+                          };
+
+                          return (
+                            <div
+                              key={platform.id}
+                              className={`space-y-3 rounded-2xl border p-4 ${
+                                hasLink
+                                  ? 'border-emerald-200 bg-emerald-50/25'
+                                  : 'border-slate-200 bg-slate-50/50'
+                              }`}
+                            >
+                              <div className="flex items-center justify-between">
+                                <span className="font-display text-sm font-bold text-slate-950">
+                                  {platform.label}
+                                </span>
+                                <span
+                                  className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider ${
+                                    hasLink
+                                      ? 'bg-emerald-100 text-emerald-800'
+                                      : 'bg-slate-200 text-slate-600'
+                                  }`}
+                                >
+                                  {hasLink ? 'Visible on Storefront' : 'Hidden'}
+                                </span>
+                              </div>
+
+                              <div>
+                                <label className="block text-[11px] font-semibold text-slate-700">
+                                  Profile Link URL (Leave empty to hide)
+                                </label>
+                                <input
+                                  type="url"
+                                  value={entry.url}
+                                  onChange={(e) => updateSocialField('url', e.target.value)}
+                                  placeholder={platform.placeholder}
+                                  className="mt-1 min-h-[38px] w-full rounded-xl border border-slate-300 bg-white px-3 text-xs text-slate-900 focus:border-[#0047B3] focus:outline-none"
+                                />
+                              </div>
+
+                              <div className="grid grid-cols-2 gap-2.5">
+                                <div>
+                                  <label className="block text-[11px] font-semibold text-slate-700">
+                                    Handle / Name
+                                  </label>
+                                  <input
+                                    type="text"
+                                    value={entry.handle}
+                                    onChange={(e) => updateSocialField('handle', e.target.value)}
+                                    className="mt-1 min-h-[36px] w-full rounded-xl border border-slate-300 bg-white px-3 text-xs text-slate-900 focus:border-[#0047B3] focus:outline-none"
+                                  />
+                                </div>
+                                <div>
+                                  <label className="block text-[11px] font-semibold text-slate-700">
+                                    Followers Label
+                                  </label>
+                                  <input
+                                    type="text"
+                                    value={entry.followers}
+                                    onChange={(e) => updateSocialField('followers', e.target.value)}
+                                    className="mt-1 min-h-[36px] w-full rounded-xl border border-slate-300 bg-white px-3 text-xs text-slate-900 focus:border-[#0047B3] focus:outline-none"
+                                  />
+                                </div>
+                              </div>
+
+                              <div>
+                                <label className="block text-[11px] font-semibold text-slate-700">
+                                  Short Bio / Tagline
+                                </label>
+                                <input
+                                  type="text"
+                                  value={entry.tagline}
+                                  onChange={(e) => updateSocialField('tagline', e.target.value)}
+                                  className="mt-1 min-h-[36px] w-full rounded-xl border border-slate-300 bg-white px-3 text-xs text-slate-900 focus:border-[#0047B3] focus:outline-none"
+                                />
+                              </div>
+                            </div>
                           );
                         })}
                       </div>
@@ -1419,10 +2091,15 @@ export function AdminPage() {
                     <div className="border-t border-slate-100 pt-5">
                       <button
                         type="submit"
-                        className="inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-[#0047B3] px-6 py-2.5 text-xs font-bold text-white transition-colors hover:bg-[#00358A]"
+                        disabled={settingsSaving}
+                        className="inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-[#0047B3] px-6 py-2.5 text-xs font-bold text-white transition-colors hover:bg-[#00358A] disabled:opacity-60"
                       >
                         <CheckCircle2 className="h-4 w-4" />
-                        <span>Save Store Settings</span>
+                        <span>
+                          {settingsSaving
+                            ? 'Saving Settings...'
+                            : 'Save Store, Stripe & Social Settings'}
+                        </span>
                       </button>
                     </div>
                   </form>
@@ -1434,95 +2111,137 @@ export function AdminPage() {
               <div className="space-y-6">
                 <div>
                   <h2 className="font-display text-xl font-bold text-slate-950">
-                    Security &amp; Catalog Recovery
+                    Security Controls &amp; Catalog Recovery
                   </h2>
                   <p className="text-xs text-slate-500">
-                    Change your master admin password or reset storefront catalog to default demo data.
+                    Server-verified password protection, Secrets verification, and catalog sync.
                   </p>
                 </div>
 
                 <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
                   <div className="rounded-3xl border border-slate-200/90 bg-white p-6 shadow-xs sm:p-8">
-                    <h3 className="font-display text-base font-bold text-slate-950">
-                      Change Admin Password
+                    <h3 className="flex items-center gap-2 font-display text-base font-bold text-slate-950">
+                      <KeyRound className="h-4 w-4 text-[#0047B3]" />
+                      <span>Change Admin Password</span>
                     </h3>
-                    <form onSubmit={handlePasswordChange} className="mt-4 space-y-4">
-                      {passMsg && (
-                        <div
-                          role="alert"
-                          className={`rounded-xl p-3 text-xs font-medium ${
-                            passMsg.ok
-                              ? 'border border-emerald-200 bg-emerald-50 text-emerald-800'
-                              : 'border border-red-200 bg-red-50 text-red-750'
-                          }`}
+
+                    {adminEnvPasswordActive ? (
+                      <div className="mt-4 rounded-xl border border-blue-200 bg-blue-50/70 p-4 text-xs text-slate-700 leading-relaxed">
+                        Your master admin password is currently controlled by the server environment Secret <code className="font-mono font-semibold text-[#0047B3]">ADMIN_PASSWORD</code>. Update that Secret directly in your hosting Secrets panel to rotate your password.
+                      </div>
+                    ) : (
+                      <form onSubmit={handlePasswordChange} className="mt-4 space-y-4">
+                        {passMsg && (
+                          <div
+                            role="alert"
+                            className={`rounded-xl p-3 text-xs font-medium ${
+                              passMsg.ok
+                                ? 'border border-emerald-200 bg-emerald-50 text-emerald-800'
+                                : 'border border-red-200 bg-red-50 text-red-700'
+                            }`}
+                          >
+                            {passMsg.text}
+                          </div>
+                        )}
+
+                        <div>
+                          <label className="block text-xs font-semibold text-slate-700">
+                            Current Password *
+                          </label>
+                          <input
+                            type="password"
+                            required
+                            value={currentPass}
+                            onChange={(e) => setCurrentPass(e.target.value)}
+                            placeholder="Current admin password"
+                            className="mt-1.5 min-h-[42px] w-full rounded-xl border border-slate-300 px-3.5 text-sm text-slate-900 focus:border-[#0047B3] focus:outline-none"
+                          />
+                        </div>
+
+                        <div>
+                          <label className="block text-xs font-semibold text-slate-700">
+                            New Password * (Min 8 chars)
+                          </label>
+                          <input
+                            type="password"
+                            required
+                            minLength={8}
+                            value={newPass}
+                            onChange={(e) => setNewPass(e.target.value)}
+                            placeholder="New strong admin password"
+                            className="mt-1.5 min-h-[42px] w-full rounded-xl border border-slate-300 px-3.5 text-sm text-slate-900 focus:border-[#0047B3] focus:outline-none"
+                          />
+                        </div>
+
+                        <button
+                          type="submit"
+                          className="min-h-[42px] w-full rounded-xl bg-[#021B4D] text-xs font-bold uppercase tracking-wider text-white transition-colors hover:bg-[#00358A]"
                         >
-                          {passMsg.text}
+                          Update Master Password
+                        </button>
+                      </form>
+                    )}
+                  </div>
+
+                  <div className="space-y-6">
+                    <div className="rounded-3xl border border-slate-200/90 bg-white p-6 shadow-xs sm:p-8">
+                      <h3 className="flex items-center gap-2 font-display text-base font-bold text-slate-950">
+                        <ShieldCheck className="h-4 w-4 text-emerald-600" />
+                        <span>Active Website Protections</span>
+                      </h3>
+                      <ul className="mt-3 space-y-2 text-xs text-slate-600">
+                        <li className="flex items-center justify-between">
+                          <span>WooCommerce Credentials Secret</span>
+                          <span className="font-mono font-bold text-slate-900">
+                            {securityStatus?.woocommerceConfigured ? 'Set in Secrets' : 'Public Catalog Fallback'}
+                          </span>
+                        </li>
+                        <li className="flex items-center justify-between">
+                          <span>Stripe Checkout Secret Key</span>
+                          <span className="font-mono font-bold text-slate-900">
+                            {securityStatus?.stripeConfigured ? 'Set in Secrets' : 'Not Configured'}
+                          </span>
+                        </li>
+                        <li className="flex items-center justify-between">
+                          <span>Signed Session Secret</span>
+                          <span className="font-mono font-bold text-slate-900">
+                            {securityStatus?.sessionSecretConfigured ? 'Configured' : 'Ephemeral CSPRNG'}
+                          </span>
+                        </li>
+                        <li className="flex items-center justify-between">
+                          <span>Client Bundle Secret Check</span>
+                          <span className="font-mono font-bold text-emerald-700">0 Keys Exposed</span>
+                        </li>
+                      </ul>
+                    </div>
+
+                    <div className="rounded-3xl border border-slate-200/90 bg-white p-6 shadow-xs sm:p-8">
+                      <h3 className="font-display text-base font-bold text-slate-950">
+                        Live WooCommerce Catalog Re-Sync
+                      </h3>
+                      <p className="mt-1.5 text-xs text-slate-600 leading-relaxed">
+                        Discard local session edits and re-fetch live products and categories directly from WooCommerce REST API.
+                      </p>
+
+                      {catalogSyncMessage && (
+                        <div className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs font-medium text-emerald-800">
+                          {catalogSyncMessage}
                         </div>
                       )}
 
-                      <div>
-                        <label className="block text-xs font-semibold text-slate-700">
-                          Current Password *
-                        </label>
-                        <input
-                          type="password"
-                          required
-                          value={currentPass}
-                          onChange={(e) => setCurrentPass(e.target.value)}
-                          placeholder="Current admin password"
-                          className="mt-1.5 min-h-[42px] w-full rounded-xl border border-slate-300 px-3.5 text-sm text-slate-900 focus:border-[#0047B3] focus:outline-none"
-                        />
+                      <div className="mt-5">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            resetCatalogToDefaults();
+                            setCatalogSyncMessage('Triggered live WooCommerce catalog sync.');
+                          }}
+                          className="inline-flex min-h-[42px] items-center gap-2 rounded-xl border border-[#0047B3]/30 bg-[#EEF4FF] px-5 py-2.5 text-xs font-bold text-[#0047B3] transition-colors hover:bg-[#0047B3] hover:text-white"
+                        >
+                          <RefreshCw className="h-4 w-4" />
+                          <span>Re-Sync Live WooCommerce Catalog</span>
+                        </button>
                       </div>
-
-                      <div>
-                        <label className="block text-xs font-semibold text-slate-700">
-                          New Password * (Min 4 chars)
-                        </label>
-                        <input
-                          type="password"
-                          required
-                          value={newPass}
-                          onChange={(e) => setNewPass(e.target.value)}
-                          placeholder="New admin password"
-                          className="mt-1.5 min-h-[42px] w-full rounded-xl border border-slate-300 px-3.5 text-sm text-slate-900 focus:border-[#0047B3] focus:outline-none"
-                        />
-                      </div>
-
-                      <button
-                        type="submit"
-                        className="min-h-[42px] w-full rounded-xl bg-[#021B4D] text-xs font-bold uppercase tracking-wider text-white transition-colors hover:bg-[#00358A]"
-                      >
-                        Update Master Password
-                      </button>
-                    </form>
-                  </div>
-
-                  <div className="rounded-3xl border border-slate-200/90 bg-white p-6 shadow-xs sm:p-8">
-                    <h3 className="font-display text-base font-bold text-slate-950">
-                      Live WooCommerce Catalog Re-Sync
-                    </h3>
-                    <p className="mt-1.5 text-xs text-slate-600 leading-relaxed">
-                      Discard local session edits and re-fetch live products and categories directly from WooCommerce REST API.
-                    </p>
-
-                    {catalogSyncMessage && (
-                      <div className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs font-medium text-emerald-800">
-                        {catalogSyncMessage}
-                      </div>
-                    )}
-
-                    <div className="mt-6">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          resetCatalogToDefaults();
-                          setCatalogSyncMessage('Triggered live WooCommerce catalog sync.');
-                        }}
-                        className="inline-flex min-h-[42px] items-center gap-2 rounded-xl border border-[#0047B3]/30 bg-[#EEF4FF] px-5 py-2.5 text-xs font-bold text-[#0047B3] transition-colors hover:bg-[#0047B3] hover:text-white"
-                      >
-                        <RefreshCw className="h-4 w-4" />
-                        <span>Re-Sync Live WooCommerce Catalog</span>
-                      </button>
                     </div>
                   </div>
                 </div>

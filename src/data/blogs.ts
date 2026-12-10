@@ -1,3 +1,5 @@
+import { sanitizeSafeClientUrl } from '../utils/wooMapper';
+
 export interface BlogPost {
   id: string;
   slug: string;
@@ -259,17 +261,12 @@ export function parseBlogsFromCsv(
     let coverImage = '/src/assets/images/product_chrono_watch_1796252227508.jpg';
     let matchedUploadedImage = false;
 
-    if (matchedDataUrl) {
+    const safeDirectUrl = sanitizeSafeClientUrl(rawImageRef);
+    if (matchedDataUrl && sanitizeSafeClientUrl(matchedDataUrl)) {
       coverImage = matchedDataUrl;
       matchedUploadedImage = true;
-    } else if (
-      rawImageRef.startsWith('http://') ||
-      rawImageRef.startsWith('https://') ||
-      rawImageRef.startsWith('/src/') ||
-      rawImageRef.startsWith('/assets/') ||
-      rawImageRef.startsWith('data:image/')
-    ) {
-      coverImage = rawImageRef;
+    } else if (safeDirectUrl) {
+      coverImage = safeDirectUrl;
     } else if (normalizedRef) {
       // Check if it matches one of the bundled studio assets by filename
       const bundledAssets = [

@@ -133,6 +133,20 @@ export function sanitizeImageUrl(raw: unknown): string {
   return '';
 }
 
+export function sanitizeSafeClientUrl(raw: unknown): string {
+  if (typeof raw !== 'string') return '';
+  const trimmed = raw.trim();
+  if (!trimmed) return '';
+  if (trimmed.startsWith('/assets/') || trimmed.startsWith('/src/assets/')) {
+    return trimmed;
+  }
+  if (/^data:image\/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$/i.test(trimmed)) {
+    return trimmed;
+  }
+  return sanitizeImageUrl(trimmed);
+}
+
+
 export function mapWooProduct(raw: WcProductRaw): Product {
   const name = decodeHtmlEntities((raw.name ?? '').trim()) || `Product #${raw.id}`;
   const slug = (raw.slug ?? '').trim() || `product-${raw.id}`;

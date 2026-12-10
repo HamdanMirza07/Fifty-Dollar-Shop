@@ -9,7 +9,8 @@ import {
   Truck,
 } from 'lucide-react';
 import { CURRENCIES, useCart, type CurrencyCode } from '../context/CartContext';
-import { useStore } from '../context/StoreContext';
+import { useStore, type SocialPlatformId } from '../context/StoreContext';
+import { sanitizeSafeClientUrl } from '../utils/wooMapper';
 
 export function Footer() {
   const { currency, setCurrency, formatPrice } = useCart();
@@ -23,10 +24,25 @@ export function Footer() {
     },
     { icon: BadgeCheck, title: 'Flagship Craftsmanship', subtitle: '24-month studio hardware warranty' },
     { icon: RotateCcw, title: '30-Day Easy Returns', subtitle: 'Prepaid return label included' },
-    { icon: Lock, title: 'Encrypted Checkout', subtitle: 'Cards & Cash on Delivery supported' },
+    { icon: Lock, title: 'Encrypted Checkout', subtitle: 'Stripe, Bank & Cash on Delivery' },
   ];
 
   const featuredFooterProducts = products.slice(0, 2);
+
+  const activeFooterSocials = (
+    [
+      { id: 'instagram' as SocialPlatformId, label: 'Instagram' },
+      { id: 'facebook' as SocialPlatformId, label: 'Facebook' },
+      { id: 'tiktok' as SocialPlatformId, label: 'TikTok' },
+      { id: 'youtube' as SocialPlatformId, label: 'YouTube' },
+    ]
+  )
+    .map((item) => {
+      const safeHref = sanitizeSafeClientUrl(storeSettings.socialLinks?.[item.id]?.url ?? '');
+      if (!safeHref || !/^https?:\/\//i.test(safeHref)) return null;
+      return { ...item, href: safeHref };
+    })
+    .filter((item): item is { id: SocialPlatformId; label: string; href: string } => item !== null);
 
   return (
     <footer className="w-full bg-white text-[#0047B3]">
@@ -100,6 +116,22 @@ export function Footer() {
                 <span>Monday – Saturday, 09:00 – 19:00 EST</span>
               </Link>
             </div>
+
+            {activeFooterSocials.length > 0 && (
+              <div className="mt-5 flex flex-wrap items-center gap-2">
+                {activeFooterSocials.map((social) => (
+                  <a
+                    key={social.id}
+                    href={social.href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-[#F8FAFD] px-3 py-1.5 text-xs font-bold text-[#0047B3] transition-colors hover:border-[#0047B3] hover:bg-[#0047B3] hover:text-white"
+                  >
+                    <span>{social.label}</span>
+                  </a>
+                ))}
+              </div>
+            )}
           </div>
 
           {/* Col 2: Shop (Synchronized Categories) */}

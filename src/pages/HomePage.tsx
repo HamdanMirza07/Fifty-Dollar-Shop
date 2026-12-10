@@ -28,7 +28,12 @@ import { ProductImage } from '../components/ProductImage';
 import { SeoHead } from '../components/SeoHead';
 import { PageTransition, STUDIO_EASE } from '../components/MotionPrimitives';
 import { useCart } from '../context/CartContext';
-import { productBelongsToCategory, useStore } from '../context/StoreContext';
+import {
+  productBelongsToCategory,
+  useStore,
+  type SocialPlatformId,
+} from '../context/StoreContext';
+import { sanitizeSafeClientUrl } from '../utils/wooMapper';
 
 const HERO_RADIALS = [
   'radial-gradient(circle at 52% 45%, #0066FF 0%, #033B9E 48%, #021847 100%)',
@@ -146,40 +151,12 @@ const ABOUT_PILLARS = [
   },
 ];
 
-const SOCIAL_CHANNELS = [
-  {
-    id: 'instagram',
-    name: 'Instagram',
-    handle: '@fiftydollarshop',
-    tagline: 'Daily studio flatlays, wrist checks & unboxing reels.',
-    followers: '48.2K Followers',
-    href: 'https://www.instagram.com',
-  },
-  {
-    id: 'facebook',
-    name: 'Facebook',
-    handle: 'Fifty Dollar Shop',
-    tagline: 'Collector community updates, drop alerts & Q&A.',
-    followers: '31.5K Members',
-    href: 'https://www.facebook.com',
-  },
-  {
-    id: 'tiktok',
-    name: 'TikTok',
-    handle: '@fiftydollarshop',
-    tagline: '60-second durability tests, ANC demos & $50 pairings.',
-    followers: '86.4K Followers',
-    href: 'https://www.tiktok.com',
-  },
-  {
-    id: 'youtube',
-    name: 'YouTube',
-    handle: 'Fifty Dollar Studio',
-    tagline: 'In-depth hardware teardowns & seasonal lookbooks.',
-    followers: '24.9K Subscribers',
-    href: 'https://www.youtube.com',
-  },
-];
+const SOCIAL_META: Record<SocialPlatformId, { name: string }> = {
+  instagram: { name: 'Instagram' },
+  facebook: { name: 'Facebook' },
+  tiktok: { name: 'TikTok' },
+  youtube: { name: 'YouTube' },
+};
 
 export function HomePage() {
   const { addToCart, openQuickView, toggleSaved, isSaved, formatPrice } = useCart();
@@ -190,9 +167,41 @@ export function HomePage() {
     catalogError,
     missingCredentials,
     refreshCatalog,
+    storeSettings,
   } = useStore();
 
-  const heroProducts = useMemo(() => products.slice(0, 6), [products]);
+  const heroProducts = useMemo(() => {
+    const markedIds = storeSettings.heroProductIds ?? [];
+    if (markedIds.length > 0) {
+      const byId = new Map(products.map((p) => [p.id, p]));
+      const selected = markedIds
+        .map((id) => byId.get(id))
+        .filter((item): item is Product => Boolean(item));
+      if (selected.length > 0) {
+        return selected;
+      }
+    }
+    return products.slice(0, 6);
+  }, [products, storeSettings.heroProductIds]);
+
+  const activeSocials = useMemo(() => {
+    const order: SocialPlatformId[] = ['instagram', 'facebook', 'tiktok', 'youtube'];
+    return order
+      .map((id) => {
+        const config = storeSettings.socialLinks?.[id];
+        const safeHref = sanitizeSafeClientUrl(config?.url ?? '');
+        if (!safeHref || !/^https?:\/\//i.test(safeHref)) return null;
+        return {
+          id,
+          name: SOCIAL_META[id].name,
+          href: safeHref,
+          handle: config.handle,
+          followers: config.followers,
+          tagline: config.tagline,
+        };
+      })
+      .filter((item): item is NonNullable<typeof item> => item !== null);
+  }, [storeSettings.socialLinks]);
 
   const merryChristmasProducts = useMemo(
     () =>
@@ -1953,93 +1962,105 @@ export function HomePage() {
         </div>
       </section>
 
-      {/* Section 9: Social Media Hub (Instagram, Facebook, TikTok, YouTube) */}
-      <section className="border-t border-slate-200/70 bg-white py-12 sm:py-16">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-            <div>
-              <span className="font-mono text-[11px] font-bold uppercase tracking-[0.18em] text-[#0047B3]">
-                Connect With Us
-              </span>
-              <h2 className="mt-1 font-display text-2xl font-bold tracking-tight text-slate-950 sm:text-3xl">
-                Follow Fifty Dollar Shop
-              </h2>
-              <p className="mt-1 text-xs text-slate-500 sm:text-sm">
-                Join our collector community across Instagram, Facebook, TikTok, and YouTube.
-              </p>
+      {/* Section 9: Dynamic Social Media Hub (renders ONLY channels with a saved URL in Admin) */}
+      {activeSocials.length > 0 && (
+        <section className="border-t border-slate-200/70 bg-white py-12 sm:py-16">
+          <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+            <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+              <div>
+                <span className="font-mono text-[11px] font-bold uppercase tracking-[0.18em] text-[#0047B3]">
+                  Connect With Us
+                </span>
+                <h2 className="mt-1 font-display text-2xl font-bold tracking-tight text-slate-950 sm:text-3xl">
+                  Follow Fifty Dollar Shop
+                </h2>
+                <p className="mt-1 text-xs text-slate-500 sm:text-sm">
+                  Join our collector community on {activeSocials.map((s) => s.name).join(', ')}.
+                </p>
+              </div>
+
+              <Link
+                to="/contact"
+                className="inline-flex items-center gap-1 text-xs font-semibold text-[#0052CC] transition-colors hover:text-[#00358A] sm:text-sm whitespace-nowrap"
+              >
+                <span>Media &amp; Creator Inquiries</span>
+                <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
             </div>
 
-            <Link
-              to="/contact"
-              className="inline-flex items-center gap-1 text-xs font-semibold text-[#0052CC] transition-colors hover:text-[#00358A] sm:text-sm whitespace-nowrap"
+            <div
+              className={`mt-7 grid gap-4 ${
+                activeSocials.length === 1
+                  ? 'grid-cols-1 max-w-md'
+                  : activeSocials.length === 2
+                    ? 'grid-cols-1 sm:grid-cols-2'
+                    : activeSocials.length === 3
+                      ? 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3'
+                      : 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-4'
+              }`}
             >
-              <span>Media &amp; Creator Inquiries</span>
-              <ArrowRight className="h-3.5 w-3.5" />
-            </Link>
-          </div>
+              {activeSocials.map((social) => (
+                <a
+                  key={social.id}
+                  href={social.href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="group flex flex-col justify-between rounded-2xl border border-slate-200/90 bg-[#F8FAFD] p-5 transition-all duration-200 hover:-translate-y-1 hover:border-[#0047B3] hover:bg-gradient-to-br hover:from-[#02215E] hover:to-[#0047B3] hover:text-white hover:shadow-lg"
+                >
+                  <div>
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="flex h-11 w-11 items-center justify-center rounded-xl border border-[#0047B3]/15 bg-white text-[#0047B3] transition-colors group-hover:border-white/20 group-hover:bg-white/15 group-hover:text-[#FFC20E]">
+                        {social.id === 'instagram' && (
+                          <svg viewBox="0 0 24 24" className="h-5 w-5 fill-none stroke-current" strokeWidth="1.9" aria-hidden="true">
+                            <rect x="3" y="3" width="18" height="18" rx="5" />
+                            <circle cx="12" cy="12" r="4" />
+                            <circle cx="17.5" cy="6.5" r="1" className="fill-current stroke-none" />
+                          </svg>
+                        )}
+                        {social.id === 'facebook' && (
+                          <svg viewBox="0 0 24 24" className="h-5 w-5 fill-current" aria-hidden="true">
+                            <path d="M13.5 21v-7.5h2.5l.4-3h-2.9V8.6c0-.9.3-1.5 1.5-1.5H16.5V4.4c-.3 0-1.3-.1-2.4-.1-2.4 0-4 1.4-4 4.1v2.1H7.5v3h2.6V21h3.4z" />
+                          </svg>
+                        )}
+                        {social.id === 'tiktok' && (
+                          <svg viewBox="0 0 24 24" className="h-5 w-5 fill-current" aria-hidden="true">
+                            <path d="M19.6 7.8a4.7 4.7 0 0 1-3.4-1.5 4.8 4.8 0 0 1-1.3-3.3h-3v12.2a2.6 2.6 0 1 1-2.6-2.6c.3 0 .5 0 .8.1V9.6a5.6 5.6 0 1 0 4.8 5.6V8.9a7.7 7.7 0 0 0 4.7 1.6V7.8z" />
+                          </svg>
+                        )}
+                        {social.id === 'youtube' && (
+                          <svg viewBox="0 0 24 24" className="h-5 w-5 fill-current" aria-hidden="true">
+                            <path d="M21.6 7.2a2.7 2.7 0 0 0-1.9-1.9C18 4.8 12 4.8 12 4.8s-6 0-7.7.5a2.7 2.7 0 0 0-1.9 1.9C2 8.9 2 12 2 12s0 3.1.4 4.8a2.7 2.7 0 0 0 1.9 1.9c1.7.5 7.7.5 7.7.5s6 0 7.7-.5a2.7 2.7 0 0 0 1.9-1.9c.4-1.7.4-4.8.4-4.8s0-3.1-.4-4.8zM10 15.2V8.8l5.2 3.2-5.2 3.2z" />
+                          </svg>
+                        )}
+                      </span>
 
-          <div className="mt-7 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {SOCIAL_CHANNELS.map((social) => (
-              <a
-                key={social.id}
-                href={social.href}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="group flex flex-col justify-between rounded-2xl border border-slate-200/90 bg-[#F8FAFD] p-5 transition-all duration-200 hover:-translate-y-1 hover:border-[#0047B3] hover:bg-gradient-to-br hover:from-[#02215E] hover:to-[#0047B3] hover:text-white hover:shadow-lg"
-              >
-                <div>
-                  <div className="flex items-center justify-between gap-3">
-                    <span className="flex h-11 w-11 items-center justify-center rounded-xl border border-[#0047B3]/15 bg-white text-[#0047B3] transition-colors group-hover:border-white/20 group-hover:bg-white/15 group-hover:text-[#FFC20E]">
-                      {social.id === 'instagram' && (
-                        <svg viewBox="0 0 24 24" className="h-5 w-5 fill-none stroke-current" strokeWidth="1.9" aria-hidden="true">
-                          <rect x="3" y="3" width="18" height="18" rx="5" />
-                          <circle cx="12" cy="12" r="4" />
-                          <circle cx="17.5" cy="6.5" r="1" className="fill-current stroke-none" />
-                        </svg>
-                      )}
-                      {social.id === 'facebook' && (
-                        <svg viewBox="0 0 24 24" className="h-5 w-5 fill-current" aria-hidden="true">
-                          <path d="M13.5 21v-7.5h2.5l.4-3h-2.9V8.6c0-.9.3-1.5 1.5-1.5H16.5V4.4c-.3 0-1.3-.1-2.4-.1-2.4 0-4 1.4-4 4.1v2.1H7.5v3h2.6V21h3.4z" />
-                        </svg>
-                      )}
-                      {social.id === 'tiktok' && (
-                        <svg viewBox="0 0 24 24" className="h-5 w-5 fill-current" aria-hidden="true">
-                          <path d="M19.6 7.8a4.7 4.7 0 0 1-3.4-1.5 4.8 4.8 0 0 1-1.3-3.3h-3v12.2a2.6 2.6 0 1 1-2.6-2.6c.3 0 .5 0 .8.1V9.6a5.6 5.6 0 1 0 4.8 5.6V8.9a7.7 7.7 0 0 0 4.7 1.6V7.8z" />
-                        </svg>
-                      )}
-                      {social.id === 'youtube' && (
-                        <svg viewBox="0 0 24 24" className="h-5 w-5 fill-current" aria-hidden="true">
-                          <path d="M21.6 7.2a2.7 2.7 0 0 0-1.9-1.9C18 4.8 12 4.8 12 4.8s-6 0-7.7.5a2.7 2.7 0 0 0-1.9 1.9C2 8.9 2 12 2 12s0 3.1.4 4.8a2.7 2.7 0 0 0 1.9 1.9c1.7.5 7.7.5 7.7.5s6 0 7.7-.5a2.7 2.7 0 0 0 1.9-1.9c.4-1.7.4-4.8.4-4.8s0-3.1-.4-4.8zM10 15.2V8.8l5.2 3.2-5.2 3.2z" />
-                        </svg>
-                      )}
-                    </span>
+                      <span className="inline-flex items-center gap-1 font-mono text-[11px] font-semibold text-[#0047B3] transition-colors group-hover:text-[#FFC20E]">
+                        <span>{social.followers}</span>
+                        <ExternalLink className="h-3 w-3" />
+                      </span>
+                    </div>
 
-                    <span className="inline-flex items-center gap-1 font-mono text-[11px] font-semibold text-[#0047B3] transition-colors group-hover:text-[#FFC20E]">
-                      <span>{social.followers}</span>
-                      <ExternalLink className="h-3 w-3" />
-                    </span>
+                    <h3 className="mt-4 font-display text-lg font-bold text-slate-950 transition-colors group-hover:text-white">
+                      {social.name}
+                    </h3>
+                    <p className="font-mono text-xs font-medium text-[#0052CC] transition-colors group-hover:text-[#FFC20E]">
+                      {social.handle}
+                    </p>
+                    <p className="mt-2 text-xs leading-relaxed text-slate-600 transition-colors group-hover:text-blue-100/90">
+                      {social.tagline}
+                    </p>
                   </div>
 
-                  <h3 className="mt-4 font-display text-lg font-bold text-slate-950 transition-colors group-hover:text-white">
-                    {social.name}
-                  </h3>
-                  <p className="font-mono text-xs font-medium text-[#0052CC] transition-colors group-hover:text-[#FFC20E]">
-                    {social.handle}
-                  </p>
-                  <p className="mt-2 text-xs leading-relaxed text-slate-600 transition-colors group-hover:text-blue-100/90">
-                    {social.tagline}
-                  </p>
-                </div>
-
-                <span className="mt-4 inline-flex items-center gap-1 text-xs font-bold text-[#0047B3] transition-colors group-hover:text-white">
-                  <span>Follow on {social.name}</span>
-                  <ArrowRight className="h-3.5 w-3.5" />
-                </span>
-              </a>
-            ))}
+                  <span className="mt-4 inline-flex items-center gap-1 text-xs font-bold text-[#0047B3] transition-colors group-hover:text-white">
+                    <span>Follow on {social.name}</span>
+                    <ArrowRight className="h-3.5 w-3.5" />
+                  </span>
+                </a>
+              ))}
+            </div>
           </div>
-        </div>
-      </section>
+        </section>
+      )}
     </PageTransition>
   );
 }

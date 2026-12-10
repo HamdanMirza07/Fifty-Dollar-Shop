@@ -20,8 +20,28 @@ import {
 } from '../utils/wooMapper';
 
 export type StoreCurrencyCode = 'USD' | 'EUR' | 'GBP' | 'CAD' | 'AUD' | 'PKR';
-export type PaymentMethodOption = 'Card' | 'Cash on Delivery';
+export type PaymentMethodOption = 'Stripe' | 'Cash on Delivery' | 'Bank Transfer';
 export type OrderStatus = 'Processing' | 'Dispatched' | 'Delivered';
+export type PaymentStatus = 'Paid' | 'Cash on Delivery' | 'Awaiting Transfer' | 'Pending Stripe';
+
+export type SocialPlatformId = 'instagram' | 'facebook' | 'tiktok' | 'youtube';
+
+export interface SocialLinkConfig {
+  url: string;
+  handle: string;
+  followers: string;
+  tagline: string;
+}
+
+export type SocialLinksMap = Record<SocialPlatformId, SocialLinkConfig>;
+
+export interface BankTransferDetails {
+  accountName: string;
+  bankName: string;
+  accountNumberMasked: string;
+  routingOrIban: string;
+  instructions: string;
+}
 
 export interface StoreSettings {
   storeName: string;
@@ -30,6 +50,27 @@ export interface StoreSettings {
   freeShippingThreshold: number;
   flatShippingFee: number;
   acceptedPaymentMethods: PaymentMethodOption[];
+  cardProviderLabel: string;
+  stripePaymentLinkUrl: string;
+  codInstructions: string;
+  bankTransferDetails: BankTransferDetails;
+  socialLinks: SocialLinksMap;
+  heroProductIds: string[];
+}
+
+export interface GatewayStatusFlags {
+  stripeConfigured: boolean;
+  stripeLinkConfigured?: boolean;
+  woocommerceWriteConfigured: boolean;
+}
+
+export interface SecurityStatusFlags {
+  woocommerceConfigured: boolean;
+  stripeConfigured: boolean;
+  adminEnvConfigured: boolean;
+  sessionSecretConfigured: boolean;
+  needsSetup: boolean;
+  envPasswordActive: boolean;
 }
 
 export interface StoreOrderItem {
@@ -52,22 +93,55 @@ export interface StoreOrder {
   createdAtIso: string;
   customerName: string;
   email: string;
+  phone?: string;
   addressSummary: string;
   paymentMethod: PaymentMethodOption;
+  paymentStatus?: PaymentStatus;
   status: OrderStatus;
   items: StoreOrderItem[];
   subtotal: number;
   shippingFee: number;
   total: number;
+  wooOrderId?: number;
 }
 
 const BLOGS_KEY = 'fds_studio_blogs_v1';
-const SETTINGS_KEY = 'fds_store_settings_v2';
-const ORDERS_KEY = 'fds_store_orders_v2';
-const ADMIN_PASS_KEY = 'fds_admin_password_v1';
-const ADMIN_SESSION_KEY = 'fds_admin_session_v1';
+const SETTINGS_KEY = 'fds_store_settings_v3';
 
-export const DEFAULT_ADMIN_PASSWORD = 'admin123';
+const LEGACY_KEYS_TO_PURGE = [
+  'fds_admin_password_v1',
+  'fds_admin_session_v1',
+  'fds_store_orders_v2',
+  'fds_account_email',
+  'fds_store_settings_v2',
+];
+
+export const DEFAULT_SOCIAL_LINKS: SocialLinksMap = {
+  instagram: {
+    url: '',
+    handle: '@fiftydollarshop',
+    followers: '48.2K Followers',
+    tagline: 'Daily studio flatlays, wrist checks & unboxing reels.',
+  },
+  facebook: {
+    url: '',
+    handle: 'Fifty Dollar Shop',
+    followers: '31.5K Members',
+    tagline: 'Collector community updates, drop alerts & Q&A.',
+  },
+  tiktok: {
+    url: '',
+    handle: '@fiftydollarshop',
+    followers: '86.4K Followers',
+    tagline: '60-second durability tests, ANC demos & $50 pairings.',
+  },
+  youtube: {
+    url: '',
+    handle: 'Fifty Dollar Studio',
+    followers: '24.9K Subscribers',
+    tagline: 'In-depth hardware teardowns & seasonal lookbooks.',
+  },
+};
 
 export const DEFAULT_STORE_SETTINGS: StoreSettings = {
   storeName: 'Fifty Dollar Shop',
@@ -75,7 +149,19 @@ export const DEFAULT_STORE_SETTINGS: StoreSettings = {
   defaultCurrency: 'USD',
   freeShippingThreshold: 100,
   flatShippingFee: 8,
-  acceptedPaymentMethods: ['Card', 'Cash on Delivery'],
+  acceptedPaymentMethods: ['Stripe', 'Cash on Delivery', 'Bank Transfer'],
+  cardProviderLabel: 'Stripe Checkout (Card, Apple Pay & Google Pay)',
+  stripePaymentLinkUrl: '',
+  codInstructions: 'Pay in cash upon courier arrival at your doorstep.',
+  bankTransferDetails: {
+    accountName: 'Fifty Dollar Shop LLC',
+    bankName: 'Mercury / Studio Reserve Bank',
+    accountNumberMasked: '•••• 4821',
+    routingOrIban: 'Include Order # in transfer memo',
+    instructions: 'Orders ship immediately once wire or ACH confirmation settles.',
+  },
+  socialLinks: DEFAULT_SOCIAL_LINKS,
+  heroProductIds: [],
 };
 
 export function slugifyValue(text: string): string {
@@ -117,6 +203,8 @@ interface StoreContextValue {
   allTags: string[];
   allFormats: string[];
   storeSettings: StoreSettings;
+  gatewayStatus: GatewayStatusFlags;
+  securityStatus: SecurityStatusFlags | null;
   orders: StoreOrder[];
   // Synced lookup helpers
   getCategoryCount: (categoryId: string) => number;
@@ -132,21 +220,33 @@ interface StoreContextValue {
   addCategory: (category: CategoryDefinition) => void;
   updateCategory: (originalId: string, updated: CategoryDefinition) => void;
   deleteCategory: (categoryId: string, removeLinkedProducts?: boolean) => void;
-  // Store & Payment Settings
+  // Store, Stripe, Socials & Hero Settings
   updateStoreSettings: (patch: Partial<StoreSettings>) => void;
+  saveStoreSettings: (overrideSettings?: StoreSettings) => Promise<{ ok: boolean; error?: string }>;
+  toggleHeroProduct: (productId: string) => Promise<{ ok: boolean; error?: string }>;
+  verifyStripeConnection: () => Promise<{
+    connected: boolean;
+    livemode?: boolean;
+    currency?: string;
+    error?: string;
+  }>;
   // Orders & Analytics
-  recordOrder: (order: Omit<StoreOrder, 'createdAtIso' | 'status'>) => void;
-  updateOrderStatus: (orderNumber: string, status: OrderStatus) => void;
-  deleteOrder: (orderNumber: string) => void;
-  // Admin Auth & Security
+  refreshOrders: () => Promise<void>;
+  updateOrderStatus: (orderNumber: string, status: OrderStatus) => Promise<void>;
+  deleteOrder: (orderNumber: string) => Promise<void>;
+  // Admin Auth & Security (Token kept in React memory only)
   isAdminAuthenticated: boolean;
-  isDefaultPasswordActive: boolean;
-  loginAdmin: (password: string) => boolean;
+  adminNeedsSetup: boolean;
+  adminEnvPasswordActive: boolean;
+  adminAuthLoading: boolean;
+  claimAdminPassword: (password: string) => Promise<{ ok: boolean; error?: string }>;
+  loginAdmin: (password: string) => Promise<{ ok: boolean; error?: string }>;
   logoutAdmin: () => void;
   changeAdminPassword: (
     currentPassword: string,
     newPassword: string
-  ) => { ok: boolean; error?: string };
+  ) => Promise<{ ok: boolean; error?: string }>;
+  refreshSecurityStatus: () => Promise<void>;
   // Blogs & Editorial CMS
   blogs: BlogPost[];
   getBlogBySlug: (slug: string | undefined) => BlogPost | undefined;
@@ -173,6 +273,70 @@ function readJsonStorage<T>(key: string, fallback: T): T {
   return fallback;
 }
 
+function mergeSettingsSafely(
+  base: StoreSettings,
+  incoming: Partial<StoreSettings> | undefined | null
+): StoreSettings {
+  if (!incoming || typeof incoming !== 'object') return base;
+
+  const rawMethods = Array.isArray(incoming.acceptedPaymentMethods)
+    ? incoming.acceptedPaymentMethods.map((m) =>
+        (m as string) === 'Card' ? 'Stripe' : m
+      )
+    : base.acceptedPaymentMethods;
+
+  const accepted = rawMethods.filter(
+    (m): m is PaymentMethodOption =>
+      m === 'Stripe' || m === 'Cash on Delivery' || m === 'Bank Transfer'
+  );
+
+  const incomingSocials =
+    incoming.socialLinks && typeof incoming.socialLinks === 'object'
+      ? incoming.socialLinks
+      : undefined;
+
+  const socialLinks: SocialLinksMap = {
+    instagram: {
+      ...base.socialLinks.instagram,
+      ...(incomingSocials?.instagram ?? {}),
+    },
+    facebook: {
+      ...base.socialLinks.facebook,
+      ...(incomingSocials?.facebook ?? {}),
+    },
+    tiktok: {
+      ...base.socialLinks.tiktok,
+      ...(incomingSocials?.tiktok ?? {}),
+    },
+    youtube: {
+      ...base.socialLinks.youtube,
+      ...(incomingSocials?.youtube ?? {}),
+    },
+  };
+
+  const heroProductIds = Array.isArray(incoming.heroProductIds)
+    ? Array.from(
+        new Set(
+          incoming.heroProductIds
+            .map((id) => String(id).trim())
+            .filter(Boolean)
+        )
+      )
+    : base.heroProductIds;
+
+  return {
+    ...base,
+    ...incoming,
+    acceptedPaymentMethods: accepted.length > 0 ? Array.from(new Set(accepted)) : ['Stripe'],
+    bankTransferDetails: {
+      ...base.bankTransferDetails,
+      ...(incoming.bankTransferDetails ?? {}),
+    },
+    socialLinks,
+    heroProductIds,
+  };
+}
+
 export function StoreProvider({ children }: { children: ReactNode }) {
   const [products, setProducts] = useState<Product[]>([]);
   const [categories, setCategories] = useState<CategoryDefinition[]>([]);
@@ -188,44 +352,166 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   const [storeSettings, setStoreSettings] = useState<StoreSettings>(() => {
     const stored = readJsonStorage<Partial<StoreSettings>>(SETTINGS_KEY, DEFAULT_STORE_SETTINGS);
-    return {
-      ...DEFAULT_STORE_SETTINGS,
-      ...stored,
-      acceptedPaymentMethods:
-        stored.acceptedPaymentMethods && stored.acceptedPaymentMethods.length > 0
-          ? stored.acceptedPaymentMethods
-          : DEFAULT_STORE_SETTINGS.acceptedPaymentMethods,
+    return mergeSettingsSafely(DEFAULT_STORE_SETTINGS, stored);
+  });
+
+  const [gatewayStatus, setGatewayStatus] = useState<GatewayStatusFlags>({
+    stripeConfigured: false,
+    stripeLinkConfigured: false,
+    woocommerceWriteConfigured: false,
+  });
+
+  const [orders, setOrders] = useState<StoreOrder[]>([]);
+
+  // Admin auth token held ONLY in React memory (never persisted in localStorage/sessionStorage)
+  const [adminToken, setAdminToken] = useState<string | null>(null);
+  const [adminNeedsSetup, setAdminNeedsSetup] = useState<boolean>(false);
+  const [adminEnvPasswordActive, setAdminEnvPasswordActive] = useState<boolean>(false);
+  const [adminAuthLoading, setAdminAuthLoading] = useState<boolean>(true);
+  const [securityStatus, setSecurityStatus] = useState<SecurityStatusFlags | null>(null);
+
+  const isAdminAuthenticated = Boolean(adminToken);
+
+  useEffect(() => {
+    try {
+      for (const legacyKey of LEGACY_KEYS_TO_PURGE) {
+        localStorage.removeItem(legacyKey);
+        sessionStorage.removeItem(legacyKey);
+      }
+    } catch {
+      // Ignore storage access errors
+    }
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    const loadServerMeta = async () => {
+      try {
+        const [payRes, adminRes] = await Promise.all([
+          fetch('/api/payment/methods', { cache: 'no-store' }),
+          fetch('/api/admin/status', { cache: 'no-store' }),
+        ]);
+
+        if (active && payRes.ok && (payRes.headers.get('content-type') ?? '').includes('application/json')) {
+          const payData = (await payRes.json()) as {
+            ok?: boolean;
+            settings?: Partial<StoreSettings>;
+            gatewayStatus?: GatewayStatusFlags;
+          };
+          if (payData.ok && payData.settings) {
+            setStoreSettings((prev) => mergeSettingsSafely(prev, payData.settings));
+          }
+          if (payData.gatewayStatus) {
+            setGatewayStatus(payData.gatewayStatus);
+          }
+        }
+
+        if (active && adminRes.ok && (adminRes.headers.get('content-type') ?? '').includes('application/json')) {
+          const adminData = (await adminRes.json()) as {
+            ok?: boolean;
+            needsSetup?: boolean;
+            envPasswordActive?: boolean;
+          };
+          if (adminData.ok) {
+            setAdminNeedsSetup(Boolean(adminData.needsSetup));
+            setAdminEnvPasswordActive(Boolean(adminData.envPasswordActive));
+          }
+        }
+      } catch {
+        // Ignore network errors if static-only host
+      } finally {
+        if (active) setAdminAuthLoading(false);
+      }
     };
-  });
 
-  const [orders, setOrders] = useState<StoreOrder[]>(() => {
-    const stored = readJsonStorage<StoreOrder[]>(ORDERS_KEY, []);
-    return Array.isArray(stored) ? stored : [];
-  });
+    void loadServerMeta();
+    return () => {
+      active = false;
+    };
+  }, []);
 
-  const [adminPassword, setAdminPassword] = useState<string>(() => {
-    try {
-      const saved = localStorage.getItem(ADMIN_PASS_KEY);
-      return saved || DEFAULT_ADMIN_PASSWORD;
-    } catch {
-      return DEFAULT_ADMIN_PASSWORD;
+  const refreshOrders = useCallback(async () => {
+    if (!adminToken) {
+      setOrders([]);
+      return;
     }
-  });
-
-  const [isAdminAuthenticated, setIsAdminAuthenticated] = useState<boolean>(() => {
     try {
-      return sessionStorage.getItem(ADMIN_SESSION_KEY) === '1';
+      const res = await fetch('/api/admin/orders', {
+        headers: { Authorization: `Bearer ${adminToken}` },
+        cache: 'no-store',
+      });
+      if (res.status === 401) {
+        setAdminToken(null);
+        setOrders([]);
+        return;
+      }
+      if (res.ok) {
+        const data = (await res.json()) as { ok?: boolean; orders?: StoreOrder[] };
+        if (data.ok && Array.isArray(data.orders)) {
+          setOrders(data.orders);
+        }
+      }
     } catch {
-      return false;
+      // Ignore transient failure
     }
-  });
+  }, [adminToken]);
+
+  const refreshSecurityStatus = useCallback(async () => {
+    if (!adminToken) return;
+    try {
+      const res = await fetch('/api/admin/security-status', {
+        headers: { Authorization: `Bearer ${adminToken}` },
+        cache: 'no-store',
+      });
+      if (res.ok) {
+        const data = (await res.json()) as { ok?: boolean } & SecurityStatusFlags;
+        if (data.ok) {
+          setSecurityStatus({
+            woocommerceConfigured: Boolean(data.woocommerceConfigured),
+            stripeConfigured: Boolean(data.stripeConfigured),
+            adminEnvConfigured: Boolean(data.adminEnvConfigured),
+            sessionSecretConfigured: Boolean(data.sessionSecretConfigured),
+            needsSetup: Boolean(data.needsSetup),
+            envPasswordActive: Boolean(data.envPasswordActive),
+          });
+        }
+      }
+    } catch {
+      // Ignore
+    }
+  }, [adminToken]);
+
+  useEffect(() => {
+    if (!adminToken) {
+      setOrders([]);
+      setSecurityStatus(null);
+      return;
+    }
+    void refreshOrders();
+    void refreshSecurityStatus();
+    void (async () => {
+      try {
+        const res = await fetch('/api/admin/settings', {
+          headers: { Authorization: `Bearer ${adminToken}` },
+          cache: 'no-store',
+        });
+        if (res.ok) {
+          const data = (await res.json()) as { ok?: boolean; settings?: Partial<StoreSettings> };
+          if (data.ok && data.settings) {
+            setStoreSettings((prev) => mergeSettingsSafely(prev, data.settings));
+          }
+        }
+      } catch {
+        // Ignore
+      }
+    })();
+  }, [adminToken, refreshOrders, refreshSecurityStatus]);
 
   const refreshCatalog = useCallback(async (force = false) => {
     setCatalogLoading(true);
     setCatalogError(null);
 
     try {
-      // 1. Primary: Node Express / Vercel Serverless backend (/api/woocommerce/catalog)
       const apiUrl = force
         ? '/api/woocommerce/catalog?refresh=1'
         : '/api/woocommerce/catalog';
@@ -250,7 +536,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         // Fall through to PHP / static hosting relays
       }
 
-      // 2. Fallback for Hostinger / Apache shared hosting without Node.js
       try {
         const phpRes = await fetch('/woo-catalog.php', { cache: 'no-store' });
         const phpType = phpRes.headers.get('content-type') ?? '';
@@ -277,7 +562,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         // Fall through to direct WooCommerce Store API
       }
 
-      // 3. Fallback: direct public WooCommerce Store REST API (when hosted on same domain/CORS)
       const storeBase =
         'https://glassy-cornflowerblue-meerkat-95.hostingersite.com/wp-json/wc/store/v1/';
       const [catsRes, prodsRes] = await Promise.all([
@@ -286,10 +570,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       ]);
       const catsType = catsRes.headers.get('content-type') ?? '';
       const prodsType = prodsRes.headers.get('content-type') ?? '';
-      if (
-        prodsRes.ok &&
-        prodsType.includes('application/json')
-      ) {
+      if (prodsRes.ok && prodsType.includes('application/json')) {
         const rawProducts = (await prodsRes.json()) as WcProductRaw[];
         const rawCategories =
           catsRes.ok && catsType.includes('application/json')
@@ -322,7 +603,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     void refreshCatalog(false);
   }, [refreshCatalog]);
 
-  // Persist settings, orders, blogs
   useEffect(() => {
     try {
       localStorage.setItem(SETTINGS_KEY, JSON.stringify(storeSettings));
@@ -333,21 +613,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     try {
-      localStorage.setItem(ORDERS_KEY, JSON.stringify(orders));
-    } catch {
-      // Ignore quota errors
-    }
-  }, [orders]);
-
-  useEffect(() => {
-    try {
       localStorage.setItem(BLOGS_KEY, JSON.stringify(blogs));
     } catch {
       // Ignore quota errors
     }
   }, [blogs]);
 
-  // Cross-tab synchronization listener for blogs, settings, orders
   useEffect(() => {
     const onStorage = (e: StorageEvent) => {
       if (e.key === BLOGS_KEY && e.newValue) {
@@ -360,16 +631,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       }
       if (e.key === SETTINGS_KEY && e.newValue) {
         try {
-          const parsed = JSON.parse(e.newValue);
-          setStoreSettings((prev) => ({ ...prev, ...parsed }));
-        } catch {
-          // ignore
-        }
-      }
-      if (e.key === ORDERS_KEY && e.newValue) {
-        try {
-          const parsed = JSON.parse(e.newValue);
-          if (Array.isArray(parsed)) setOrders(parsed);
+          const parsed = JSON.parse(e.newValue) as Partial<StoreSettings>;
+          setStoreSettings((prev) => mergeSettingsSafely(prev, parsed));
         } catch {
           // ignore
         }
@@ -491,79 +754,203 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   );
 
   const updateStoreSettings = useCallback((patch: Partial<StoreSettings>) => {
-    setStoreSettings((prev) => {
-      const next = { ...prev, ...patch };
-      if (!next.acceptedPaymentMethods || next.acceptedPaymentMethods.length === 0) {
-        next.acceptedPaymentMethods = ['Card'];
+    setStoreSettings((prev) => mergeSettingsSafely(prev, patch));
+  }, []);
+
+  const saveStoreSettings = useCallback(
+    async (overrideSettings?: StoreSettings) => {
+      const payload = overrideSettings ?? storeSettings;
+      if (!adminToken) {
+        return { ok: false, error: 'Admin authentication required.' };
       }
-      return next;
-    });
-  }, []);
-
-  const recordOrder = useCallback(
-    (order: Omit<StoreOrder, 'createdAtIso' | 'status'>) => {
-      const entry: StoreOrder = {
-        ...order,
-        createdAtIso: new Date().toISOString(),
-        status: 'Processing',
-      };
-      setOrders((prev) => [entry, ...prev]);
-    },
-    []
-  );
-
-  const updateOrderStatus = useCallback((orderNumber: string, status: OrderStatus) => {
-    setOrders((prev) =>
-      prev.map((o) => (o.orderNumber === orderNumber ? { ...o, status } : o))
-    );
-  }, []);
-
-  const deleteOrder = useCallback((orderNumber: string) => {
-    setOrders((prev) => prev.filter((o) => o.orderNumber !== orderNumber));
-  }, []);
-
-  const loginAdmin = useCallback(
-    (password: string) => {
-      if (password === adminPassword) {
-        setIsAdminAuthenticated(true);
-        try {
-          sessionStorage.setItem(ADMIN_SESSION_KEY, '1');
-        } catch {
-          // ignore
+      try {
+        const res = await fetch('/api/admin/settings', {
+          method: 'PUT',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${adminToken}`,
+          },
+          body: JSON.stringify(payload),
+        });
+        if (res.status === 401) {
+          setAdminToken(null);
+          return { ok: false, error: 'Admin session expired. Please sign in again.' };
         }
-        return true;
+        const data = (await res.json()) as {
+          ok?: boolean;
+          error?: string;
+          settings?: StoreSettings;
+        };
+        if (!res.ok || !data.ok) {
+          return { ok: false, error: data.error ?? 'Failed to save store settings.' };
+        }
+        if (data.settings) {
+          const synced = mergeSettingsSafely(storeSettings, data.settings);
+          setStoreSettings(synced);
+          setGatewayStatus((prev) => ({
+            ...prev,
+            stripeLinkConfigured: Boolean(synced.stripePaymentLinkUrl),
+          }));
+        }
+        return { ok: true };
+      } catch {
+        return { ok: false, error: 'Network error while saving settings.' };
       }
-      return false;
     },
-    [adminPassword]
+    [adminToken, storeSettings]
   );
 
-  const logoutAdmin = useCallback(() => {
-    setIsAdminAuthenticated(false);
+  const toggleHeroProduct = useCallback(
+    async (productId: string) => {
+      const currentIds = storeSettings.heroProductIds ?? [];
+      const exists = currentIds.includes(productId);
+      const nextIds = exists
+        ? currentIds.filter((id) => id !== productId)
+        : [...currentIds, productId];
+      const nextSettings: StoreSettings = {
+        ...storeSettings,
+        heroProductIds: nextIds,
+      };
+      setStoreSettings(nextSettings);
+      return await saveStoreSettings(nextSettings);
+    },
+    [storeSettings, saveStoreSettings]
+  );
+
+  const verifyStripeConnection = useCallback(async () => {
+    if (!adminToken) {
+      return { connected: false, error: 'Admin session required.' };
+    }
     try {
-      sessionStorage.removeItem(ADMIN_SESSION_KEY);
+      const res = await fetch('/api/admin/stripe/verify', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${adminToken}` },
+      });
+      const data = (await res.json()) as {
+        connected?: boolean;
+        livemode?: boolean;
+        currency?: string;
+        error?: string;
+      };
+      return {
+        connected: Boolean(data.connected),
+        livemode: data.livemode,
+        currency: data.currency,
+        error: data.error,
+      };
     } catch {
-      // ignore
+      return { connected: false, error: 'Network error contacting verification route.' };
+    }
+  }, [adminToken]);
+
+  const updateOrderStatus = useCallback(
+    async (orderNumber: string, status: OrderStatus) => {
+      if (!adminToken) return;
+      try {
+        const res = await fetch(`/api/admin/orders/${encodeURIComponent(orderNumber)}`, {
+          method: 'PATCH',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${adminToken}`,
+          },
+          body: JSON.stringify({ status }),
+        });
+        if (res.ok) {
+          setOrders((prev) =>
+            prev.map((o) => (o.orderNumber === orderNumber ? { ...o, status } : o))
+          );
+        }
+      } catch {
+        // Ignore
+      }
+    },
+    [adminToken]
+  );
+
+  const deleteOrder = useCallback(
+    async (orderNumber: string) => {
+      if (!adminToken) return;
+      try {
+        const res = await fetch(`/api/admin/orders/${encodeURIComponent(orderNumber)}`, {
+          method: 'DELETE',
+          headers: { Authorization: `Bearer ${adminToken}` },
+        });
+        if (res.ok) {
+          setOrders((prev) => prev.filter((o) => o.orderNumber !== orderNumber));
+        }
+      } catch {
+        // Ignore
+      }
+    },
+    [adminToken]
+  );
+
+  const claimAdminPassword = useCallback(async (password: string) => {
+    try {
+      const res = await fetch('/api/admin/claim', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ password }),
+      });
+      const data = (await res.json()) as { ok?: boolean; token?: string; error?: string };
+      if (!res.ok || !data.ok || !data.token) {
+        return { ok: false, error: data.error ?? 'Unable to initialize admin password.' };
+      }
+      setAdminNeedsSetup(false);
+      setAdminToken(data.token);
+      return { ok: true };
+    } catch {
+      return { ok: false, error: 'Unable to reach server for admin setup.' };
     }
   }, []);
 
-  const changeAdminPassword = useCallback(
-    (currentPassword: string, newPassword: string) => {
-      if (currentPassword !== adminPassword) {
-        return { ok: false, error: 'Current password does not match.' };
+  const loginAdmin = useCallback(async (password: string) => {
+    try {
+      const res = await fetch('/api/admin/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ password }),
+      });
+      const data = (await res.json()) as { ok?: boolean; token?: string; error?: string };
+      if (!res.ok || !data.ok || !data.token) {
+        return { ok: false, error: data.error ?? 'Incorrect administrator password.' };
       }
-      if (newPassword.trim().length < 4) {
-        return { ok: false, error: 'New password must be at least 4 characters.' };
-      }
-      setAdminPassword(newPassword);
-      try {
-        localStorage.setItem(ADMIN_PASS_KEY, newPassword);
-      } catch {
-        // ignore
-      }
+      setAdminToken(data.token);
       return { ok: true };
+    } catch {
+      return { ok: false, error: 'Unable to reach authentication server.' };
+    }
+  }, []);
+
+  const logoutAdmin = useCallback(() => {
+    setAdminToken(null);
+    setOrders([]);
+  }, []);
+
+  const changeAdminPassword = useCallback(
+    async (currentPassword: string, newPassword: string) => {
+      if (!adminToken) {
+        return { ok: false, error: 'Admin session required.' };
+      }
+      try {
+        const res = await fetch('/api/admin/password', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${adminToken}`,
+          },
+          body: JSON.stringify({ currentPassword, newPassword }),
+        });
+        const data = (await res.json()) as { ok?: boolean; error?: string };
+        if (!res.ok || !data.ok) {
+          return { ok: false, error: data.error ?? 'Failed to update password.' };
+        }
+        return { ok: true };
+      } catch {
+        return { ok: false, error: 'Network error while updating password.' };
+      }
     },
-    [adminPassword]
+    [adminToken]
   );
 
   const getBlogBySlug = useCallback(
@@ -628,6 +1015,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     allTags,
     allFormats,
     storeSettings,
+    gatewayStatus,
+    securityStatus,
     orders,
     getCategoryCount,
     getCategorySlug,
@@ -642,14 +1031,21 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     updateCategory,
     deleteCategory,
     updateStoreSettings,
-    recordOrder,
+    saveStoreSettings,
+    toggleHeroProduct,
+    verifyStripeConnection,
+    refreshOrders,
     updateOrderStatus,
     deleteOrder,
     isAdminAuthenticated,
-    isDefaultPasswordActive: adminPassword === DEFAULT_ADMIN_PASSWORD,
+    adminNeedsSetup,
+    adminEnvPasswordActive,
+    adminAuthLoading,
+    claimAdminPassword,
     loginAdmin,
     logoutAdmin,
     changeAdminPassword,
+    refreshSecurityStatus,
     blogs,
     getBlogBySlug,
     addBlog,

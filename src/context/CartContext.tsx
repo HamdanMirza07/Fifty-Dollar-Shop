@@ -8,7 +8,11 @@ import {
   type ReactNode,
 } from 'react';
 import type { Product } from '../data/products';
-import { useStore } from './StoreContext';
+import {
+  useStore,
+  type PaymentMethodOption,
+  type PaymentStatus,
+} from './StoreContext';
 
 export type CurrencyCode = 'USD' | 'EUR' | 'GBP' | 'CAD' | 'AUD' | 'PKR';
 
@@ -50,7 +54,8 @@ export interface OrderReceipt {
   customerName: string;
   email: string;
   addressSummary: string;
-  paymentMethod: 'Card' | 'Cash on Delivery';
+  paymentMethod: PaymentMethodOption;
+  paymentStatus?: PaymentStatus;
   items: CartItem[];
   subtotal: number;
   shippingFee: number;
@@ -277,6 +282,46 @@ export function CartProvider({ children }: { children: ReactNode }) {
     }, 3200);
     return () => window.clearTimeout(timer);
   }, [toast]);
+
+  // Verify returning Stripe Checkout payment session if redirected back with ?checkout=success
+  useEffect(() => {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const checkoutFlag = params.get('checkout');
+      const sessionId = params.get('session_id');
+      const orderRef = params.get('order');
+
+      if (checkoutFlag === 'success' && sessionId) {
+        void (async () => {
+          try {
+            const res = await fetch(
+              `/api/checkout/verify-session?session_id=${encodeURIComponent(sessionId)}`,
+              { cache: 'no-store' }
+            );
+            const data = (await res.json()) as {
+              ok?: boolean;
+              paid?: boolean;
+              orderNumber?: string;
+            };
+            if (data.ok && data.paid) {
+              setItems([]);
+              showToast(
+                `Payment Verified · ${data.orderNumber ?? orderRef ?? 'Order Confirmed'}`,
+                'Your card payment completed securely.'
+              );
+            }
+          } catch {
+            // Ignore transient error
+          } finally {
+            const cleanUrl = window.location.pathname;
+            window.history.replaceState({}, '', cleanUrl);
+          }
+        })();
+      }
+    } catch {
+      // Ignore URL parse error
+    }
+  }, [showToast]);
 
   const addToCart = useCallback(
     (product: Product, variantId: string, quantity = 1, openOnAdd = true) => {

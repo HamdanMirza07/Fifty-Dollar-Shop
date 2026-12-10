@@ -1,28 +1,114 @@
 import 'dotenv/config';
-import express, { type Request, type Response } from 'express';
+import express, { type NextFunction, type Request, type Response } from 'express';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { fetchLiveWooCatalog, getWooCredentials } from './lib/woocommerce.ts';
+import {
+  checkRateLimit,
+  claimFirstRunAdminPassword,
+  extractBearerToken,
+  getAdminAuthStatus,
+  getEnvSecretStatus,
+  loginCustomerAccount,
+  registerCustomerAccount,
+  sanitizeText,
+  signAuthToken,
+  updateClaimedAdminPassword,
+  verifyAdminLoginPassword,
+  verifyAuthToken,
+} from './lib/security.ts';
+import {
+  deleteServerOrder,
+  getOrdersForCustomerEmail,
+  getServerOrders,
+  getServerStoreSettings,
+  updateServerOrderStatus,
+  updateServerStoreSettings,
+} from './lib/storeState.ts';
+import {
+  processServerCheckout,
+  verifyStripeCheckoutSession,
+  verifyStripeSecretConnection,
+} from './lib/paymentCheckout.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const PORT = Number(process.env.PORT) || 3000;
 
+function getClientIp(req: Request): string {
+  const forwarded = req.headers['x-forwarded-for'];
+  if (typeof forwarded === 'string' && forwarded.trim()) {
+    return forwarded.split(',')[0].trim();
+  }
+  return req.ip || 'unknown';
+}
+
+function requireAdmin(req: Request, res: Response, next: NextFunction): void {
+  const token = extractBearerToken(req.headers.authorization);
+  const payload = verifyAuthToken(token);
+  if (!payload || payload.role !== 'admin') {
+    res.status(401).json({ ok: false, error: 'Admin authentication required.' });
+    return;
+  }
+  next();
+}
+
+function requireCustomer(req: Request, res: Response, next: NextFunction): void {
+  const token = extractBearerToken(req.headers.authorization);
+  const payload = verifyAuthToken(token);
+  if (!payload || payload.role !== 'customer') {
+    res.status(401).json({ ok: false, error: 'Customer authentication required.' });
+    return;
+  }
+  res.locals.customerEmail = payload.sub;
+  next();
+}
+
 async function startServer() {
   const app = express();
+  app.disable('x-powered-by');
   app.set('trust proxy', 1);
 
+  // Global security headers (keep X-Frame-Options unset for AI Studio iframe compatibility)
+  app.use((req: Request, res: Response, next: NextFunction) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    res.setHeader(
+      'Permissions-Policy',
+      'camera=(), microphone=(), geolocation=(), payment=(self)'
+    );
+    res.setHeader('Cross-Origin-Opener-Policy', 'same-origin-allow-popups');
+    if (req.secure || req.headers['x-forwarded-proto'] === 'https') {
+      res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+    }
+    next();
+  });
+
+  app.use(express.json({ limit: '100kb' }));
+
+  // Malformed JSON error handler
+  app.use((err: Error, _req: Request, res: Response, next: NextFunction) => {
+    if (err && 'status' in err && (err as { status?: number }).status === 400) {
+      res.status(400).json({ ok: false, error: 'Invalid JSON request payload.' });
+      return;
+    }
+    next(err);
+  });
+
+  // Public health check (booleans only, never secret values)
   app.get('/api/health', (_req: Request, res: Response) => {
-    const configured = Boolean(getWooCredentials());
+    const flags = getEnvSecretStatus();
     res.json({
       ok: true,
-      woocommerceConfigured: configured,
+      woocommerceConfigured: flags.woocommerceConfigured,
+      stripeConfigured: flags.stripeConfigured,
       fallbackStoreApi: true,
     });
   });
 
+  // Live WooCommerce catalog proxy
   app.get('/api/woocommerce/catalog', async (req: Request, res: Response) => {
     const forceRefresh = req.query.refresh === '1';
     try {
@@ -46,6 +132,242 @@ async function startServer() {
         categories: [],
       });
     }
+  });
+
+  // Public store & payment display settings (never leaks any secret keys)
+  app.get('/api/payment/methods', (_req: Request, res: Response) => {
+    const settings = getServerStoreSettings();
+    const envFlags = getEnvSecretStatus();
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({
+      ok: true,
+      settings,
+      gatewayStatus: {
+        stripeConfigured: envFlags.stripeConfigured,
+        stripeLinkConfigured: Boolean(settings.stripePaymentLinkUrl),
+        woocommerceWriteConfigured: envFlags.woocommerceConfigured,
+      },
+    });
+  });
+
+  // Server-validated checkout & order submission
+  app.post('/api/checkout/order', async (req: Request, res: Response) => {
+    const ip = getClientIp(req);
+    if (!checkRateLimit(`checkout:${ip}`, 20, 5 * 60_000)) {
+      res.status(429).json({
+        ok: false,
+        error: 'Too many checkout attempts. Please wait a few minutes and try again.',
+      });
+      return;
+    }
+
+    try {
+      const origin = typeof req.headers.origin === 'string' ? req.headers.origin : undefined;
+      const result = await processServerCheckout(req.body, origin);
+      if (!result.ok) {
+        const failure = result as { ok: false; statusCode: number; error: string };
+        res.status(failure.statusCode).json({ ok: false, error: failure.error });
+        return;
+      }
+
+      res.setHeader('Cache-Control', 'no-store');
+      res.status(201).json({
+        ok: true,
+        mode: result.mode,
+        checkoutUrl: result.checkoutUrl,
+        order: {
+          orderNumber: result.order.orderNumber,
+          placedAt: result.order.placedAt,
+          customerName: result.order.customerName,
+          email: result.order.email,
+          addressSummary: result.order.addressSummary,
+          paymentMethod: result.order.paymentMethod,
+          paymentStatus: result.order.paymentStatus,
+          items: result.order.items,
+          subtotal: result.order.subtotal,
+          shippingFee: result.order.shippingFee,
+          total: result.order.total,
+        },
+      });
+    } catch {
+      res.status(500).json({
+        ok: false,
+        error: 'Unable to process checkout right now. Please try again.',
+      });
+    }
+  });
+
+  // Verify Stripe Checkout return session server-side
+  app.get('/api/checkout/verify-session', async (req: Request, res: Response) => {
+    const sessionId = typeof req.query.session_id === 'string' ? req.query.session_id : '';
+    const result = await verifyStripeCheckoutSession(sessionId);
+    res.setHeader('Cache-Control', 'no-store');
+    res.json(result);
+  });
+
+  // Customer Accounts (least-privilege Bearer tokens)
+  app.post('/api/customer/register', (req: Request, res: Response) => {
+    const ip = getClientIp(req);
+    if (!checkRateLimit(`customer-auth:${ip}`, 20, 15 * 60_000)) {
+      res.status(429).json({ ok: false, error: 'Too many requests. Please wait.' });
+      return;
+    }
+    const { name, email, password } = (req.body ?? {}) as Record<string, unknown>;
+    const reg = registerCustomerAccount(
+      typeof name === 'string' ? name : '',
+      typeof email === 'string' ? email : '',
+      typeof password === 'string' ? password : ''
+    );
+    if (!reg.ok || !reg.customer) {
+      res.status(400).json({ ok: false, error: reg.error });
+      return;
+    }
+    const token = signAuthToken(reg.customer.email, 'customer');
+    res.status(201).json({
+      ok: true,
+      token,
+      customer: reg.customer,
+    });
+  });
+
+  app.post('/api/customer/login', (req: Request, res: Response) => {
+    const ip = getClientIp(req);
+    if (!checkRateLimit(`customer-auth:${ip}`, 20, 15 * 60_000)) {
+      res.status(429).json({ ok: false, error: 'Too many login attempts. Please wait.' });
+      return;
+    }
+    const { email, password } = (req.body ?? {}) as Record<string, unknown>;
+    const login = loginCustomerAccount(
+      typeof email === 'string' ? email : '',
+      typeof password === 'string' ? password : ''
+    );
+    if (!login.ok || !login.customer) {
+      res.status(401).json({ ok: false, error: login.error });
+      return;
+    }
+    const token = signAuthToken(login.customer.email, 'customer');
+    res.json({
+      ok: true,
+      token,
+      customer: login.customer,
+    });
+  });
+
+  app.get('/api/customer/orders', requireCustomer, (_req: Request, res: Response) => {
+    const email = String(res.locals.customerEmail ?? '');
+    const orders = getOrdersForCustomerEmail(email);
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ ok: true, orders });
+  });
+
+  // Admin Auth Status, First-Run Setup Claim, and Login
+  app.get('/api/admin/status', (_req: Request, res: Response) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({
+      ok: true,
+      ...getAdminAuthStatus(),
+    });
+  });
+
+  app.post('/api/admin/claim', (req: Request, res: Response) => {
+    const ip = getClientIp(req);
+    if (!checkRateLimit(`admin-auth:${ip}`, 10, 15 * 60_000)) {
+      res.status(429).json({ ok: false, error: 'Too many setup attempts. Wait 15 minutes.' });
+      return;
+    }
+    const password = typeof req.body?.password === 'string' ? req.body.password : '';
+    const result = claimFirstRunAdminPassword(password);
+    if (!result.ok) {
+      res.status(409).json({ ok: false, error: result.error });
+      return;
+    }
+    const token = signAuthToken('studio-admin', 'admin');
+    res.setHeader('Cache-Control', 'no-store');
+    res.status(201).json({ ok: true, token });
+  });
+
+  app.post('/api/admin/login', (req: Request, res: Response) => {
+    const ip = getClientIp(req);
+    if (!checkRateLimit(`admin-auth:${ip}`, 12, 15 * 60_000)) {
+      res.status(429).json({ ok: false, error: 'Too many login attempts. Wait 15 minutes.' });
+      return;
+    }
+    const password = typeof req.body?.password === 'string' ? req.body.password : '';
+    if (!verifyAdminLoginPassword(password)) {
+      res.status(401).json({ ok: false, error: 'Incorrect administrator password.' });
+      return;
+    }
+    const token = signAuthToken('studio-admin', 'admin');
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ ok: true, token });
+  });
+
+  // Protected Admin Routes
+  app.get('/api/admin/verify', requireAdmin, (_req: Request, res: Response) => {
+    res.json({ ok: true });
+  });
+
+  app.post('/api/admin/password', requireAdmin, (req: Request, res: Response) => {
+    const currentPassword =
+      typeof req.body?.currentPassword === 'string' ? req.body.currentPassword : '';
+    const newPassword = typeof req.body?.newPassword === 'string' ? req.body.newPassword : '';
+    const result = updateClaimedAdminPassword(currentPassword, newPassword);
+    if (!result.ok) {
+      res.status(400).json({ ok: false, error: result.error });
+      return;
+    }
+    res.json({ ok: true });
+  });
+
+  app.get('/api/admin/security-status', requireAdmin, (_req: Request, res: Response) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({
+      ok: true,
+      ...getEnvSecretStatus(),
+      ...getAdminAuthStatus(),
+    });
+  });
+
+  app.post('/api/admin/stripe/verify', requireAdmin, async (_req: Request, res: Response) => {
+    const result = await verifyStripeSecretConnection();
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ ok: true, ...result });
+  });
+
+  app.get('/api/admin/settings', requireAdmin, (_req: Request, res: Response) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ ok: true, settings: getServerStoreSettings() });
+  });
+
+  app.put('/api/admin/settings', requireAdmin, (req: Request, res: Response) => {
+    const updated = updateServerStoreSettings(req.body);
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ ok: true, settings: updated });
+  });
+
+  app.get('/api/admin/orders', requireAdmin, (_req: Request, res: Response) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ ok: true, orders: getServerOrders() });
+  });
+
+  app.patch('/api/admin/orders/:orderNumber', requireAdmin, (req: Request, res: Response) => {
+    const orderNumber = sanitizeText(req.params.orderNumber, 40);
+    const result = updateServerOrderStatus(orderNumber, req.body?.status);
+    if (!result.ok) {
+      res.status(400).json({ ok: false, error: 'Order not found or invalid status.' });
+      return;
+    }
+    res.json({ ok: true, order: result.order });
+  });
+
+  app.delete('/api/admin/orders/:orderNumber', requireAdmin, (req: Request, res: Response) => {
+    const orderNumber = sanitizeText(req.params.orderNumber, 40);
+    const deleted = deleteServerOrder(orderNumber);
+    if (!deleted) {
+      res.status(404).json({ ok: false, error: 'Order not found.' });
+      return;
+    }
+    res.json({ ok: true });
   });
 
   const distDir = path.resolve(__dirname, 'dist');
@@ -83,6 +405,6 @@ async function startServer() {
 }
 
 startServer().catch((err) => {
-  console.error('Failed to start server:', err);
+  console.error('Failed to start server:', err instanceof Error ? err.message : 'Unknown error');
   process.exit(1);
 });
