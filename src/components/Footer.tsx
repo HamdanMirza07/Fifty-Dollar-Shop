@@ -213,6 +213,11 @@ export function Footer() {
                 </li>
               ))}
               <li>
+                <Link to="/blogs" className="text-[#0047B3] transition-colors hover:text-[#EA580C]">
+                  Studio Blogs
+                </Link>
+              </li>
+              <li>
                 <Link to="/admin" className="text-[#0047B3] transition-colors hover:text-[#EA580C]">
                   Admin Studio
                 </Link>

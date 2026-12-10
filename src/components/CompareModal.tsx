@@ -74,7 +74,7 @@ export function CompareModal({ isOpen, onClose }: CompareModalProps) {
               <div className="flex items-center gap-2.5">
                 <ArrowLeftRight className="h-5 w-5 text-[#0052CC]" />
                 <h2 className="font-display text-lg font-bold text-slate-950">
-                  Side-by-Side Object Comparison
+                  Side-by-Side Product Comparison
                 </h2>
               </div>
               <button
@@ -88,83 +88,106 @@ export function CompareModal({ isOpen, onClose }: CompareModalProps) {
             </div>
 
             <div className="overflow-auto p-6">
-              <div className="grid min-w-[680px] grid-cols-3 gap-5">
-                {comparedItems.map((product, idx) => (
-                  <div
-                    key={`${product.id}-${idx}`}
-                    className="flex flex-col rounded-xl border border-slate-200 bg-[#FAFAFB] p-4"
-                  >
-                    <select
-                      aria-label={`Select product for comparison column ${idx + 1}`}
-                      value={product.slug}
-                      onChange={(e) => updateSlot(idx, e.target.value)}
-                      className="mb-3 min-h-[38px] w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-900 focus:border-[#0052CC] focus:outline-none"
-                    >
-                      {products.map((opt) => (
-                        <option key={opt.slug} value={opt.slug}>
-                          {opt.name}
-                        </option>
-                      ))}
-                    </select>
+              {comparedItems.length === 0 ? (
+                <div className="py-12 text-center text-sm text-slate-600">
+                  No live store products are loaded to compare right now.
+                </div>
+              ) : (
+                <div className="grid min-w-[680px] grid-cols-3 gap-5">
+                  {comparedItems.map((product, idx) => {
+                    const hasDiscount = product.compareAtPrice > product.price;
+                    const firstSpec = product.specs[0];
+                    return (
+                      <div
+                        key={`${product.id}-${idx}`}
+                        className="flex flex-col rounded-xl border border-slate-200 bg-[#FAFAFB] p-4"
+                      >
+                        <select
+                          aria-label={`Select product for comparison column ${idx + 1}`}
+                          value={product.slug}
+                          onChange={(e) => updateSlot(idx, e.target.value)}
+                          className="mb-3 min-h-[38px] w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-900 focus:border-[#0052CC] focus:outline-none"
+                        >
+                          {products.map((opt) => (
+                            <option key={opt.slug} value={opt.slug}>
+                              {opt.name}
+                            </option>
+                          ))}
+                        </select>
 
-                    <Link
-                      to={`/product/${product.slug}`}
-                      onClick={onClose}
-                      className="aspect-[4/3] w-full overflow-hidden rounded-lg border border-slate-200 bg-white"
-                    >
-                      <ProductImage
-                        src={product.image}
-                        alt={product.imageAlt}
-                        title={product.name}
-                        className="h-full w-full object-cover"
-                      />
-                    </Link>
+                        <Link
+                          to={`/product/${product.slug}`}
+                          onClick={onClose}
+                          className="aspect-[4/3] w-full overflow-hidden rounded-lg border border-slate-200 bg-white"
+                        >
+                          <ProductImage
+                            src={product.image}
+                            alt={product.imageAlt}
+                            title={product.name}
+                            className="h-full w-full object-cover"
+                          />
+                        </Link>
 
-                    <div className="mt-4 space-y-2.5 text-xs">
-                      <div className="flex items-baseline justify-between border-b border-slate-200 pb-2">
-                        <span className="text-slate-500">Studio Price</span>
-                        <span className="font-mono text-sm font-bold text-[#0052CC] tabular-nums">
-                          {formatPrice(product.price)}
-                        </span>
-                      </div>
-                      <div className="flex items-baseline justify-between border-b border-slate-200 pb-2">
-                        <span className="text-slate-500">Retail Equivalent</span>
-                        <span className="font-mono text-slate-500 line-through tabular-nums">
-                          {formatPrice(product.compareAtPrice)}
-                        </span>
-                      </div>
-                      <div className="flex items-center justify-between border-b border-slate-200 pb-2">
-                        <span className="text-slate-500">Rating</span>
-                        <span className="inline-flex items-center gap-1 font-mono font-semibold text-slate-900 tabular-nums">
-                          <Star className="h-3.5 w-3.5 fill-[#D97706] text-[#D97706]" />
-                          {product.rating.toFixed(1)} ({product.reviewCount})
-                        </span>
-                      </div>
-                      <div className="flex items-baseline justify-between border-b border-slate-200 pb-2">
-                        <span className="text-slate-500">Category</span>
-                        <span className="font-medium text-slate-900">{product.category}</span>
-                      </div>
-                      <div className="pt-1">
-                        <p className="text-slate-500">Key Spec</p>
-                        <p className="mt-0.5 font-mono font-medium text-slate-900">
-                          {product.specs[0].label}: {product.specs[0].value}
-                        </p>
-                      </div>
-                    </div>
+                        <div className="mt-4 space-y-2.5 text-xs">
+                          <div className="flex items-baseline justify-between border-b border-slate-200 pb-2">
+                            <span className="text-slate-500">Flat Price</span>
+                            <span className="font-mono text-sm font-bold text-[#0052CC] tabular-nums">
+                              {formatPrice(product.price)}
+                            </span>
+                          </div>
+                          {hasDiscount && (
+                            <div className="flex items-baseline justify-between border-b border-slate-200 pb-2">
+                              <span className="text-slate-500">Regular Price</span>
+                              <span className="font-mono text-slate-500 line-through tabular-nums">
+                                {formatPrice(product.compareAtPrice)}
+                              </span>
+                            </div>
+                          )}
+                          {product.reviewCount > 0 && (
+                            <div className="flex items-center justify-between border-b border-slate-200 pb-2">
+                              <span className="text-slate-500">Rating</span>
+                              <span className="inline-flex items-center gap-1 font-mono font-semibold text-slate-900 tabular-nums">
+                                <Star className="h-3.5 w-3.5 fill-[#D97706] text-[#D97706]" />
+                                {product.rating.toFixed(1)} ({product.reviewCount})
+                              </span>
+                            </div>
+                          )}
+                          <div className="flex items-baseline justify-between border-b border-slate-200 pb-2">
+                            <span className="text-slate-500">Category</span>
+                            <span className="truncate pl-2 text-right font-medium text-slate-900">
+                              {product.categories?.join(', ') || product.category}
+                            </span>
+                          </div>
+                          {firstSpec && (
+                            <div className="pt-1">
+                              <p className="text-slate-500">{firstSpec.label}</p>
+                              <p className="mt-0.5 font-mono font-medium text-slate-900">
+                                {firstSpec.value}
+                              </p>
+                            </div>
+                          )}
+                        </div>
 
-                    <button
-                      type="button"
-                      onClick={() => {
-                        addToCart(product, product.variants[0].id, 1, true);
-                        onClose();
-                      }}
-                      className="mt-5 min-h-[40px] w-full rounded-lg bg-[#0047B3] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#00358A]"
-                    >
-                      Add to Bag — {formatPrice(product.price)}
-                    </button>
-                  </div>
-                ))}
-              </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            addToCart(
+                              product,
+                              product.variants[0]?.id ?? 'standard',
+                              1,
+                              true
+                            );
+                            onClose();
+                          }}
+                          className="mt-5 min-h-[40px] w-full rounded-lg bg-[#0047B3] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#00358A]"
+                        >
+                          Add to Bag — {formatPrice(product.price)}
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           </motion.div>
         </div>

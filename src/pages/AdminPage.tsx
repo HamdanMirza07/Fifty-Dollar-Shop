@@ -1,10 +1,14 @@
-import { useState, type FormEvent } from 'react';
-import { Link } from 'react-router-dom';
+import { useEffect, useMemo, useState, type ChangeEvent, type FormEvent } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import { motion, AnimatePresence } from 'motion/react';
 import {
   ArrowRight,
+  BookOpen,
   CheckCircle2,
-  DollarSign,
+  Download,
+  ExternalLink,
+  FileSpreadsheet,
+  ImagePlus,
   Lock,
   Package,
   Plus,
@@ -14,7 +18,7 @@ import {
   ShoppingBag,
   Store,
   Trash2,
-  Users,
+  Upload,
 } from 'lucide-react';
 import { useStore, type StoreOrder, type StoreSettings, type OrderStatus } from '../context/StoreContext';
 import { useCart } from '../context/CartContext';
@@ -22,8 +26,48 @@ import { SeoHead } from '../components/SeoHead';
 import { ProductImage } from '../components/ProductImage';
 import { PageTransition, STUDIO_EASE } from '../components/MotionPrimitives';
 import type { Product, CategoryDefinition } from '../data/products';
+import {
+  SAMPLE_BLOG_CSV,
+  parseBlogsFromCsv,
+  slugifyBlogTitle,
+  type BlogPost,
+} from '../data/blogs';
 
-type AdminTab = 'products' | 'categories' | 'orders' | 'settings' | 'security';
+type AdminTab = 'products' | 'categories' | 'blogs' | 'orders' | 'settings' | 'security';
+
+async function readImageAsCompactDataUrl(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error(`Failed to read ${file.name}`));
+    reader.onload = () => {
+      const rawUrl = String(reader.result ?? '');
+      const img = new Image();
+      img.onerror = () => resolve(rawUrl);
+      img.onload = () => {
+        const maxW = 1200;
+        const scale = img.width > maxW ? maxW / img.width : 1;
+        const w = Math.max(1, Math.round(img.width * scale));
+        const h = Math.max(1, Math.round(img.height * scale));
+        const canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          resolve(rawUrl);
+          return;
+        }
+        ctx.drawImage(img, 0, 0, w, h);
+        try {
+          resolve(canvas.toDataURL('image/jpeg', 0.84));
+        } catch {
+          resolve(rawUrl);
+        }
+      };
+      img.src = rawUrl;
+    };
+    reader.readAsDataURL(file);
+  });
+}
 
 export function AdminPage() {
   const {
@@ -45,20 +89,55 @@ export function AdminPage() {
     updateStoreSettings,
     updateOrderStatus,
     deleteOrder,
+    blogs,
+    addBlog,
+    addBlogsBulk,
+    updateBlog,
+    deleteBlog,
+    resetBlogsToDefaults,
     resetCatalogToDefaults,
+    refreshCatalog,
+    catalogLoading,
   } = useStore();
 
   const { formatPrice } = useCart();
+  const [searchParams] = useSearchParams();
 
   const [passwordInput, setPasswordInput] = useState('');
   const [loginError, setLoginError] = useState('');
-  const [activeTab, setActiveTab] = useState<AdminTab>('products');
+  const [activeTab, setActiveTab] = useState<AdminTab>(() => {
+    const paramTab = searchParams.get('tab');
+    if (
+      paramTab === 'blogs' ||
+      paramTab === 'categories' ||
+      paramTab === 'orders' ||
+      paramTab === 'settings' ||
+      paramTab === 'security'
+    ) {
+      return paramTab;
+    }
+    return 'products';
+  });
+
+  useEffect(() => {
+    const paramTab = searchParams.get('tab');
+    if (
+      paramTab === 'blogs' ||
+      paramTab === 'products' ||
+      paramTab === 'categories' ||
+      paramTab === 'orders' ||
+      paramTab === 'settings' ||
+      paramTab === 'security'
+    ) {
+      setActiveTab(paramTab);
+    }
+  }, [searchParams]);
 
   // Product Modal / Form State
   const [productModalOpen, setProductModalOpen] = useState(false);
   const [editingProductId, setEditingProductId] = useState<string | null>(null);
   const [prodName, setProdName] = useState('');
-  const [prodCategory, setProdCategory] = useState(categories[0]?.id ?? 'Timepieces');
+  const [prodCategory, setProdCategory] = useState(categories[0]?.id ?? '');
   const [prodPrice, setProdPrice] = useState('50');
   const [prodComparePrice, setProdComparePrice] = useState('165');
   const [prodImage, setProdImage] = useState('https://images.unsplash.com/photo-1523275335684-37898b6baf30?auto=format&fit=crop&w=1200&q=80');
@@ -81,6 +160,35 @@ export function AdminPage() {
   const [newPass, setNewPass] = useState('');
   const [passMsg, setPassMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
+  // Blogs CSV & Multi-Image Uploader State
+  const [csvFileName, setCsvFileName] = useState('');
+  const [csvText, setCsvText] = useState('');
+  const [uploadedImageMap, setUploadedImageMap] = useState<Record<string, string>>({});
+  const [importMode, setImportMode] = useState<'append' | 'replace'>('append');
+  const [importFeedback, setImportFeedback] = useState<string | null>(null);
+  const [catalogSyncMessage, setCatalogSyncMessage] = useState<string | null>(null);
+
+  // Single Blog Add / Edit Modal State
+  const [blogModalOpen, setBlogModalOpen] = useState(false);
+  const [editingBlogId, setEditingBlogId] = useState<string | null>(null);
+  const [blogTitle, setBlogTitle] = useState('');
+  const [blogCategory, setBlogCategory] = useState('Design Craft');
+  const [blogAuthor, setBlogAuthor] = useState('Studio Editorial');
+  const [blogDate, setBlogDate] = useState('');
+  const [blogReadTime, setBlogReadTime] = useState('4 min read');
+  const [blogExcerpt, setBlogExcerpt] = useState('');
+  const [blogContent, setBlogContent] = useState('');
+  const [blogCoverImage, setBlogCoverImage] = useState(
+    '/src/assets/images/product_chrono_watch_1796252227508.jpg'
+  );
+  const [blogTagsText, setBlogTagsText] = useState('Studio Craft, Design');
+  const [blogFeatured, setBlogFeatured] = useState(false);
+
+  const parsedCsvPreview = useMemo(() => {
+    if (!csvText.trim()) return { rows: [], errors: [] };
+    return parseBlogsFromCsv(csvText, uploadedImageMap);
+  }, [csvText, uploadedImageMap]);
+
   const handleLoginSubmit = (e: FormEvent) => {
     e.preventDefault();
     setLoginError('');
@@ -93,7 +201,7 @@ export function AdminPage() {
   const handleOpenNewProduct = () => {
     setEditingProductId(null);
     setProdName('');
-    setProdCategory(categories[0]?.id ?? 'Timepieces');
+    setProdCategory(categories[0]?.id ?? '');
     setProdPrice('50');
     setProdComparePrice('165');
     setProdImage('https://images.unsplash.com/photo-1523275335684-37898b6baf30?auto=format&fit=crop&w=1200&q=80');
@@ -252,6 +360,151 @@ export function AdminPage() {
     } else {
       setPassMsg({ ok: false, text: res.error ?? 'Failed to update password.' });
     }
+  };
+
+  const handleCsvFileChange = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setImportFeedback(null);
+    setCsvFileName(file.name);
+    const text = await file.text();
+    setCsvText(text);
+    e.target.value = '';
+  };
+
+  const handleBlogImagesUpload = async (e: ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files ?? []);
+    if (files.length === 0) return;
+    setImportFeedback(null);
+    const entries = await Promise.all(
+      files.map(async (f) => {
+        const dataUrl = await readImageAsCompactDataUrl(f);
+        return [f.name, dataUrl] as const;
+      })
+    );
+    setUploadedImageMap((prev) => {
+      const next = { ...prev };
+      entries.forEach(([name, dataUrl]) => {
+        next[name] = dataUrl;
+      });
+      return next;
+    });
+    e.target.value = '';
+  };
+
+  const handleDownloadSampleCsv = () => {
+    const blob = new Blob([SAMPLE_BLOG_CSV], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'fifty-dollar-shop-blogs-sample.csv';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  };
+
+  const handleConfirmCsvImport = () => {
+    if (parsedCsvPreview.rows.length === 0) return;
+    const imported = parsedCsvPreview.rows.map((r) => r.blog);
+    addBlogsBulk(imported, importMode);
+    setImportFeedback(
+      `${imported.length} blog ${imported.length === 1 ? 'post' : 'posts'} successfully ${
+        importMode === 'replace' ? 'uploaded (replaced previous list)' : 'added to Blogs'
+      }.`
+    );
+    setCsvText('');
+    setCsvFileName('');
+  };
+
+  const handleOpenNewBlog = () => {
+    setEditingBlogId(null);
+    setBlogTitle('');
+    setBlogCategory('Design Craft');
+    setBlogAuthor('Studio Editorial');
+    setBlogDate(
+      new Date().toLocaleDateString('en-US', {
+        month: 'short',
+        day: '2-digit',
+        year: 'numeric',
+      })
+    );
+    setBlogReadTime('4 min read');
+    setBlogExcerpt('');
+    setBlogContent('');
+    setBlogCoverImage('/src/assets/images/product_chrono_watch_1796252227508.jpg');
+    setBlogTagsText('Studio Craft, Design');
+    setBlogFeatured(false);
+    setBlogModalOpen(true);
+  };
+
+  const handleEditBlog = (post: BlogPost) => {
+    setEditingBlogId(post.id);
+    setBlogTitle(post.title);
+    setBlogCategory(post.category);
+    setBlogAuthor(post.author);
+    setBlogDate(post.publishedAt);
+    setBlogReadTime(post.readTime);
+    setBlogExcerpt(post.excerpt);
+    setBlogContent(post.content);
+    setBlogCoverImage(post.coverImage);
+    setBlogTagsText(post.tags.join(', '));
+    setBlogFeatured(Boolean(post.featured));
+    setBlogModalOpen(true);
+  };
+
+  const handleSingleBlogImageUpload = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const dataUrl = await readImageAsCompactDataUrl(file);
+    setBlogCoverImage(dataUrl);
+    e.target.value = '';
+  };
+
+  const handleSaveBlog = (e: FormEvent) => {
+    e.preventDefault();
+    if (!blogTitle.trim()) return;
+    const slug = editingBlogId
+      ? blogs.find((b) => b.id === editingBlogId)?.slug ?? slugifyBlogTitle(blogTitle)
+      : slugifyBlogTitle(blogTitle);
+    const contentClean =
+      blogContent.trim() || blogExcerpt.trim() || 'Editorial dispatch from Fifty Dollar Shop.';
+    const excerptClean =
+      blogExcerpt.trim() ||
+      contentClean.replace(/#+\s*/g, '').slice(0, 160).trim() + '...';
+
+    const entry: BlogPost = {
+      id: editingBlogId ?? `blog-manual-${Date.now()}`,
+      slug: slug || `blog-${Date.now()}`,
+      title: blogTitle.trim(),
+      category: blogCategory.trim() || 'Studio Notes',
+      author: blogAuthor.trim() || 'Studio Editorial',
+      publishedAt:
+        blogDate.trim() ||
+        new Date().toLocaleDateString('en-US', {
+          month: 'short',
+          day: '2-digit',
+          year: 'numeric',
+        }),
+      readTime: blogReadTime.trim() || '3 min read',
+      excerpt: excerptClean,
+      content: contentClean,
+      coverImage:
+        blogCoverImage.trim() || '/src/assets/images/product_chrono_watch_1796252227508.jpg',
+      imageAlt: blogTitle.trim(),
+      tags: blogTagsText
+        .split(',')
+        .map((t) => t.trim())
+        .filter(Boolean),
+      featured: blogFeatured,
+    };
+
+    if (editingBlogId) {
+      updateBlog(editingBlogId, entry);
+    } else {
+      addBlog(entry);
+    }
+    setBlogModalOpen(false);
   };
 
   if (!isAdminAuthenticated) {
@@ -423,6 +676,7 @@ export function AdminPage() {
             {[
               { id: 'products' as const, label: `Products (${products.length})`, icon: Package },
               { id: 'categories' as const, label: `Categories (${categories.length})`, icon: Store },
+              { id: 'blogs' as const, label: `Blogs & CSV (${blogs.length})`, icon: BookOpen },
               { id: 'orders' as const, label: `Orders (${orders.length})`, icon: ShoppingBag },
               { id: 'settings' as const, label: 'Store Settings', icon: Settings },
               { id: 'security' as const, label: 'Security & Backup', icon: Shield },
@@ -460,14 +714,25 @@ export function AdminPage() {
                       Add, edit or remove products. Changes instantly update the storefront and shop catalog.
                     </p>
                   </div>
-                  <button
-                    type="button"
-                    onClick={handleOpenNewProduct}
-                    className="inline-flex min-h-[40px] items-center gap-2 rounded-xl bg-[#0047B3] px-4 py-2 text-xs font-bold text-white transition-colors hover:bg-[#00358A]"
-                  >
-                    <Plus className="h-4 w-4" />
-                    <span>Add New Product</span>
-                  </button>
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <button
+                      type="button"
+                      onClick={() => void refreshCatalog(true)}
+                      disabled={catalogLoading}
+                      className="inline-flex min-h-[40px] items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-bold text-[#0047B3] transition-colors hover:border-[#0047B3] disabled:opacity-60"
+                    >
+                      <RefreshCw className={`h-4 w-4 ${catalogLoading ? 'animate-spin' : ''}`} />
+                      <span>{catalogLoading ? 'Syncing...' : 'Sync Live WooCommerce'}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleOpenNewProduct}
+                      className="inline-flex min-h-[40px] items-center gap-2 rounded-xl bg-[#0047B3] px-4 py-2 text-xs font-bold text-white transition-colors hover:bg-[#00358A]"
+                    >
+                      <Plus className="h-4 w-4" />
+                      <span>Add New Product</span>
+                    </button>
+                  </div>
                 </div>
 
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -492,9 +757,11 @@ export function AdminPage() {
                               <span className="font-mono text-sm font-bold text-slate-950 tabular-nums">
                                 {formatPrice(p.price)}
                               </span>
-                              <span className="font-mono text-xs text-slate-400 line-through tabular-nums">
-                                {formatPrice(p.compareAtPrice)}
-                              </span>
+                              {p.compareAtPrice > p.price && (
+                                <span className="font-mono text-xs text-slate-400 line-through tabular-nums">
+                                  {formatPrice(p.compareAtPrice)}
+                                </span>
+                              )}
                             </div>
                           </div>
                         </div>
@@ -591,6 +858,323 @@ export function AdminPage() {
                       </div>
                     </div>
                   ))}
+                </div>
+              </div>
+            )}
+
+            {activeTab === 'blogs' && (
+              <div className="space-y-8">
+                <div className="flex flex-wrap items-center justify-between gap-4">
+                  <div>
+                    <h2 className="font-display text-xl font-bold text-slate-950">
+                      Blogs &amp; CSV Bulk Uploader
+                    </h2>
+                    <p className="text-xs text-slate-500">
+                      Upload a CSV spreadsheet along with cover images, or publish individual journal posts live on /blogs.
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <Link
+                      to="/blogs"
+                      className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 transition-colors hover:border-[#0047B3] hover:text-[#0047B3]"
+                    >
+                      <span>View Live Blogs</span>
+                      <ExternalLink className="h-3.5 w-3.5" />
+                    </Link>
+                    <button
+                      type="button"
+                      onClick={handleOpenNewBlog}
+                      className="inline-flex min-h-[40px] items-center gap-2 rounded-xl bg-[#0047B3] px-4 py-2 text-xs font-bold text-white transition-colors hover:bg-[#00358A]"
+                    >
+                      <Plus className="h-4 w-4" />
+                      <span>Write New Blog</span>
+                    </button>
+                  </div>
+                </div>
+
+                {/* CSV + Multi-Image Import Studio */}
+                <div className="rounded-3xl border border-slate-200/90 bg-white p-6 shadow-xs">
+                  <div className="flex flex-col justify-between gap-4 border-b border-slate-100 pb-4 sm:flex-row sm:items-center">
+                    <div className="flex items-center gap-3">
+                      <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#EEF4FF] text-[#0047B3]">
+                        <FileSpreadsheet className="h-5 w-5" />
+                      </span>
+                      <div>
+                        <h3 className="font-display text-base font-bold text-slate-950">
+                          Import Blogs via CSV &amp; Images
+                        </h3>
+                        <p className="text-xs text-slate-500">
+                          Match image filenames in your CSV&rsquo;s <code className="font-mono text-slate-700">coverImage</code> column with uploaded image files.
+                        </p>
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={handleDownloadSampleCsv}
+                      className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-slate-200 bg-[#F8FAFD] px-3.5 py-1.5 text-xs font-semibold text-[#0047B3] transition-colors hover:bg-[#EEF4FF]"
+                    >
+                      <Download className="h-3.5 w-3.5" />
+                      <span>Download Sample CSV</span>
+                    </button>
+                  </div>
+
+                  {importFeedback && (
+                    <div className="mt-4 flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-semibold text-emerald-800">
+                      <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+                      <span>{importFeedback}</span>
+                    </div>
+                  )}
+
+                  <div className="mt-5 grid grid-cols-1 gap-4 md:grid-cols-2">
+                    {/* Step 1: CSV File */}
+                    <label className="flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-slate-200 bg-[#F8FAFD] p-6 text-center transition-colors hover:border-[#0047B3]/50 hover:bg-[#EEF4FF]/40">
+                      <Upload className="h-6 w-6 text-[#0047B3]" />
+                      <span className="mt-2 text-sm font-bold text-slate-900">
+                        {csvFileName ? `CSV Loaded: ${csvFileName}` : '1. Upload Blogs CSV File'}
+                      </span>
+                      <span className="mt-1 text-xs text-slate-500">
+                        Columns: title, category, author, publishedAt, excerpt, content, coverImage, tags
+                      </span>
+                      <input
+                        type="file"
+                        accept=".csv,text/csv"
+                        onChange={handleCsvFileChange}
+                        className="sr-only"
+                      />
+                    </label>
+
+                    {/* Step 2: Images Batch */}
+                    <label className="flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-slate-200 bg-[#F8FAFD] p-6 text-center transition-colors hover:border-[#0047B3]/50 hover:bg-[#EEF4FF]/40">
+                      <ImagePlus className="h-6 w-6 text-[#0047B3]" />
+                      <span className="mt-2 text-sm font-bold text-slate-900">
+                        2. Upload Blog Images ({Object.keys(uploadedImageMap).length} ready)
+                      </span>
+                      <span className="mt-1 text-xs text-slate-500">
+                        Select multiple JPG/PNG/WebP images matching CSV filenames
+                      </span>
+                      <input
+                        type="file"
+                        multiple
+                        accept="image/*"
+                        onChange={handleBlogImagesUpload}
+                        className="sr-only"
+                      />
+                    </label>
+                  </div>
+
+                  {/* Uploaded Images Strip */}
+                  {Object.keys(uploadedImageMap).length > 0 && (
+                    <div className="mt-4 rounded-xl border border-slate-200/80 bg-[#FAFAFB] p-3">
+                      <div className="flex items-center justify-between text-xs font-semibold text-slate-700">
+                        <span>Uploaded Image Files ({Object.keys(uploadedImageMap).length})</span>
+                        <button
+                          type="button"
+                          onClick={() => setUploadedImageMap({})}
+                          className="text-red-600 hover:underline"
+                        >
+                          Clear Images
+                        </button>
+                      </div>
+                      <div className="mt-2.5 flex flex-wrap gap-2.5">
+                        {Object.entries(uploadedImageMap).map(([fileName, dataUrl]) => (
+                          <div
+                            key={fileName}
+                            className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs"
+                          >
+                            <img
+                              src={dataUrl}
+                              alt={fileName}
+                              className="h-7 w-7 rounded object-cover"
+                            />
+                            <span className="max-w-[140px] truncate font-mono text-[11px] text-slate-700">
+                              {fileName}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* CSV Preview & Confirm */}
+                  {csvText.trim() && (
+                    <div className="mt-5 space-y-4 border-t border-slate-100 pt-5">
+                      {parsedCsvPreview.errors.length > 0 && (
+                        <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+                          {parsedCsvPreview.errors.map((err, i) => (
+                            <p key={i}>{err}</p>
+                          ))}
+                        </div>
+                      )}
+
+                      {parsedCsvPreview.rows.length > 0 && (
+                        <>
+                          <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+                            <p className="text-xs font-bold text-slate-900">
+                              Preview: {parsedCsvPreview.rows.length}{' '}
+                              {parsedCsvPreview.rows.length === 1 ? 'article' : 'articles'} parsed
+                            </p>
+                            <div className="flex flex-wrap items-center gap-2">
+                              <div className="inline-flex rounded-lg border border-slate-200 bg-slate-100 p-0.5 text-xs font-semibold">
+                                <button
+                                  type="button"
+                                  onClick={() => setImportMode('append')}
+                                  className={`rounded-md px-3 py-1 transition-colors ${
+                                    importMode === 'append'
+                                      ? 'bg-white text-slate-950 shadow-2xs'
+                                      : 'text-slate-600'
+                                  }`}
+                                >
+                                  Add to Existing
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setImportMode('replace')}
+                                  className={`rounded-md px-3 py-1 transition-colors ${
+                                    importMode === 'replace'
+                                      ? 'bg-white text-slate-950 shadow-2xs'
+                                      : 'text-slate-600'
+                                  }`}
+                                >
+                                  Replace All
+                                </button>
+                              </div>
+
+                              <button
+                                type="button"
+                                onClick={handleConfirmCsvImport}
+                                className="inline-flex min-h-[38px] items-center gap-2 rounded-lg bg-[#0047B3] px-4 py-1.5 text-xs font-bold text-white transition-colors hover:bg-[#00358A]"
+                              >
+                                <CheckCircle2 className="h-3.5 w-3.5" />
+                                <span>Publish {parsedCsvPreview.rows.length} Blogs</span>
+                              </button>
+                            </div>
+                          </div>
+
+                          <div className="overflow-x-auto rounded-xl border border-slate-200">
+                            <table className="w-full text-left text-xs">
+                              <thead className="border-b border-slate-200 bg-slate-50 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                                <tr>
+                                  <th className="px-3.5 py-2.5">Cover</th>
+                                  <th className="px-3.5 py-2.5">Title</th>
+                                  <th className="px-3.5 py-2.5">Category</th>
+                                  <th className="px-3.5 py-2.5">Image Match</th>
+                                </tr>
+                              </thead>
+                              <tbody className="divide-y divide-slate-100 bg-white">
+                                {parsedCsvPreview.rows.map((item, idx) => (
+                                  <tr key={idx}>
+                                    <td className="px-3.5 py-2.5">
+                                      <div className="h-10 w-14 overflow-hidden rounded-md bg-slate-100">
+                                        <ProductImage
+                                          src={item.blog.coverImage}
+                                          alt={item.blog.title}
+                                          title={item.blog.title}
+                                          className="h-full w-full object-cover"
+                                        />
+                                      </div>
+                                    </td>
+                                    <td className="px-3.5 py-2.5 font-semibold text-slate-900">
+                                      {item.blog.title}
+                                    </td>
+                                    <td className="px-3.5 py-2.5 text-slate-600">
+                                      {item.blog.category}
+                                    </td>
+                                    <td className="px-3.5 py-2.5">
+                                      {item.matchedUploadedImage ? (
+                                        <span className="font-semibold text-emerald-700">
+                                          Matched ({item.rawImageRef})
+                                        </span>
+                                      ) : item.rawImageRef ? (
+                                        <span className="text-amber-700">
+                                          Fallback used ({item.rawImageRef} not uploaded)
+                                        </span>
+                                      ) : (
+                                        <span className="text-slate-400">Default cover</span>
+                                      )}
+                                    </td>
+                                  </tr>
+                                ))}
+                              </tbody>
+                            </table>
+                          </div>
+                        </>
+                      )}
+                    </div>
+                  )}
+                </div>
+
+                {/* Published Blogs Grid */}
+                <div className="space-y-4">
+                  <div className="flex items-center justify-between">
+                    <h3 className="font-display text-lg font-bold text-slate-950">
+                      Published Articles ({blogs.length})
+                    </h3>
+                    <button
+                      type="button"
+                      onClick={resetBlogsToDefaults}
+                      className="text-xs font-semibold text-slate-500 hover:text-[#0047B3]"
+                    >
+                      Restore Default Articles
+                    </button>
+                  </div>
+
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                    {blogs.map((post) => (
+                      <div
+                        key={post.id}
+                        className="flex flex-col justify-between overflow-hidden rounded-2xl border border-slate-200/90 bg-white p-4 shadow-xs"
+                      >
+                        <div>
+                          <div className="relative aspect-[16/9] overflow-hidden rounded-xl bg-slate-100">
+                            <ProductImage
+                              src={post.coverImage}
+                              alt={post.title}
+                              title={post.title}
+                              className="h-full w-full object-cover"
+                            />
+                          </div>
+                          <div className="mt-3 flex items-center gap-2 text-[11px] font-medium text-slate-500">
+                            <span className="font-bold text-[#0047B3]">{post.category}</span>
+                            <span aria-hidden="true">·</span>
+                            <span>{post.publishedAt}</span>
+                          </div>
+                          <h4 className="mt-1 line-clamp-2 font-display text-sm font-bold text-slate-950">
+                            {post.title}
+                          </h4>
+                          <p className="mt-1 line-clamp-2 text-xs text-slate-600">
+                            {post.excerpt}
+                          </p>
+                        </div>
+
+                        <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-3">
+                          <Link
+                            to={`/blogs/${post.slug}`}
+                            className="text-xs font-semibold text-[#0047B3] hover:underline"
+                          >
+                            View Post →
+                          </Link>
+                          <div className="flex items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() => handleEditBlog(post)}
+                              className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                            >
+                              Edit
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => deleteBlog(post.id)}
+                              aria-label={`Delete ${post.title}`}
+                              className="flex h-8 w-8 items-center justify-center rounded-lg border border-red-200 text-red-600 hover:bg-red-50"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
                 </div>
               </div>
             )}
@@ -915,25 +1499,29 @@ export function AdminPage() {
 
                   <div className="rounded-3xl border border-slate-200/90 bg-white p-6 shadow-xs sm:p-8">
                     <h3 className="font-display text-base font-bold text-slate-950">
-                      Factory Catalog Recovery
+                      Live WooCommerce Catalog Re-Sync
                     </h3>
                     <p className="mt-1.5 text-xs text-slate-600 leading-relaxed">
-                      If you added test products or categories and want to restore the pristine 6-discipline Fifty Dollar Shop catalog and seed orders, click below.
+                      Discard local session edits and re-fetch live products and categories directly from WooCommerce REST API.
                     </p>
+
+                    {catalogSyncMessage && (
+                      <div className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs font-medium text-emerald-800">
+                        {catalogSyncMessage}
+                      </div>
+                    )}
 
                     <div className="mt-6">
                       <button
                         type="button"
                         onClick={() => {
-                          if (window.confirm('Are you sure you want to restore default catalog products and settings?')) {
-                            resetCatalogToDefaults();
-                            alert('Catalog successfully reset to default demo state.');
-                          }
+                          resetCatalogToDefaults();
+                          setCatalogSyncMessage('Triggered live WooCommerce catalog sync.');
                         }}
-                        className="inline-flex min-h-[42px] items-center gap-2 rounded-xl border border-red-300 bg-red-50 px-5 py-2.5 text-xs font-bold text-red-700 transition-colors hover:bg-red-100"
+                        className="inline-flex min-h-[42px] items-center gap-2 rounded-xl border border-[#0047B3]/30 bg-[#EEF4FF] px-5 py-2.5 text-xs font-bold text-[#0047B3] transition-colors hover:bg-[#0047B3] hover:text-white"
                       >
                         <RefreshCw className="h-4 w-4" />
-                        <span>Restore Default Catalog &amp; Settings</span>
+                        <span>Re-Sync Live WooCommerce Catalog</span>
                       </button>
                     </div>
                   </div>
@@ -1166,6 +1754,170 @@ export function AdminPage() {
                     className="min-h-[44px] w-full rounded-xl bg-[#0047B3] text-xs font-bold uppercase tracking-wider text-white hover:bg-[#00358A]"
                   >
                     {editingCatId ? 'Save Category Changes' : 'Publish Category'}
+                  </button>
+                </div>
+              </form>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
+      {/* Blog Add / Edit Modal */}
+      <AnimatePresence>
+        {blogModalOpen && (
+          <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 flex items-center justify-center p-4">
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={() => setBlogModalOpen(false)}
+              className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs"
+            />
+            <motion.div
+              initial={{ opacity: 0, scale: 0.96, y: 12 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.96, y: 12 }}
+              transition={{ duration: 0.2, ease: STUDIO_EASE }}
+              className="relative z-10 w-full max-w-2xl overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-2xl"
+            >
+              <div className="flex items-center justify-between border-b border-slate-200 px-6 py-4">
+                <h3 className="font-display text-lg font-bold text-slate-950">
+                  {editingBlogId ? 'Edit Blog Article' : 'Publish New Blog Article'}
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => setBlogModalOpen(false)}
+                  className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-900"
+                >
+                  ✕
+                </button>
+              </div>
+
+              <form onSubmit={handleSaveBlog} className="max-h-[82vh] space-y-4 overflow-y-auto p-6">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700">Article Title *</label>
+                  <input
+                    type="text"
+                    required
+                    value={blogTitle}
+                    onChange={(e) => setBlogTitle(e.target.value)}
+                    placeholder="e.g. Inside the Fifty Dollar Standard"
+                    className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 focus:border-[#0047B3] focus:outline-none"
+                  />
+                </div>
+
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700">Category</label>
+                    <input
+                      type="text"
+                      value={blogCategory}
+                      onChange={(e) => setBlogCategory(e.target.value)}
+                      placeholder="Design Craft"
+                      className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 focus:border-[#0047B3] focus:outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700">Author</label>
+                    <input
+                      type="text"
+                      value={blogAuthor}
+                      onChange={(e) => setBlogAuthor(e.target.value)}
+                      placeholder="Studio Editorial"
+                      className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 focus:border-[#0047B3] focus:outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700">Read Time</label>
+                    <input
+                      type="text"
+                      value={blogReadTime}
+                      onChange={(e) => setBlogReadTime(e.target.value)}
+                      placeholder="4 min read"
+                      className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 focus:border-[#0047B3] focus:outline-none"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700">Cover Image URL or Uploaded Image</label>
+                    <input
+                      type="text"
+                      value={blogCoverImage}
+                      onChange={(e) => setBlogCoverImage(e.target.value)}
+                      placeholder="/src/assets/images/..."
+                      className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 focus:border-[#0047B3] focus:outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700">Or Upload Image File</label>
+                    <label className="mt-1 flex min-h-[42px] cursor-pointer items-center justify-center gap-2 rounded-xl border border-slate-300 bg-[#F8FAFD] px-3 text-xs font-semibold text-[#0047B3] hover:bg-[#EEF4FF]">
+                      <ImagePlus className="h-4 w-4" />
+                      <span>Choose Image File</span>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        onChange={handleSingleBlogImageUpload}
+                        className="sr-only"
+                      />
+                    </label>
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700">Short Excerpt</label>
+                  <textarea
+                    rows={2}
+                    value={blogExcerpt}
+                    onChange={(e) => setBlogExcerpt(e.target.value)}
+                    placeholder="Brief 1-2 sentence summary shown on the Blogs grid..."
+                    className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 focus:border-[#0047B3] focus:outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700">
+                    Full Article Content (separate paragraphs with blank lines; use ## for headings)
+                  </label>
+                  <textarea
+                    rows={6}
+                    required
+                    value={blogContent}
+                    onChange={(e) => setBlogContent(e.target.value)}
+                    placeholder="Write your full article here..."
+                    className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 focus:border-[#0047B3] focus:outline-none"
+                  />
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex-1">
+                    <label className="block text-xs font-semibold text-slate-700">Tags (comma separated)</label>
+                    <input
+                      type="text"
+                      value={blogTagsText}
+                      onChange={(e) => setBlogTagsText(e.target.value)}
+                      placeholder="Design Craft, Gift Guides"
+                      className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm text-slate-900 focus:border-[#0047B3] focus:outline-none"
+                    />
+                  </div>
+                  <label className="mt-5 inline-flex cursor-pointer items-center gap-2 text-xs font-semibold text-slate-700">
+                    <input
+                      type="checkbox"
+                      checked={blogFeatured}
+                      onChange={(e) => setBlogFeatured(e.target.checked)}
+                      className="h-4 w-4 rounded border-slate-300 text-[#0047B3]"
+                    />
+                    <span>Feature on Top of Blogs Page</span>
+                  </label>
+                </div>
+
+                <div className="pt-2">
+                  <button
+                    type="submit"
+                    className="min-h-[44px] w-full rounded-xl bg-[#0047B3] text-xs font-bold uppercase tracking-wider text-white hover:bg-[#00358A]"
+                  >
+                    {editingBlogId ? 'Save Article Changes' : 'Publish Blog Article'}
                   </button>
                 </div>
               </form>

@@ -311,9 +311,11 @@ export function AboutPage() {
                         <span className="font-mono font-semibold uppercase tracking-wider text-[#0047B3]">
                           {inspectedProduct.category} · {inspectedProduct.sku}
                         </span>
-                        <span className="font-mono font-medium tabular-nums">
-                          Rated {inspectedProduct.rating.toFixed(1)} ★ ({inspectedProduct.reviewCount} reviews)
-                        </span>
+                        {inspectedProduct.reviewCount > 0 && (
+                          <span className="font-mono font-medium tabular-nums">
+                            Rated {inspectedProduct.rating.toFixed(1)} ★ ({inspectedProduct.reviewCount} reviews)
+                          </span>
+                        )}
                       </div>
 
                       <h3 className="mt-2 font-display text-2xl font-bold text-slate-950">
@@ -344,14 +346,16 @@ export function AboutPage() {
                     {/* Price Comparison Footer */}
                     <div className="mt-6 flex flex-wrap items-center justify-between gap-4 border-t border-slate-100 pt-5">
                       <div className="flex items-center gap-6">
-                        <div>
-                          <span className="block text-[11px] font-medium text-slate-500">
-                            Typical Retail
-                          </span>
-                          <span className="font-mono text-base font-semibold text-slate-400 line-through tabular-nums">
-                            {formatPrice(inspectedProduct.compareAtPrice)}
-                          </span>
-                        </div>
+                        {inspectedProduct.compareAtPrice > inspectedProduct.price && (
+                          <div>
+                            <span className="block text-[11px] font-medium text-slate-500">
+                              Typical Retail
+                            </span>
+                            <span className="font-mono text-base font-semibold text-slate-400 line-through tabular-nums">
+                              {formatPrice(inspectedProduct.compareAtPrice)}
+                            </span>
+                          </div>
+                        )}
                         <div>
                           <span className="block text-[11px] font-semibold text-[#0047B3]">
                             Studio Direct

@@ -1,6 +1,5 @@
-import { Check, Search, SlidersHorizontal } from 'lucide-react';
+import { Search, SlidersHorizontal } from 'lucide-react';
 import {
-  COLOR_FILTERS,
   type ProductCategory,
   type ProductColorFamily,
 } from '../data/products';
@@ -28,10 +27,6 @@ export function CatalogFilterSidebar({
   onSearchChange,
   minRetailValue,
   onMinRetailValueChange,
-  selectedColor,
-  onSelectColor,
-  selectedFormat,
-  onSelectFormat,
   selectedCategory,
   onSelectCategory,
   selectedTag,
@@ -39,7 +34,11 @@ export function CatalogFilterSidebar({
   onReset,
 }: CatalogFilterSidebarProps) {
   const { formatPrice } = useCart();
-  const { products, categories, allTags, allFormats, getCategoryCount } = useStore();
+  const { products, categories, allTags, getCategoryCount } = useStore();
+
+  const hasAnyRegularPriceAbove50 = products.some(
+    (p) => p.compareAtPrice > p.price
+  );
 
   return (
     <div className="space-y-7">
@@ -62,96 +61,45 @@ export function CatalogFilterSidebar({
         </div>
       </div>
 
-      {/* Price / Retail Equivalent Range Slider */}
+      {/* Flat $50 Price Callout / Optional Regular Price Filter */}
       <div className="border-t border-slate-200 pt-5">
         <div className="flex items-center justify-between">
           <h2 className="font-display text-xs font-bold uppercase tracking-wider text-slate-900">
-            Retail Value
+            Pricing
           </h2>
           <span className="font-mono text-[11px] font-semibold text-[#0052CC] tabular-nums">
-            All {formatPrice(50, { compact: true })} Flat
+            {formatPrice(50, { compact: true })} Flat
           </span>
         </div>
-        <input
-          type="range"
-          min={80}
-          max={220}
-          step={5}
-          value={minRetailValue}
-          onChange={(e) => onMinRetailValueChange(Number(e.target.value))}
-          aria-label="Minimum comparable retail value"
-          className="mt-3 w-full accent-[#0047B3]"
-        />
-        <div className="mt-1.5 flex justify-between font-mono text-[11px] text-slate-500 tabular-nums">
-          <span>Min Value: {formatPrice(minRetailValue, { compact: true })}</span>
-          <span>Max Value: {formatPrice(220, { compact: true })}</span>
-        </div>
+        {hasAnyRegularPriceAbove50 ? (
+          <>
+            <input
+              type="range"
+              min={0}
+              max={220}
+              step={10}
+              value={minRetailValue}
+              onChange={(e) => onMinRetailValueChange(Number(e.target.value))}
+              aria-label="Minimum comparable regular price"
+              className="mt-3 w-full accent-[#0047B3]"
+            />
+            <div className="mt-1.5 flex justify-between font-mono text-[11px] text-slate-500 tabular-nums">
+              <span>
+                {minRetailValue > 0
+                  ? `Regular ${formatPrice(minRetailValue, { compact: true })}+`
+                  : 'All Products'}
+              </span>
+              <span>Max: {formatPrice(220, { compact: true })}</span>
+            </div>
+          </>
+        ) : (
+          <p className="mt-2 text-xs text-slate-500">
+            Every live store release is priced strictly at {formatPrice(50)} flat.
+          </p>
+        )}
       </div>
 
-      {/* Color Swatch Filter */}
-      <div className="border-t border-slate-200 pt-5">
-        <h2 className="font-display text-xs font-bold uppercase tracking-wider text-slate-900">
-          Color
-        </h2>
-        <div className="mt-3 flex flex-wrap items-center gap-2.5">
-          {COLOR_FILTERS.map((c) => {
-            const active = selectedColor === c.name;
-            return (
-              <button
-                key={c.name}
-                type="button"
-                title={c.name}
-                aria-label={`Filter by ${c.name} color`}
-                onClick={() => onSelectColor(active ? null : c.name)}
-                className={`flex h-6 w-6 items-center justify-center rounded-full border transition-transform ${
-                  active
-                    ? 'scale-110 border-[#0047B3] ring-2 ring-[#0047B3]/30'
-                    : 'border-slate-300 hover:scale-105'
-                }`}
-                style={{ backgroundColor: c.hex }}
-              >
-                {active && (
-                  <Check
-                    className={`h-3 w-3 ${
-                      c.name === 'Alabaster' ? 'text-slate-950' : 'text-white'
-                    }`}
-                  />
-                )}
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* Format / Spec Size Filter */}
-      {allFormats.length > 0 && (
-        <div className="border-t border-slate-200 pt-5">
-          <h2 className="font-display text-xs font-bold uppercase tracking-wider text-slate-900">
-            Edition Spec
-          </h2>
-          <div className="mt-3 flex flex-wrap gap-1.5">
-            {allFormats.map((fmt) => {
-              const active = selectedFormat === fmt;
-              return (
-                <button
-                  key={fmt}
-                  type="button"
-                  onClick={() => onSelectFormat(active ? null : fmt)}
-                  className={`min-h-[30px] rounded border px-2.5 py-1 font-mono text-[11px] font-medium transition-colors ${
-                    active
-                      ? 'border-[#0047B3] bg-[#0047B3] text-white'
-                      : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300'
-                  }`}
-                >
-                  {fmt}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      )}
-
-      {/* Synchronized Category List with Live Counts */}
+      {/* Synchronized Category List with Live WooCommerce Counts */}
       <div className="border-t border-slate-200 pt-5">
         <h2 className="font-display text-xs font-bold uppercase tracking-wider text-slate-900">
           Category
@@ -167,14 +115,15 @@ export function CatalogFilterSidebar({
                   : 'text-slate-600 hover:text-slate-950'
               }`}
             >
-              <span>All Objects</span>
+              <span>All Products</span>
               <span className="font-mono text-[11px] text-slate-400 tabular-nums">
                 ({products.length})
               </span>
             </button>
           </li>
           {categories.map((cat) => {
-            const active = selectedCategory === cat.id;
+            const active =
+              selectedCategory.toLowerCase() === cat.id.toLowerCase();
             const count = getCategoryCount(cat.id);
             return (
               <li key={cat.id}>
@@ -198,31 +147,33 @@ export function CatalogFilterSidebar({
         </ul>
       </div>
 
-      {/* Tags Filter */}
-      <div className="border-t border-slate-200 pt-5">
-        <h2 className="font-display text-xs font-bold uppercase tracking-wider text-slate-900">
-          Tags
-        </h2>
-        <div className="mt-3 flex flex-wrap gap-1.5">
-          {allTags.map((tag) => {
-            const active = selectedTag === tag;
-            return (
-              <button
-                key={tag}
-                type="button"
-                onClick={() => onSelectTag(active ? null : tag)}
-                className={`rounded border px-2.5 py-1 text-[11px] font-medium transition-colors ${
-                  active
-                    ? 'border-[#0047B3] bg-[#0047B3] text-white'
-                    : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:text-slate-950'
-                }`}
-              >
-                {tag}
-              </button>
-            );
-          })}
+      {/* Live WooCommerce Tags Filter (only when tags exist on live products) */}
+      {allTags.length > 0 && (
+        <div className="border-t border-slate-200 pt-5">
+          <h2 className="font-display text-xs font-bold uppercase tracking-wider text-slate-900">
+            Tags
+          </h2>
+          <div className="mt-3 flex flex-wrap gap-1.5">
+            {allTags.map((tag) => {
+              const active = selectedTag === tag;
+              return (
+                <button
+                  key={tag}
+                  type="button"
+                  onClick={() => onSelectTag(active ? null : tag)}
+                  className={`rounded border px-2.5 py-1 text-[11px] font-medium transition-colors ${
+                    active
+                      ? 'border-[#0047B3] bg-[#0047B3] text-white'
+                      : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:text-slate-950'
+                  }`}
+                >
+                  {tag}
+                </button>
+              );
+            })}
+          </div>
         </div>
-      </div>
+      )}
 
       {/* Reset Button */}
       <div className="pt-2">

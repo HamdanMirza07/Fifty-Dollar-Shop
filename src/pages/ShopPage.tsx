@@ -2,10 +2,12 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import {
+  AlertCircle,
   ChevronRight,
   Heart,
   LayoutGrid,
   List,
+  RefreshCw,
   SlidersHorizontal,
   X,
 } from 'lucide-react';
@@ -16,14 +18,22 @@ import { PageTransition, STUDIO_EASE } from '../components/MotionPrimitives';
 import { CatalogFilterSidebar } from '../components/CatalogFilterSidebar';
 import { ShopCatalogCard } from '../components/ShopCatalogCard';
 import { useCart } from '../context/CartContext';
-import { useStore } from '../context/StoreContext';
+import { productBelongsToCategory, useStore } from '../context/StoreContext';
 
 type SortOption = 'featured' | 'name-asc' | 'rating-desc' | 'savings-desc';
 type ViewLayout = 'list' | 'grid-2' | 'grid-3' | 'grid-4';
 
 export function ShopPage() {
   const { savedIds, addToCart, openQuickView, toggleSaved, isSaved, formatPrice } = useCart();
-  const { products, categories, getCategoryCount } = useStore();
+  const {
+    products,
+    categories,
+    catalogLoading,
+    catalogError,
+    missingCredentials,
+    refreshCatalog,
+    getCategoryCount,
+  } = useStore();
   const [searchParams, setSearchParams] = useSearchParams();
 
   const categoryIds = useMemo(() => categories.map((c) => c.id), [categories]);
@@ -33,14 +43,12 @@ export function ShopPage() {
   const initialSaved = searchParams.get('saved') === '1';
 
   const [selectedCategory, setSelectedCategory] = useState<'All' | ProductCategory>(
-    initialCategory && categoryIds.includes(initialCategory)
-      ? initialCategory
-      : 'All'
+    initialCategory || 'All'
   );
   const [selectedColor, setSelectedColor] = useState<ProductColorFamily | null>(null);
   const [selectedFormat, setSelectedFormat] = useState<string | null>(null);
   const [selectedTag, setSelectedTag] = useState<string | null>(null);
-  const [minRetailValue, setMinRetailValue] = useState<number>(120);
+  const [minRetailValue, setMinRetailValue] = useState<number>(0);
   const [savedOnly, setSavedOnly] = useState(initialSaved);
   const [searchQuery, setSearchQuery] = useState(initialQuery);
   const [sortBy, setSortBy] = useState<SortOption>('featured');
@@ -48,24 +56,38 @@ export function ShopPage() {
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
 
   useEffect(() => {
-    if (selectedCategory !== 'All' && !categoryIds.includes(selectedCategory)) {
+    if (
+      !catalogLoading &&
+      selectedCategory !== 'All' &&
+      categoryIds.length > 0 &&
+      !categoryIds.some((id) => id.toLowerCase() === selectedCategory.toLowerCase())
+    ) {
       setSelectedCategory('All');
     }
-  }, [categoryIds, selectedCategory]);
+  }, [catalogLoading, categoryIds, selectedCategory]);
 
   useEffect(() => {
     const paramCat = searchParams.get('category');
     const paramQ = searchParams.get('q') ?? '';
     const paramSaved = searchParams.get('saved') === '1';
 
-    if (paramCat && categoryIds.includes(paramCat)) {
-      setSelectedCategory(paramCat);
-    } else if (!paramCat) {
+    if (paramCat) {
+      const matched = categories.find(
+        (c) =>
+          c.id.toLowerCase() === paramCat.toLowerCase() ||
+          c.slug.toLowerCase() === paramCat.toLowerCase()
+      );
+      if (matched) {
+        setSelectedCategory(matched.id);
+      } else if (!catalogLoading && categoryIds.length > 0) {
+        setSelectedCategory('All');
+      }
+    } else {
       setSelectedCategory('All');
     }
     setSearchQuery(paramQ);
     setSavedOnly(paramSaved);
-  }, [searchParams, categoryIds]);
+  }, [searchParams, categories, categoryIds, catalogLoading]);
 
   const handleCategoryChange = (cat: 'All' | ProductCategory) => {
     setSelectedCategory(cat);
@@ -95,7 +117,7 @@ export function ShopPage() {
     setSelectedColor(null);
     setSelectedFormat(null);
     setSelectedTag(null);
-    setMinRetailValue(120);
+    setMinRetailValue(0);
     setSavedOnly(false);
     setSearchQuery('');
     setSortBy('featured');
@@ -107,19 +129,22 @@ export function ShopPage() {
 
     const filtered = products.filter((product) => {
       const matchesCategory =
-        selectedCategory === 'All' || product.category === selectedCategory;
+        selectedCategory === 'All' ||
+        productBelongsToCategory(product, selectedCategory);
       const matchesColor =
         !selectedColor || product.colorFamily === selectedColor;
       const matchesFormat =
         !selectedFormat || product.formatLabel === selectedFormat;
       const matchesTag =
         !selectedTag || product.tags.includes(selectedTag);
-      const matchesValue = product.compareAtPrice >= minRetailValue;
+      const matchesValue =
+        minRetailValue === 0 || product.compareAtPrice >= minRetailValue;
       const matchesSaved = !savedOnly || savedIds.includes(product.id);
       const matchesQuery =
         !query ||
         product.name.toLowerCase().includes(query) ||
         product.category.toLowerCase().includes(query) ||
+        (product.categories?.some((c) => c.toLowerCase().includes(query)) ?? false) ||
         product.tagline.toLowerCase().includes(query) ||
         product.sku.toLowerCase().includes(query) ||
         product.tags.some((t) => t.toLowerCase().includes(query));
@@ -211,9 +236,9 @@ export function ShopPage() {
     () => ({
       '@context': 'https://schema.org',
       '@type': 'CollectionPage',
-      name: 'Shop With Category – Fifty Dollar Shop',
+      name: 'Shop Live Catalog – Fifty Dollar Shop',
       description:
-        'Browse all flagship watches, audio, fragrances, home & coffee ware, leather goods, and lighting priced strictly at $50.',
+        'Browse all live products synced from our WooCommerce store, every item priced strictly at $50.00 flat.',
       mainEntity: {
         '@type': 'ItemList',
         numberOfItems: products.length,
@@ -236,6 +261,13 @@ export function ShopPage() {
         : viewLayout === 'grid-4'
           ? 'grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4'
           : 'grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3';
+
+  const categoryGridClass =
+    categories.length <= 3
+      ? 'mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3'
+      : categories.length === 4
+        ? 'mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4'
+        : 'mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6';
 
   const renderFilterSidebarContent = () => (
     <CatalogFilterSidebar
@@ -260,16 +292,16 @@ export function ShopPage() {
       <SeoHead
         title={
           selectedCategory === 'All'
-            ? 'Shop With Category – Fifty Dollar Shop'
+            ? 'Shop – Fifty Dollar Shop'
             : `${selectedCategory} ($50 Flat) – Fifty Dollar Shop`
         }
-        description="Browse curated timepieces, ANC audio, fragrance, home & coffee ware, leather goods, and lighting—every item crafted to flagship standards and priced strictly at $50."
+        description="Browse live products across Merry Christmas, New Year 2027, and Curated Gifts — every item fixed strictly at $50.00 flat."
         keywords={[
           'Fifty Dollar Shop catalog',
           'Shop With Category',
-          'buy $50 watches',
-          '$50 headphones',
-          '$50 home goods',
+          'Merry Christmas gifts',
+          'New Year 2027',
+          'Curated Gifts $50',
         ]}
         canonicalPath="/shop"
         structuredData={shopStructuredData}
@@ -310,12 +342,12 @@ export function ShopPage() {
 
           <h1 className="mt-3.5 font-display text-3xl font-bold tracking-tight text-white sm:text-4xl lg:text-[44px] lg:leading-[1.12]">
             {selectedCategory === 'All'
-              ? 'Shop Curated Objects'
-              : `${selectedCategory} Collection`}
+              ? 'Shop Live Collection'
+              : selectedCategory}
           </h1>
 
           <p className="mx-auto mt-3 max-w-2xl text-sm leading-relaxed text-blue-100/90 sm:text-base">
-            Every flagship watch, ANC headphone, fragrance, stoneware set, leather carry, and brass lamp engineered direct and fixed strictly at{' '}
+            Synced live from our WooCommerce store. Every single product across all categories is fixed strictly at{' '}
             <span className="font-semibold text-[#FFC20E]">{formatPrice(50)} flat</span>.
           </p>
         </div>
@@ -324,7 +356,7 @@ export function ShopPage() {
       {/* Main 2-Column Catalog Container */}
       <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8 lg:py-12">
         <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:items-start lg:gap-8">
-          {/* Desktop Left Filter Sidebar — Fixed (Sticky) in its section with vertical scrollbar */}
+          {/* Desktop Left Filter Sidebar */}
           <aside
             aria-label="Product filters"
             className="hidden lg:sticky lg:top-24 lg:col-span-3 lg:block"
@@ -334,14 +366,14 @@ export function ShopPage() {
             </div>
           </aside>
 
-          {/* Right Main Area (Moves freely vertically while left column stays fixed) */}
+          {/* Right Main Area */}
           <div className="lg:col-span-9">
-            {/* Redesigned Shop By Category Section (Synchronized with CATEGORY_CATALOG) */}
+            {/* Browse Categories Card */}
             <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-2xs sm:p-5">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <span className="font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-[#0047B3]">
-                    Studio Disciplines · $50 Flat
+                    Live Categories · $50 Flat
                   </span>
                   <h2 className="mt-0.5 font-display text-lg font-bold tracking-tight text-slate-950 sm:text-xl">
                     Browse Categories
@@ -349,6 +381,15 @@ export function ShopPage() {
                 </div>
 
                 <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => void refreshCatalog(true)}
+                    disabled={catalogLoading}
+                    className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1 text-xs font-semibold text-slate-700 hover:border-[#0047B3] hover:text-[#0047B3] disabled:opacity-50"
+                  >
+                    <RefreshCw className={`h-3.5 w-3.5 ${catalogLoading ? 'animate-spin' : ''}`} />
+                    <span>Sync Live</span>
+                  </button>
                   {selectedCategory !== 'All' && (
                     <button
                       type="button"
@@ -369,54 +410,53 @@ export function ShopPage() {
                 </div>
               </div>
 
-              <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-                {categories.map((cat) => {
-                  const active = selectedCategory === cat.id;
-                  const count = getCategoryCount(cat.id);
-                  return (
-                    <button
-                      key={cat.id}
-                      type="button"
-                      onClick={() => handleCategoryChange(active ? 'All' : cat.id)}
-                      className={`group flex flex-col justify-between rounded-xl border p-2.5 text-left transition-all duration-200 hover:-translate-y-0.5 ${
-                        active
-                          ? 'border-[#0047B3] bg-[#EEF4FF]/70 ring-1 ring-[#0047B3]/30 shadow-md'
-                          : 'border-slate-200 bg-[#F8FAFD] hover:border-[#0047B3]/40 hover:bg-white hover:shadow-sm'
-                      }`}
-                    >
-                      <div className="relative aspect-[4/3] w-full overflow-hidden rounded-lg bg-white">
-                        <ProductImage
-                          src={cat.image}
-                          alt={cat.label}
-                          title={cat.label}
-                          className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
-                        />
-                        {active && (
-                          <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-[#FFC20E] ring-2 ring-[#021B4D]" />
-                        )}
-                      </div>
+              {categories.length > 0 && (
+                <div className={categoryGridClass}>
+                  {categories.map((cat) => {
+                    const active = selectedCategory.toLowerCase() === cat.id.toLowerCase();
+                    const count = getCategoryCount(cat.id);
+                    return (
+                      <button
+                        key={cat.id}
+                        type="button"
+                        onClick={() => handleCategoryChange(active ? 'All' : cat.id)}
+                        className={`group flex items-center gap-3 rounded-xl border p-3 text-left transition-all duration-200 hover:-translate-y-0.5 ${
+                          active
+                            ? 'border-[#0047B3] bg-[#EEF4FF]/70 ring-1 ring-[#0047B3]/30 shadow-md'
+                            : 'border-slate-200 bg-[#F8FAFD] hover:border-[#0047B3]/40 hover:bg-white hover:shadow-sm'
+                        }`}
+                      >
+                        <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-lg bg-white">
+                          <ProductImage
+                            src={cat.image}
+                            alt={cat.label}
+                            title={cat.label}
+                            className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                          />
+                        </div>
 
-                      <div className="mt-2.5">
-                        <span
-                          className={`block truncate font-display text-xs font-bold ${
-                            active
-                              ? 'text-[#0047B3]'
-                              : 'text-slate-900 group-hover:text-[#0047B3]'
-                          }`}
-                        >
-                          {cat.label}
-                        </span>
-                        <span className="mt-0.5 block font-mono text-[10px] text-slate-500 tabular-nums">
-                          {count} {count === 1 ? 'Release' : 'Releases'}
-                        </span>
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
+                        <div className="min-w-0 flex-1">
+                          <span
+                            className={`block truncate font-display text-sm font-bold ${
+                              active
+                                ? 'text-[#0047B3]'
+                                : 'text-slate-900 group-hover:text-[#0047B3]'
+                            }`}
+                          >
+                            {cat.label}
+                          </span>
+                          <span className="mt-0.5 block font-mono text-[11px] text-slate-500 tabular-nums">
+                            {count} {count === 1 ? 'Product' : 'Products'}
+                          </span>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
             </div>
 
-            {/* Active Chips + Results Count + Sort + Synchronized Categories Dropdown + View Modes */}
+            {/* Active Chips + Results Count + Sort + Categories Dropdown + View Modes */}
             <div className="mt-8 flex flex-col justify-between gap-3 border-y border-slate-200 py-3.5 sm:flex-row sm:items-center">
               <div className="flex flex-wrap items-center gap-2">
                 {activeChips.map((chip) => (
@@ -432,7 +472,8 @@ export function ShopPage() {
                 ))}
 
                 <span className="font-mono text-xs text-slate-500 tabular-nums">
-                  Showing {filteredProducts.length > 0 ? 1 : 0}–{filteredProducts.length} of {products.length} Results
+                  Showing {filteredProducts.length > 0 ? 1 : 0}–{filteredProducts.length} of{' '}
+                  {products.length} Results
                 </span>
               </div>
 
@@ -459,7 +500,7 @@ export function ShopPage() {
                   <option value="featured">Default sorting</option>
                   <option value="name-asc">Name (A–Z)</option>
                   <option value="rating-desc">Highest Rated</option>
-                  <option value="savings-desc">Highest Retail Value</option>
+                  <option value="savings-desc">Regular Value</option>
                 </select>
 
                 <select
@@ -532,9 +573,55 @@ export function ShopPage() {
               </div>
             </div>
 
-            {/* Product Grid / List */}
+            {/* Loading / Error / Product Grid */}
             <AnimatePresence mode="wait">
-              {filteredProducts.length > 0 ? (
+              {catalogLoading && products.length === 0 ? (
+                <motion.div
+                  key="loading-shop"
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0 }}
+                  className="mt-7 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3"
+                >
+                  {Array.from({ length: 6 }).map((_, i) => (
+                    <div
+                      key={i}
+                      className="overflow-hidden rounded-xl border border-slate-200 bg-white p-4"
+                    >
+                      <div className="aspect-[4/3] w-full animate-pulse rounded-lg bg-slate-200/70" />
+                      <div className="mt-4 h-3 w-24 animate-pulse rounded bg-slate-200" />
+                      <div className="mt-2 h-4 w-3/4 animate-pulse rounded bg-slate-200" />
+                      <div className="mt-4 h-4 w-16 animate-pulse rounded bg-slate-200" />
+                    </div>
+                  ))}
+                </motion.div>
+              ) : catalogError ? (
+                <motion.div
+                  key="error-shop"
+                  initial={{ opacity: 0, y: 12 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0 }}
+                  className="mt-10 rounded-xl border border-amber-200 bg-amber-50/70 px-6 py-12 text-center"
+                >
+                  <AlertCircle className="mx-auto h-8 w-8 text-amber-600" />
+                  <h3 className="mt-3 font-display text-lg font-bold text-slate-950">
+                    {missingCredentials
+                      ? 'WooCommerce Store Connection Waiting on Secrets'
+                      : 'Unable to Reach WooCommerce Store'}
+                  </h3>
+                  <p className="mx-auto mt-2 max-w-lg text-sm text-slate-600">
+                    {catalogError}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => void refreshCatalog(true)}
+                    className="mt-5 inline-flex min-h-[40px] items-center gap-2 rounded-lg bg-[#0047B3] px-5 py-2 text-xs font-semibold text-white hover:bg-[#0052CC]"
+                  >
+                    <RefreshCw className="h-3.5 w-3.5" />
+                    <span>Retry Live Sync</span>
+                  </button>
+                </motion.div>
+              ) : filteredProducts.length > 0 ? (
                 <motion.div
                   layout
                   key={viewLayout}
@@ -556,7 +643,7 @@ export function ShopPage() {
                       onAdd={() =>
                         addToCart(
                           product,
-                          product.variants[0]?.id ?? 'default',
+                          product.variants[0]?.id ?? 'standard',
                           1,
                           false
                         )
@@ -573,17 +660,21 @@ export function ShopPage() {
                   className="mt-10 rounded-xl border border-slate-200 bg-white px-6 py-16 text-center"
                 >
                   <h3 className="font-display text-lg font-bold text-slate-950">
-                    No objects match the current filters
+                    {products.length === 0
+                      ? 'No live products returned from WooCommerce'
+                      : 'No products match the current filters'}
                   </h3>
                   <p className="mt-2 text-sm text-slate-600">
-                    Clear one or more active filters to explore the full $50 studio lineup.
+                    {products.length === 0
+                      ? 'Check your WooCommerce published products and try syncing again.'
+                      : 'Clear one or more active filters to explore the full $50 lineup.'}
                   </p>
                   <button
                     type="button"
-                    onClick={resetFilters}
+                    onClick={products.length === 0 ? () => void refreshCatalog(true) : resetFilters}
                     className="mt-5 inline-flex min-h-[40px] items-center rounded-lg bg-[#0047B3] px-5 py-2 text-xs font-semibold text-white hover:bg-[#0052CC]"
                   >
-                    Reset Filters
+                    {products.length === 0 ? 'Refresh Store' : 'Reset Filters'}
                   </button>
                 </motion.div>
               )}

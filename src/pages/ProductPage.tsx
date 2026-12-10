@@ -10,6 +10,7 @@ import {
   Heart,
   Layers,
   Maximize2,
+  RefreshCw,
   RotateCcw,
   RotateCw,
   Search,
@@ -34,6 +35,7 @@ export function ProductPage() {
   const { slug } = useParams<{ slug: string }>();
   const {
     products,
+    catalogLoading,
     storeSettings,
     getProductBySlug,
     getRelatedProducts,
@@ -49,11 +51,12 @@ export function ProductPage() {
   } = useCart();
 
   const [selectedVariantId, setSelectedVariantId] = useState<string>('');
+  const [selectedImageIdx, setSelectedImageIdx] = useState<number>(0);
   const [quantity, setQuantity] = useState<number>(1);
   const [zoomLevel, setZoomLevel] = useState<number>(1);
   const [tiltDeg, setTiltDeg] = useState<number>(0);
   const [stageMode, setStageMode] = useState<StageViewMode>('studio');
-  const [activeHotspot, setActiveHotspot] = useState<number | null>(0);
+  const [activeHotspot, setActiveHotspot] = useState<number | null>(null);
   const [openAccordion, setOpenAccordion] = useState<AccordionKey>('materials');
   const [pairedIds, setPairedIds] = useState<string[]>([]);
   const [benchSearchOpen, setBenchSearchOpen] = useState(false);
@@ -66,12 +69,13 @@ export function ProductPage() {
 
   useEffect(() => {
     if (product) {
-      setSelectedVariantId(product.variants[0]?.id ?? 'default');
+      setSelectedVariantId(product.variants[0]?.id ?? 'standard');
+      setSelectedImageIdx(0);
       setQuantity(1);
       setZoomLevel(1);
       setTiltDeg(0);
       setStageMode('studio');
-      setActiveHotspot(0);
+      setActiveHotspot(null);
       setOpenAccordion('materials');
       setPairedIds([]);
       setBenchSearchOpen(false);
@@ -107,14 +111,16 @@ export function ProductPage() {
     if (!product) return undefined;
     const origin = window.location.origin;
     const productUrl = `${origin}/product/${product.slug}`;
-    const imageUrl = `${origin}${product.image}`;
+    const imageUrl = product.image.startsWith('http')
+      ? product.image
+      : `${origin}${product.image}`;
 
     return [
       {
         '@context': 'https://schema.org',
         '@type': 'Product',
         name: product.name,
-        image: [imageUrl],
+        image: imageUrl ? [imageUrl] : [],
         description: product.seoDescription,
         sku: product.sku,
         brand: {
@@ -129,11 +135,15 @@ export function ProductPage() {
           availability: 'https://schema.org/InStock',
           itemCondition: 'https://schema.org/NewCondition',
         },
-        aggregateRating: {
-          '@type': 'AggregateRating',
-          ratingValue: product.rating,
-          reviewCount: product.reviewCount,
-        },
+        ...(product.reviewCount > 0
+          ? {
+              aggregateRating: {
+                '@type': 'AggregateRating',
+                ratingValue: product.rating,
+                reviewCount: product.reviewCount,
+              },
+            }
+          : {}),
       },
       {
         '@context': 'https://schema.org',
@@ -162,20 +172,33 @@ export function ProductPage() {
     ];
   }, [product]);
 
+  if (catalogLoading && !product) {
+    return (
+      <PageTransition>
+        <div className="mx-auto max-w-4xl px-4 py-24 text-center sm:px-6">
+          <RefreshCw className="mx-auto h-7 w-7 animate-spin text-[#0047B3]" />
+          <p className="mt-3 text-sm font-medium text-slate-600">
+            Loading live product details...
+          </p>
+        </div>
+      </PageTransition>
+    );
+  }
+
   if (!product) {
     return (
       <PageTransition>
         <SeoHead
           title="Product Not Found – Fifty Dollar Shop"
-          description="The requested object could not be located. Browse our curated $50.00 studio collection."
+          description="The requested product could not be located. Browse our curated $50.00 live collection."
           canonicalPath="/shop"
         />
         <div className="mx-auto max-w-3xl px-4 py-24 text-center sm:px-6">
           <h1 className="font-display text-3xl font-bold text-slate-950">
-            Object not found
+            Product not found
           </h1>
           <p className="mt-3 text-base text-slate-600">
-            This studio edition may have moved or sold out. Explore all available $50 objects in our shop.
+            This product may have moved or is currently unavailable. Explore all live $50 products in our shop.
           </p>
           <Link
             to="/shop"
@@ -189,18 +212,27 @@ export function ProductPage() {
     );
   }
 
+  const gallery =
+    product.galleryImages && product.galleryImages.length > 0
+      ? product.galleryImages
+      : product.image
+        ? [product.image]
+        : [];
+  const activeStageImage = gallery[selectedImageIdx] ?? product.image;
+
   const activeVariant =
     product.variants.find((v) => v.id === selectedVariantId) ??
     product.variants[0] ?? {
-      id: 'default',
+      id: 'standard',
       name: 'Studio Standard',
       swatchHex: '#0047B3',
       image: product.image,
     };
   const saved = isSaved(product.id);
-  const savingsPct = Math.round(
-    ((product.compareAtPrice - product.price) / product.compareAtPrice) * 100
-  );
+  const hasDiscount = product.compareAtPrice > product.price;
+  const savingsPct = hasDiscount
+    ? Math.round(((product.compareAtPrice - product.price) / product.compareAtPrice) * 100)
+    : 0;
 
   const selectedUnitCount = quantity + pairedIds.length;
   const totalSelectedPrice = selectedUnitCount * product.price;
@@ -378,8 +410,8 @@ export function ProductPage() {
                     className="group relative h-20 w-20 overflow-hidden rounded-full border-2 border-white bg-white shadow-lg ring-2 ring-[#0047B3]/30 transition-transform hover:scale-105 sm:h-28 sm:w-28"
                   >
                     <ProductImage
-                      src={product.image}
-                      alt={`${product.name} material texture zoom`}
+                      src={activeStageImage}
+                      alt={`${product.name} detail zoom`}
                       title={product.name}
                       className="h-full w-full scale-[2.1] object-cover transition-transform duration-500 group-hover:scale-[2.35]"
                     />
@@ -403,10 +435,10 @@ export function ProductPage() {
                       >
                         <div className="flex items-center justify-between border-b border-white/15 pb-3">
                           <span className="font-mono text-xs text-blue-200">
-                            BLUEPRINT · {product.sku}
+                            SPECS · {product.sku}
                           </span>
                           <span className="font-mono text-xs font-bold text-[#FFC20E]">
-                            $50.00 STANDARD
+                            $50.00 FLAT
                           </span>
                         </div>
                         <div className="my-5 grid grid-cols-2 gap-3">
@@ -423,12 +455,12 @@ export function ProductPage() {
                           ))}
                         </div>
                         <p className="text-xs text-blue-100/80">
-                          Click the Layers toggle on the left to return to studio photo view.
+                          Click the Layers toggle on the left to return to photo view.
                         </p>
                       </motion.div>
                     ) : (
                       <motion.div
-                        key={`photo-${product.id}`}
+                        key={`photo-${product.id}-${selectedImageIdx}`}
                         initial={{ opacity: 0, scale: 0.96 }}
                         animate={{
                           opacity: 1,
@@ -440,7 +472,7 @@ export function ProductPage() {
                       >
                         <div className="aspect-[4/3] w-full overflow-hidden rounded-2xl border border-white/80 bg-white shadow-[0_22px_50px_-14px_rgba(2,27,77,0.28)]">
                           <ProductImage
-                            src={product.image}
+                            src={activeStageImage}
                             alt={product.imageAlt}
                             title={product.name}
                             className="h-full w-full object-cover"
@@ -527,6 +559,31 @@ export function ProductPage() {
                     <RotateCw className="h-3.5 w-3.5" />
                   </button>
                 </div>
+
+                {gallery.length > 1 && (
+                  <div className="relative z-10 mt-3 flex flex-wrap items-center justify-center gap-2">
+                    {gallery.map((imgUrl, idx) => (
+                      <button
+                        key={`${imgUrl}-${idx}`}
+                        type="button"
+                        onClick={() => setSelectedImageIdx(idx)}
+                        aria-label={`View image ${idx + 1}`}
+                        className={`h-14 w-14 overflow-hidden rounded-xl border-2 bg-white transition-all ${
+                          selectedImageIdx === idx
+                            ? 'border-[#0047B3] shadow-sm'
+                            : 'border-white/70 opacity-75 hover:opacity-100'
+                        }`}
+                      >
+                        <ProductImage
+                          src={imgUrl}
+                          alt={`${product.name} view ${idx + 1}`}
+                          title={product.name}
+                          className="h-full w-full object-cover"
+                        />
+                      </button>
+                    ))}
+                  </div>
+                )}
               </div>
 
               {/* Bottom Floating Shelf ("On the studio bench" — Matching "On a hanger" in Reference) */}
@@ -683,9 +740,15 @@ export function ProductPage() {
                   <h2 className="font-display text-base font-bold text-[#021B4D]">
                     Your studio selection
                   </h2>
-                  <span className="font-mono text-xs font-semibold text-[#0047B3]">
-                    Save {savingsPct}% vs {formatPrice(product.compareAtPrice, { compact: true })}
-                  </span>
+                  {hasDiscount ? (
+                    <span className="font-mono text-xs font-semibold text-[#0047B3]">
+                      Save {savingsPct}% vs {formatPrice(product.compareAtPrice, { compact: true })}
+                    </span>
+                  ) : (
+                    <span className="font-mono text-xs font-semibold text-[#0047B3]">
+                      {formatPrice(50)} Flat Rate
+                    </span>
+                  )}
                 </div>
 
                 {/* Inner 2-Column Split: Vertical Stack Thumbnails Left + Configuration Right */}
@@ -760,48 +823,55 @@ export function ProductPage() {
                           <span className="font-mono text-xl font-bold text-[#0047B3] tabular-nums">
                             {formatPrice(product.price)}
                           </span>
-                          <span className="font-mono text-xs text-slate-400 line-through tabular-nums">
-                            {formatPrice(product.compareAtPrice)}
-                          </span>
+                          {hasDiscount && (
+                            <span className="font-mono text-xs text-slate-400 line-through tabular-nums">
+                              {formatPrice(product.compareAtPrice)}
+                            </span>
+                          )}
                         </div>
                         <span className="font-mono text-[11px] text-slate-400">
                           Ref. {product.sku}
                         </span>
                       </div>
 
-                      {/* Circular Finish Swatches */}
-                      <div className="mt-4">
-                        <p className="text-xs font-semibold text-slate-900">
-                          Color / Finish
-                        </p>
-                        <div className="mt-2 flex flex-wrap items-center gap-2.5">
-                          {product.variants.map((variant) => {
-                            const selected = variant.id === activeVariant.id;
-                            return (
-                              <button
-                                key={variant.id}
-                                type="button"
-                                onClick={() => setSelectedVariantId(variant.id)}
-                                title={variant.name}
-                                aria-label={`Select ${variant.name}`}
-                                className={`flex h-8 w-8 items-center justify-center rounded-full border transition-all ${
-                                  selected
-                                    ? 'border-2 border-[#0047B3] p-0.5 ring-2 ring-[#0047B3]/20'
-                                    : 'border-slate-300 p-0.5 hover:border-slate-500'
-                                }`}
-                              >
-                                <span
-                                  className="h-full w-full rounded-full border border-black/10"
-                                  style={{ backgroundColor: variant.swatchHex }}
-                                />
-                              </button>
-                            );
-                          })}
-                          <span className="text-xs text-slate-500">
-                            {activeVariant.name.split('/')[0].trim()}
-                          </span>
+                      <p className="mt-3 text-xs leading-relaxed text-slate-600">
+                        {product.description}
+                      </p>
+
+                      {product.variants.length > 1 && (
+                        <div className="mt-4">
+                          <p className="text-xs font-semibold text-slate-900">
+                            Color / Finish
+                          </p>
+                          <div className="mt-2 flex flex-wrap items-center gap-2.5">
+                            {product.variants.map((variant) => {
+                              const selected = variant.id === activeVariant.id;
+                              return (
+                                <button
+                                  key={variant.id}
+                                  type="button"
+                                  onClick={() => setSelectedVariantId(variant.id)}
+                                  title={variant.name}
+                                  aria-label={`Select ${variant.name}`}
+                                  className={`flex h-8 w-8 items-center justify-center rounded-full border transition-all ${
+                                    selected
+                                      ? 'border-2 border-[#0047B3] p-0.5 ring-2 ring-[#0047B3]/20'
+                                      : 'border-slate-300 p-0.5 hover:border-slate-500'
+                                  }`}
+                                >
+                                  <span
+                                    className="h-full w-full rounded-full border border-black/10"
+                                    style={{ backgroundColor: variant.swatchHex }}
+                                  />
+                                </button>
+                              );
+                            })}
+                            <span className="text-xs text-slate-500">
+                              {activeVariant.name.split('/')[0].trim()}
+                            </span>
+                          </div>
                         </div>
-                      </div>
+                      )}
 
                       {/* Circular Quantity Selectors (Mirroring XS / S / M / L / XL Circle Row) */}
                       <div className="mt-4">
@@ -931,67 +1001,70 @@ export function ProductPage() {
 
       {/* Below Studio Stage: Verified Collector Reviews & Related Objects */}
       <div className="mx-auto max-w-7xl px-4 pb-24 pt-12 sm:px-6 lg:px-8 lg:pb-20">
-        <section>
-          <div className="flex flex-wrap items-end justify-between gap-4">
-            <div>
-              <h2 className="font-display text-2xl font-bold text-slate-950">
-                Verified Collector Reviews
-              </h2>
-              <p className="mt-1 text-sm text-slate-600">
-                Rated{' '}
-                <span className="font-mono font-semibold text-slate-950 tabular-nums">
-                  {product.rating.toFixed(1)}/5.0
-                </span>{' '}
-                across {product.reviewCount} verified deliveries.
-              </p>
-            </div>
-          </div>
-
-          <div className="mt-6 grid grid-cols-1 gap-6 md:grid-cols-2">
-            {product.reviews.map((rev) => (
-              <article
-                key={rev.id}
-                className="rounded-xl border border-slate-200 bg-white p-6"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-1 text-[#FFC20E]">
-                    {Array.from({ length: rev.rating }).map((_, idx) => (
-                      <Star key={idx} className="h-4 w-4 fill-current" />
-                    ))}
-                  </div>
-                  <span className="font-mono text-xs text-slate-400 tabular-nums">
-                    {rev.date}
-                  </span>
-                </div>
-                <h3 className="mt-3 font-display text-base font-semibold text-slate-950">
-                  {rev.title}
-                </h3>
-                <p className="mt-2 text-sm leading-relaxed text-slate-600">
-                  {rev.comment}
+        {product.reviews.length > 0 && (
+          <section className="mb-14">
+            <div className="flex flex-wrap items-end justify-between gap-4">
+              <div>
+                <h2 className="font-display text-2xl font-bold text-slate-950">
+                  Verified Collector Reviews
+                </h2>
+                <p className="mt-1 text-sm text-slate-600">
+                  Rated{' '}
+                  <span className="font-mono font-semibold text-slate-950 tabular-nums">
+                    {product.rating.toFixed(1)}/5.0
+                  </span>{' '}
+                  across {product.reviewCount} verified deliveries.
                 </p>
-                <div className="mt-4 border-t border-slate-100 pt-3 text-xs text-slate-500">
-                  <span className="font-semibold text-slate-900">{rev.author}</span>
-                  <span aria-hidden="true"> · </span>
-                  <span>{rev.role}</span>
-                  <span aria-hidden="true"> · </span>
-                  <span>{rev.verifiedVariant}</span>
-                </div>
-              </article>
-            ))}
-          </div>
-        </section>
+              </div>
+            </div>
+
+            <div className="mt-6 grid grid-cols-1 gap-6 md:grid-cols-2">
+              {product.reviews.map((rev) => (
+                <article
+                  key={rev.id}
+                  className="rounded-xl border border-slate-200 bg-white p-6"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-1 text-[#FFC20E]">
+                      {Array.from({ length: rev.rating }).map((_, idx) => (
+                        <Star key={idx} className="h-4 w-4 fill-current" />
+                      ))}
+                    </div>
+                    <span className="font-mono text-xs text-slate-400 tabular-nums">
+                      {rev.date}
+                    </span>
+                  </div>
+                  <h3 className="mt-3 font-display text-base font-semibold text-slate-950">
+                    {rev.title}
+                  </h3>
+                  <p className="mt-2 text-sm leading-relaxed text-slate-600">
+                    {rev.comment}
+                  </p>
+                  <div className="mt-4 border-t border-slate-100 pt-3 text-xs text-slate-500">
+                    <span className="font-semibold text-slate-900">{rev.author}</span>
+                    <span aria-hidden="true"> · </span>
+                    <span>{rev.role}</span>
+                    <span aria-hidden="true"> · </span>
+                    <span>{rev.verifiedVariant}</span>
+                  </div>
+                </article>
+              ))}
+            </div>
+          </section>
+        )}
 
         {/* Related Products Row */}
-        <section className="mt-14 border-t border-slate-200 pt-12">
-          <div className="flex items-end justify-between gap-4">
-            <div>
-              <p className="text-xs font-medium text-[#0047B3]">
-                Pair Any Two for Free Express Shipping
-              </p>
-              <h2 className="mt-1 font-display text-2xl font-bold text-slate-950">
-                More {formatPrice(50)} Studio Objects
-              </h2>
-            </div>
+        {relatedProducts.length > 0 && (
+          <section className="border-t border-slate-200 pt-12">
+            <div className="flex items-end justify-between gap-4">
+              <div>
+                <p className="text-xs font-medium text-[#0047B3]">
+                  Free Shipping Studio-Wide · $50.00 Flat
+                </p>
+                <h2 className="mt-1 font-display text-2xl font-bold text-slate-950">
+                  More {formatPrice(50)} Products
+                </h2>
+              </div>
             <Link
               to="/shop"
               className="text-sm font-semibold text-[#0047B3] hover:underline whitespace-nowrap shrink-0"
@@ -1005,7 +1078,8 @@ export function ProductPage() {
               <ProductCard key={rel.id} product={rel} index={idx} />
             ))}
           </div>
-        </section>
+          </section>
+        )}
       </div>
 
       {/* Fullscreen Lightbox Modal */}
@@ -1041,7 +1115,7 @@ export function ProductPage() {
               </button>
               <div className="aspect-[4/3] w-full bg-slate-100">
                 <ProductImage
-                  src={product.image}
+                  src={activeStageImage}
                   alt={product.imageAlt}
                   title={product.name}
                   className="h-full w-full object-cover"

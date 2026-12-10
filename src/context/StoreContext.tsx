@@ -9,11 +9,10 @@ import {
 } from 'react';
 import {
   ALL_PRODUCT_TAGS,
-  CATEGORY_CATALOG,
-  PRODUCTS,
   type CategoryDefinition,
   type Product,
 } from '../data/products';
+import { SEED_BLOGS, type BlogPost } from '../data/blogs';
 
 export type StoreCurrencyCode = 'USD' | 'EUR' | 'GBP' | 'CAD' | 'AUD' | 'PKR';
 export type PaymentMethodOption = 'Card' | 'Cash on Delivery';
@@ -57,10 +56,9 @@ export interface StoreOrder {
   total: number;
 }
 
-const PRODUCTS_KEY = 'fds_catalog_products_v2';
-const CATEGORIES_KEY = 'fds_catalog_categories_v2';
+const BLOGS_KEY = 'fds_studio_blogs_v1';
 const SETTINGS_KEY = 'fds_store_settings_v2';
-const ORDERS_KEY = 'fds_store_orders_v1';
+const ORDERS_KEY = 'fds_store_orders_v2';
 const ADMIN_PASS_KEY = 'fds_admin_password_v1';
 const ADMIN_SESSION_KEY = 'fds_admin_session_v1';
 
@@ -75,147 +73,6 @@ export const DEFAULT_STORE_SETTINGS: StoreSettings = {
   acceptedPaymentMethods: ['Card', 'Cash on Delivery'],
 };
 
-const SEED_ORDERS: StoreOrder[] = [
-  {
-    orderNumber: 'FDS-4821',
-    placedAt: 'Nov 28, 2026',
-    createdAtIso: '2026-11-28T14:20:00.000Z',
-    customerName: 'Daniel Park',
-    email: 'dpark.arch@example.com',
-    addressSummary: '742 Pine Street, Seattle 98101',
-    paymentMethod: 'Card',
-    status: 'Delivered',
-    items: [
-      {
-        productId: PRODUCTS[0].id,
-        slug: PRODUCTS[0].slug,
-        sku: PRODUCTS[0].sku,
-        name: PRODUCTS[0].name,
-        category: PRODUCTS[0].category,
-        price: 50,
-        compareAtPrice: 165,
-        image: PRODUCTS[0].image,
-        variantId: PRODUCTS[0].variants[0].id,
-        variantName: PRODUCTS[0].variants[0].name,
-        quantity: 1,
-      },
-      {
-        productId: PRODUCTS[4].id,
-        slug: PRODUCTS[4].slug,
-        sku: PRODUCTS[4].sku,
-        name: PRODUCTS[4].name,
-        category: PRODUCTS[4].category,
-        price: 50,
-        compareAtPrice: 180,
-        image: PRODUCTS[4].image,
-        variantId: PRODUCTS[4].variants[0].id,
-        variantName: PRODUCTS[4].variants[0].name,
-        quantity: 1,
-      },
-    ],
-    subtotal: 100,
-    shippingFee: 0,
-    total: 100,
-  },
-  {
-    orderNumber: 'FDS-4894',
-    placedAt: 'Nov 30, 2026',
-    createdAtIso: '2026-11-30T09:45:00.000Z',
-    customerName: 'Sana Qureshi',
-    email: 'sana.qureshi@example.com',
-    addressSummary: '118 King West, Toronto M5H 1A1',
-    paymentMethod: 'Card',
-    status: 'Delivered',
-    items: [
-      {
-        productId: PRODUCTS[1].id,
-        slug: PRODUCTS[1].slug,
-        sku: PRODUCTS[1].sku,
-        name: PRODUCTS[1].name,
-        category: PRODUCTS[1].category,
-        price: 50,
-        compareAtPrice: 175,
-        image: PRODUCTS[1].image,
-        variantId: PRODUCTS[1].variants[1].id,
-        variantName: PRODUCTS[1].variants[1].name,
-        quantity: 2,
-      },
-    ],
-    subtotal: 100,
-    shippingFee: 0,
-    total: 100,
-  },
-  {
-    orderNumber: 'FDS-4932',
-    placedAt: 'Dec 01, 2026',
-    createdAtIso: '2026-12-01T16:10:00.000Z',
-    customerName: 'Marcus Thorne',
-    email: 'm.thorne@example.com',
-    addressSummary: '215 W Superior St, Chicago 60654',
-    paymentMethod: 'Cash on Delivery',
-    status: 'Dispatched',
-    items: [
-      {
-        productId: PRODUCTS[2].id,
-        slug: PRODUCTS[2].slug,
-        sku: PRODUCTS[2].sku,
-        name: PRODUCTS[2].name,
-        category: PRODUCTS[2].category,
-        price: 50,
-        compareAtPrice: 155,
-        image: PRODUCTS[2].image,
-        variantId: PRODUCTS[2].variants[0].id,
-        variantName: PRODUCTS[2].variants[0].name,
-        quantity: 1,
-      },
-    ],
-    subtotal: 50,
-    shippingFee: 8,
-    total: 58,
-  },
-  {
-    orderNumber: 'FDS-4968',
-    placedAt: 'Dec 02, 2026',
-    createdAtIso: '2026-12-02T11:30:00.000Z',
-    customerName: 'Claire Bennett',
-    email: 'claire.bennett@example.com',
-    addressSummary: '890 Valencia St, San Francisco 94110',
-    paymentMethod: 'Card',
-    status: 'Processing',
-    items: [
-      {
-        productId: PRODUCTS[5].id,
-        slug: PRODUCTS[5].slug,
-        sku: PRODUCTS[5].sku,
-        name: PRODUCTS[5].name,
-        category: PRODUCTS[5].category,
-        price: 50,
-        compareAtPrice: 145,
-        image: PRODUCTS[5].image,
-        variantId: PRODUCTS[5].variants[0].id,
-        variantName: PRODUCTS[5].variants[0].name,
-        quantity: 2,
-      },
-      {
-        productId: PRODUCTS[3].id,
-        slug: PRODUCTS[3].slug,
-        sku: PRODUCTS[3].sku,
-        name: PRODUCTS[3].name,
-        category: PRODUCTS[3].category,
-        price: 50,
-        compareAtPrice: 128,
-        image: PRODUCTS[3].image,
-        variantId: PRODUCTS[3].variants[0].id,
-        variantName: PRODUCTS[3].variants[0].name,
-        quantity: 1,
-      },
-    ],
-    subtotal: 150,
-    shippingFee: 0,
-    total: 150,
-  },
-];
-
 export function slugifyValue(text: string): string {
   return text
     .toLowerCase()
@@ -225,9 +82,33 @@ export function slugifyValue(text: string): string {
     .replace(/^-+|-+$/g, '');
 }
 
+export function productBelongsToCategory(product: Product, categoryIdOrSlug: string): boolean {
+  const target = categoryIdOrSlug.toLowerCase().trim();
+  if (!target || target === 'all') return true;
+  if (product.category.toLowerCase() === target) return true;
+  if (product.categories?.some((c) => c.toLowerCase() === target)) return true;
+  if (product.categorySlugs?.some((s) => s.toLowerCase() === target)) return true;
+  if (slugifyValue(product.category) === target) return true;
+  return false;
+}
+
+interface WooCatalogResponse {
+  ok: boolean;
+  fetchedAt?: number;
+  missingCredentials?: boolean;
+  error?: string;
+  products?: Product[];
+  categories?: CategoryDefinition[];
+}
+
 interface StoreContextValue {
   products: Product[];
   categories: CategoryDefinition[];
+  catalogLoading: boolean;
+  catalogError: string | null;
+  missingCredentials: boolean;
+  lastSyncedAt: number | null;
+  refreshCatalog: (force?: boolean) => Promise<void>;
   allTags: string[];
   allFormats: string[];
   storeSettings: StoreSettings;
@@ -239,7 +120,7 @@ interface StoreContextValue {
   getCategoryBySlug: (slug: string | undefined) => CategoryDefinition | undefined;
   getProductBySlug: (slug: string | undefined) => Product | undefined;
   getRelatedProducts: (currentSlug: string, limit?: number) => Product[];
-  // Catalog CRUD (syncs globally across website)
+  // Catalog CRUD (updates live in-memory session state)
   addProduct: (product: Product) => void;
   updateProduct: (productId: string, updated: Product) => void;
   deleteProduct: (productId: string) => void;
@@ -261,7 +142,15 @@ interface StoreContextValue {
     currentPassword: string,
     newPassword: string
   ) => { ok: boolean; error?: string };
-  // Recovery
+  // Blogs & Editorial CMS
+  blogs: BlogPost[];
+  getBlogBySlug: (slug: string | undefined) => BlogPost | undefined;
+  addBlog: (blog: BlogPost) => void;
+  addBlogsBulk: (newBlogs: BlogPost[], mode?: 'append' | 'replace') => void;
+  updateBlog: (blogId: string, updated: BlogPost) => void;
+  deleteBlog: (blogId: string) => void;
+  resetBlogsToDefaults: () => void;
+  // Re-sync live catalog
   resetCatalogToDefaults: () => void;
 }
 
@@ -280,14 +169,16 @@ function readJsonStorage<T>(key: string, fallback: T): T {
 }
 
 export function StoreProvider({ children }: { children: ReactNode }) {
-  const [products, setProducts] = useState<Product[]>(() => {
-    const stored = readJsonStorage<Product[]>(PRODUCTS_KEY, PRODUCTS);
-    return Array.isArray(stored) ? stored : PRODUCTS;
-  });
+  const [products, setProducts] = useState<Product[]>([]);
+  const [categories, setCategories] = useState<CategoryDefinition[]>([]);
+  const [catalogLoading, setCatalogLoading] = useState<boolean>(true);
+  const [catalogError, setCatalogError] = useState<string | null>(null);
+  const [missingCredentials, setMissingCredentials] = useState<boolean>(false);
+  const [lastSyncedAt, setLastSyncedAt] = useState<number | null>(null);
 
-  const [categories, setCategories] = useState<CategoryDefinition[]>(() => {
-    const stored = readJsonStorage<CategoryDefinition[]>(CATEGORIES_KEY, CATEGORY_CATALOG);
-    return Array.isArray(stored) ? stored : CATEGORY_CATALOG;
+  const [blogs, setBlogs] = useState<BlogPost[]>(() => {
+    const stored = readJsonStorage<BlogPost[]>(BLOGS_KEY, SEED_BLOGS);
+    return Array.isArray(stored) ? stored : SEED_BLOGS;
   });
 
   const [storeSettings, setStoreSettings] = useState<StoreSettings>(() => {
@@ -303,8 +194,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   });
 
   const [orders, setOrders] = useState<StoreOrder[]>(() => {
-    const stored = readJsonStorage<StoreOrder[]>(ORDERS_KEY, SEED_ORDERS);
-    return Array.isArray(stored) ? stored : SEED_ORDERS;
+    const stored = readJsonStorage<StoreOrder[]>(ORDERS_KEY, []);
+    return Array.isArray(stored) ? stored : [];
   });
 
   const [adminPassword, setAdminPassword] = useState<string>(() => {
@@ -324,23 +215,50 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     }
   });
 
-  // Persist products, categories, settings, orders
-  useEffect(() => {
+  const refreshCatalog = useCallback(async (force = false) => {
+    setCatalogLoading(true);
+    setCatalogError(null);
+
     try {
-      localStorage.setItem(PRODUCTS_KEY, JSON.stringify(products));
+      const url = force
+        ? '/api/woocommerce/catalog?refresh=1'
+        : '/api/woocommerce/catalog';
+      const response = await fetch(url, { cache: 'no-store' });
+      const data = (await response.json()) as WooCatalogResponse;
+
+      if (!response.ok || !data.ok) {
+        setProducts([]);
+        setCategories([]);
+        setMissingCredentials(Boolean(data.missingCredentials));
+        setCatalogError(
+          data.error || 'Unable to load products from WooCommerce REST API.'
+        );
+        return;
+      }
+
+      const liveProducts = Array.isArray(data.products) ? data.products : [];
+      const liveCategories = Array.isArray(data.categories) ? data.categories : [];
+
+      setProducts(liveProducts);
+      setCategories(liveCategories);
+      setMissingCredentials(false);
+      setCatalogError(null);
+      setLastSyncedAt(data.fetchedAt ?? Date.now());
     } catch {
-      // Ignore quota errors
+      setProducts([]);
+      setCategories([]);
+      setMissingCredentials(false);
+      setCatalogError('Network error while connecting to the WooCommerce store.');
+    } finally {
+      setCatalogLoading(false);
     }
-  }, [products]);
+  }, []);
 
   useEffect(() => {
-    try {
-      localStorage.setItem(CATEGORIES_KEY, JSON.stringify(categories));
-    } catch {
-      // Ignore quota errors
-    }
-  }, [categories]);
+    void refreshCatalog(false);
+  }, [refreshCatalog]);
 
+  // Persist settings, orders, blogs
   useEffect(() => {
     try {
       localStorage.setItem(SETTINGS_KEY, JSON.stringify(storeSettings));
@@ -357,21 +275,21 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     }
   }, [orders]);
 
-  // Cross-tab synchronization listener
+  useEffect(() => {
+    try {
+      localStorage.setItem(BLOGS_KEY, JSON.stringify(blogs));
+    } catch {
+      // Ignore quota errors
+    }
+  }, [blogs]);
+
+  // Cross-tab synchronization listener for blogs, settings, orders
   useEffect(() => {
     const onStorage = (e: StorageEvent) => {
-      if (e.key === PRODUCTS_KEY && e.newValue) {
+      if (e.key === BLOGS_KEY && e.newValue) {
         try {
           const parsed = JSON.parse(e.newValue);
-          if (Array.isArray(parsed)) setProducts(parsed);
-        } catch {
-          // ignore
-        }
-      }
-      if (e.key === CATEGORIES_KEY && e.newValue) {
-        try {
-          const parsed = JSON.parse(e.newValue);
-          if (Array.isArray(parsed)) setCategories(parsed);
+          if (Array.isArray(parsed)) setBlogs(parsed);
         } catch {
           // ignore
         }
@@ -416,14 +334,18 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, [products]);
 
   const getCategoryCount = useCallback(
-    (categoryId: string) => products.filter((p) => p.category === categoryId).length,
+    (categoryId: string) =>
+      products.filter((p) => productBelongsToCategory(p, categoryId)).length,
     [products]
   );
 
   const getCategorySlug = useCallback(
     (categoryId: string) =>
-      categories.find((c) => c.id === categoryId || c.label === categoryId)?.slug ??
-      slugifyValue(categoryId),
+      categories.find(
+        (c) =>
+          c.id.toLowerCase() === categoryId.toLowerCase() ||
+          c.label.toLowerCase() === categoryId.toLowerCase()
+      )?.slug ?? slugifyValue(categoryId),
     [categories]
   );
 
@@ -496,7 +418,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     (categoryId: string, removeLinkedProducts = true) => {
       setCategories((prev) => prev.filter((c) => c.id !== categoryId));
       if (removeLinkedProducts) {
-        setProducts((prev) => prev.filter((p) => p.category !== categoryId));
+        setProducts((prev) =>
+          prev.filter((p) => !productBelongsToCategory(p, categoryId))
+        );
       }
     },
     []
@@ -578,16 +502,65 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     [adminPassword]
   );
 
-  const resetCatalogToDefaults = useCallback(() => {
-    setProducts(PRODUCTS);
-    setCategories(CATEGORY_CATALOG);
-    setStoreSettings(DEFAULT_STORE_SETTINGS);
-    setOrders(SEED_ORDERS);
+  const getBlogBySlug = useCallback(
+    (slug: string | undefined) => {
+      if (!slug) return undefined;
+      return blogs.find((b) => b.slug === slug);
+    },
+    [blogs]
+  );
+
+  const addBlog = useCallback((blog: BlogPost) => {
+    setBlogs((prev) => [blog, ...prev]);
   }, []);
+
+  const addBlogsBulk = useCallback(
+    (newBlogs: BlogPost[], mode: 'append' | 'replace' = 'append') => {
+      if (mode === 'replace') {
+        setBlogs(newBlogs);
+        return;
+      }
+      setBlogs((prev) => {
+        const existingSlugs = new Set(prev.map((b) => b.slug));
+        const deduped = newBlogs.map((item) => {
+          if (!existingSlugs.has(item.slug)) return item;
+          return {
+            ...item,
+            slug: `${item.slug}-${Date.now().toString().slice(-4)}`,
+          };
+        });
+        return [...deduped, ...prev];
+      });
+    },
+    []
+  );
+
+  const updateBlog = useCallback((blogId: string, updated: BlogPost) => {
+    setBlogs((prev) => prev.map((b) => (b.id === blogId ? updated : b)));
+  }, []);
+
+  const deleteBlog = useCallback((blogId: string) => {
+    setBlogs((prev) => prev.filter((b) => b.id !== blogId));
+  }, []);
+
+  const resetBlogsToDefaults = useCallback(() => {
+    setBlogs(SEED_BLOGS);
+  }, []);
+
+  const resetCatalogToDefaults = useCallback(() => {
+    void refreshCatalog(true);
+    setStoreSettings(DEFAULT_STORE_SETTINGS);
+    setBlogs(SEED_BLOGS);
+  }, [refreshCatalog]);
 
   const value: StoreContextValue = {
     products,
     categories,
+    catalogLoading,
+    catalogError,
+    missingCredentials,
+    lastSyncedAt,
+    refreshCatalog,
     allTags,
     allFormats,
     storeSettings,
@@ -613,6 +586,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     loginAdmin,
     logoutAdmin,
     changeAdminPassword,
+    blogs,
+    getBlogBySlug,
+    addBlog,
+    addBlogsBulk,
+    updateBlog,
+    deleteBlog,
+    resetBlogsToDefaults,
     resetCatalogToDefaults,
   };
 

@@ -158,9 +158,11 @@ export function CartDrawer() {
                       </span>
                     )}
                   </div>
-                  <span className="font-mono text-[11px] text-emerald-700 tabular-nums">
-                    Save {formatPrice(totalSavings, { compact: true })} vs retail
-                  </span>
+                  {totalSavings > 0 && (
+                    <span className="font-mono text-[11px] text-emerald-700 tabular-nums">
+                      Save {formatPrice(totalSavings, { compact: true })} vs retail
+                    </span>
+                  )}
                 </div>
                 <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-slate-200">
                   <motion.div

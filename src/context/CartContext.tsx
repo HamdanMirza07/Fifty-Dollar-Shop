@@ -107,7 +107,7 @@ const CURRENCY_KEY = 'fifty_dollar_shop_currency_v1';
 const CartContext = createContext<CartContextValue | null>(null);
 
 export function CartProvider({ children }: { children: ReactNode }) {
-  const { products, storeSettings } = useStore();
+  const { products, storeSettings, catalogLoading, catalogError } = useStore();
 
   const [items, setItems] = useState<CartItem[]>(() => {
     try {
@@ -164,6 +164,9 @@ export function CartProvider({ children }: { children: ReactNode }) {
 
   // Synchronize Cart items, Saved wishlist, and QuickView when catalog changes
   useEffect(() => {
+    if (catalogLoading || (products.length === 0 && Boolean(catalogError))) {
+      return;
+    }
     const productMap = new Map(products.map((p) => [p.id, p]));
 
     setItems((prev) => {
@@ -216,7 +219,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
       if (!prev) return null;
       return productMap.get(prev.id) ?? null;
     });
-  }, [products]);
+  }, [products, catalogLoading, catalogError]);
 
   const currencyConfig = useMemo(
     () => CURRENCIES.find((c) => c.code === currency) ?? CURRENCIES[0],
@@ -278,7 +281,12 @@ export function CartProvider({ children }: { children: ReactNode }) {
   const addToCart = useCallback(
     (product: Product, variantId: string, quantity = 1, openOnAdd = true) => {
       const variant =
-        product.variants.find((v) => v.id === variantId) ?? product.variants[0];
+        product.variants.find((v) => v.id === variantId) ??
+        product.variants[0] ?? {
+          id: 'standard',
+          name: 'Studio Standard',
+          swatchHex: '#0047B3',
+        };
 
       setLastOrder(null);
       setItems((prev) => {

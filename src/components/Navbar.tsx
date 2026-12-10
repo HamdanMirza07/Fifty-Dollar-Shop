@@ -5,11 +5,13 @@ import {
   ArrowLeftRight,
   ArrowRight,
   Briefcase,
+  CalendarDays,
   Check,
   ChevronDown,
   Coffee,
   Compass,
   Droplets,
+  Gift,
   Glasses,
   Globe,
   Headphones,
@@ -19,8 +21,10 @@ import {
   Menu,
   Package,
   PenTool,
+  RefreshCw,
   Search,
   ShoppingBag,
+  Sparkles,
   User,
   Watch,
   X,
@@ -35,11 +39,15 @@ import { ProductImage } from './ProductImage';
 const NAV_ITEMS = [
   { to: '/', label: 'Home', end: true },
   { to: '/shop', label: 'Shop', end: false },
+  { to: '/blogs', label: 'Blogs', end: false },
   { to: '/about', label: 'About Us', end: false },
   { to: '/contact', label: 'Contact Us', end: false },
 ];
 
 const MEGA_ICON_MAP: Record<string, typeof Watch> = {
+  'Merry Christmas': Gift,
+  'New Year 2027': CalendarDays,
+  'Curated Gifts': Sparkles,
   Timepieces: Watch,
   Audio: Headphones,
   Fragrance: Droplets,
@@ -64,6 +72,7 @@ export function Navbar() {
   const {
     products,
     categories,
+    catalogLoading,
     storeSettings,
     getCategoryCount,
     getCategoryPath,
@@ -524,58 +533,69 @@ export function Navbar() {
                     </Link>
                   </div>
 
-                  {/* Full-Width 3x3 Category Grid */}
-                  <div className="grid grid-cols-3 gap-3 p-5">
-                    {categories.map((cat) => {
-                      const Icon = MEGA_ICON_MAP[cat.id] ?? Package;
-                      const count = getCategoryCount(cat.id);
-                      const catPath = getCategoryPath(cat.id);
-                      const isActiveCat = location.pathname === catPath;
+                  {/* Category Grid */}
+                  {catalogLoading && categories.length === 0 ? (
+                    <div className="flex items-center justify-center gap-2.5 p-8 text-xs font-medium text-slate-500">
+                      <RefreshCw className="h-4 w-4 animate-spin text-[#0047B3]" />
+                      <span>Loading live store categories...</span>
+                    </div>
+                  ) : categories.length === 0 ? (
+                    <div className="p-8 text-center text-xs text-slate-500">
+                      No categories loaded yet. Visit Shop to inspect store connection status.
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-3 gap-3 p-5">
+                      {categories.map((cat) => {
+                        const Icon = MEGA_ICON_MAP[cat.id] ?? Package;
+                        const count = getCategoryCount(cat.id);
+                        const catPath = getCategoryPath(cat.id);
+                        const isActiveCat = location.pathname === catPath;
 
-                      return (
-                        <Link
-                          key={cat.id}
-                          to={catPath}
-                          onClick={() => setCategoryDropdownOpen(false)}
-                          className={`group flex items-center gap-3.5 rounded-xl border p-3 transition-all duration-150 ${
-                            isActiveCat
-                              ? 'border-[#0047B3] bg-[#EEF4FF]/80 shadow-xs'
-                              : 'border-slate-200/80 bg-white hover:-translate-y-0.5 hover:border-[#0047B3]/40 hover:bg-[#F4F7FC] hover:shadow-xs'
-                          }`}
-                        >
-                          <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-lg border border-slate-200/80 bg-[#F5F6F8]">
-                            <ProductImage
-                              src={cat.image}
-                              alt={cat.label}
-                              title={cat.label}
-                              className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
-                            />
-                          </div>
-
-                          <div className="min-w-0 flex-1">
-                            <div className="flex items-center gap-1.5">
-                              <Icon className="h-3.5 w-3.5 shrink-0 text-[#0047B3]" />
-                              <span className="truncate font-display text-sm font-bold text-slate-950 group-hover:text-[#0047B3]">
-                                {cat.label}
-                              </span>
+                        return (
+                          <Link
+                            key={cat.id}
+                            to={catPath}
+                            onClick={() => setCategoryDropdownOpen(false)}
+                            className={`group flex items-center gap-3.5 rounded-xl border p-3 transition-all duration-150 ${
+                              isActiveCat
+                                ? 'border-[#0047B3] bg-[#EEF4FF]/80 shadow-xs'
+                                : 'border-slate-200/80 bg-white hover:-translate-y-0.5 hover:border-[#0047B3]/40 hover:bg-[#F4F7FC] hover:shadow-xs'
+                            }`}
+                          >
+                            <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-lg border border-slate-200/80 bg-[#F5F6F8]">
+                              <ProductImage
+                                src={cat.image}
+                                alt={cat.label}
+                                title={cat.label}
+                                className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                              />
                             </div>
-                            <p className="mt-0.5 truncate text-xs text-slate-500">
-                              {cat.shortNote}
-                            </p>
-                            <div className="mt-1 flex items-center gap-1.5 font-mono text-[10px] font-semibold text-slate-500 tabular-nums">
-                              <span className="text-[#0047B3]">{formatPrice(50)}</span>
-                              <span className="text-slate-300">·</span>
-                              <span>
-                                {count} {count === 1 ? 'Release' : 'Releases'}
-                              </span>
-                            </div>
-                          </div>
 
-                          <ArrowRight className="h-4 w-4 shrink-0 text-slate-300 transition-all duration-150 group-hover:translate-x-0.5 group-hover:text-[#0047B3]" />
-                        </Link>
-                      );
-                    })}
-                  </div>
+                            <div className="min-w-0 flex-1">
+                              <div className="flex items-center gap-1.5">
+                                <Icon className="h-3.5 w-3.5 shrink-0 text-[#0047B3]" />
+                                <span className="truncate font-display text-sm font-bold text-slate-950 group-hover:text-[#0047B3]">
+                                  {cat.label}
+                                </span>
+                              </div>
+                              <p className="mt-0.5 truncate text-xs text-slate-500">
+                                {cat.shortNote}
+                              </p>
+                              <div className="mt-1 flex items-center gap-1.5 font-mono text-[10px] font-semibold text-slate-500 tabular-nums">
+                                <span className="text-[#0047B3]">{formatPrice(50)}</span>
+                                <span className="text-slate-300">·</span>
+                                <span>
+                                  {count} {count === 1 ? 'Product' : 'Products'}
+                                </span>
+                              </div>
+                            </div>
+
+                            <ArrowRight className="h-4 w-4 shrink-0 text-slate-300 transition-all duration-150 group-hover:translate-x-0.5 group-hover:text-[#0047B3]" />
+                          </Link>
+                        );
+                      })}
+                    </div>
+                  )}
                 </div>
               </motion.div>
             </div>

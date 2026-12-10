@@ -14,12 +14,26 @@ interface ProductCardProps {
 
 export function ProductCard({ product, index = 0 }: ProductCardProps) {
   const { addToCart, openQuickView, toggleSaved, isSaved, formatPrice } = useCart();
-  const [selectedVariantId, setSelectedVariantId] = useState(product.variants[0].id);
+  const [selectedVariantId, setSelectedVariantId] = useState(
+    product.variants[0]?.id ?? 'standard'
+  );
   const [justAdded, setJustAdded] = useState(false);
 
   const saved = isSaved(product.id);
   const activeVariant =
-    product.variants.find((v) => v.id === selectedVariantId) ?? product.variants[0];
+    product.variants.find((v) => v.id === selectedVariantId) ??
+    product.variants[0] ?? {
+      id: 'standard',
+      name: 'Studio Standard',
+      swatchHex: '#0047B3',
+      editionNote: product.category,
+    };
+
+  const hasDiscount = product.compareAtPrice > product.price;
+  const categoryLabel =
+    product.categories && product.categories.length > 0
+      ? product.categories.join(' · ')
+      : product.category;
 
   const handleQuickAdd = () => {
     addToCart(product, activeVariant.id, 1, false);
@@ -82,11 +96,15 @@ export function ProductCard({ product, index = 0 }: ProductCardProps) {
       <div className="flex flex-1 flex-col justify-between p-5">
         <div>
           <div className="flex items-center justify-between gap-2 text-xs text-slate-500">
-            <span className="uppercase tracking-wider">{product.category}</span>
-            <span className="inline-flex items-center gap-1 font-mono tabular-nums text-slate-600">
-              <Star className="h-3 w-3 fill-[#D97706] text-[#D97706]" />
-              {product.rating.toFixed(1)}
+            <span className="truncate font-semibold uppercase tracking-wider text-[#0052CC]">
+              {categoryLabel}
             </span>
+            {product.reviewCount > 0 && (
+              <span className="inline-flex shrink-0 items-center gap-1 font-mono tabular-nums text-slate-600">
+                <Star className="h-3 w-3 fill-[#D97706] text-[#D97706]" />
+                {product.rating.toFixed(1)}
+              </span>
+            )}
           </div>
 
           <h3 className="mt-1.5 font-display text-base font-semibold leading-snug text-slate-950">
@@ -102,30 +120,31 @@ export function ProductCard({ product, index = 0 }: ProductCardProps) {
             {product.tagline}
           </p>
 
-          {/* Interactive Finish Swatch Selector */}
-          <div className="mt-3.5 flex items-center gap-2">
-            {product.variants.map((variant) => {
-              const active = variant.id === activeVariant.id;
-              return (
-                <button
-                  key={variant.id}
-                  type="button"
-                  onClick={() => setSelectedVariantId(variant.id)}
-                  title={variant.name}
-                  aria-label={`Select ${variant.name} finish`}
-                  className={`h-4 w-4 rounded-full border transition-transform ${
-                    active
-                      ? 'scale-110 border-[#0052CC] ring-2 ring-[#0052CC]/25'
-                      : 'border-slate-300 hover:scale-105'
-                  }`}
-                  style={{ backgroundColor: variant.swatchHex }}
-                />
-              );
-            })}
-            <span className="truncate text-[11px] text-slate-500">
-              {activeVariant.name.split('/')[0].trim()}
-            </span>
-          </div>
+          {product.variants.length > 1 && (
+            <div className="mt-3.5 flex items-center gap-2">
+              {product.variants.map((variant) => {
+                const active = variant.id === activeVariant.id;
+                return (
+                  <button
+                    key={variant.id}
+                    type="button"
+                    onClick={() => setSelectedVariantId(variant.id)}
+                    title={variant.name}
+                    aria-label={`Select ${variant.name} finish`}
+                    className={`h-4 w-4 rounded-full border transition-transform ${
+                      active
+                        ? 'scale-110 border-[#0052CC] ring-2 ring-[#0052CC]/25'
+                        : 'border-slate-300 hover:scale-105'
+                    }`}
+                    style={{ backgroundColor: variant.swatchHex }}
+                  />
+                );
+              })}
+              <span className="truncate text-[11px] text-slate-500">
+                {activeVariant.name.split('/')[0].trim()}
+              </span>
+            </div>
+          )}
         </div>
 
         <div className="mt-5 flex items-center justify-between gap-3 border-t border-slate-100 pt-4">
@@ -133,9 +152,11 @@ export function ProductCard({ product, index = 0 }: ProductCardProps) {
             <span className="font-mono text-[15px] font-semibold text-slate-950 tabular-nums">
               {formatPrice(product.price)}
             </span>
-            <span className="font-mono text-xs text-slate-400 line-through tabular-nums">
-              {formatPrice(product.compareAtPrice)}
-            </span>
+            {hasDiscount && (
+              <span className="font-mono text-xs text-slate-400 line-through tabular-nums">
+                {formatPrice(product.compareAtPrice)}
+              </span>
+            )}
           </div>
 
           <div className="flex items-center gap-2">

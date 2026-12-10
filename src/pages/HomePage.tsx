@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react
 import { Link } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import {
+  AlertCircle,
   ArrowRight,
   CalendarDays,
   Check,
@@ -17,55 +18,26 @@ import {
   Pause,
   Play,
   Quote,
+  RefreshCw,
   ShieldCheck,
   ShoppingCart,
   Star,
 } from 'lucide-react';
-import type { Product, ProductCategory } from '../data/products';
+import type { Product } from '../data/products';
 import { ProductImage } from '../components/ProductImage';
 import { SeoHead } from '../components/SeoHead';
 import { PageTransition, STUDIO_EASE } from '../components/MotionPrimitives';
 import { useCart } from '../context/CartContext';
-import { useStore } from '../context/StoreContext';
+import { productBelongsToCategory, useStore } from '../context/StoreContext';
 
-interface ShowcaseTheme {
-  radial: string;
-  headline: string;
-  poeticFooter: string;
-}
-
-const SLIDE_THEMES: Record<string, ShowcaseTheme> = {
-  'fds-01': {
-    radial: 'radial-gradient(circle at 52% 45%, #0066FF 0%, #033B9E 48%, #021847 100%)',
-    headline: 'Stand out\nWithout trying',
-    poeticFooter: 'Precision,\ncrafted for $50',
-  },
-  'fds-02': {
-    radial: 'radial-gradient(circle at 52% 45%, #0B5ED7 0%, #052E7A 48%, #021338 100%)',
-    headline: 'Pure sound\nZero noise',
-    poeticFooter: 'Silence,\nengineered flat',
-  },
-  'fds-03': {
-    radial: 'radial-gradient(circle at 52% 45%, #1D4ED8 0%, #07338C 48%, #021742 100%)',
-    headline: 'Warm amber\nLasting presence',
-    poeticFooter: 'Confidence,\nbottled in glass',
-  },
-  'fds-04': {
-    radial: 'radial-gradient(circle at 52% 45%, #0284C7 0%, #034296 48%, #021B4D 100%)',
-    headline: 'Morning ritual\nFired in stone',
-    poeticFooter: 'Warmth,\npoured slowly',
-  },
-  'fds-05': {
-    radial: 'radial-gradient(circle at 52% 45%, #2563EB 0%, #04368A 48%, #021640 100%)',
-    headline: 'Built to carry\nEvery mile',
-    poeticFooter: 'Heritage,\nstitched to last',
-  },
-  'fds-06': {
-    radial: 'radial-gradient(circle at 52% 45%, #0070F3 0%, #043B96 48%, #01194A 100%)',
-    headline: 'Sculpted glow\nWithout cords',
-    poeticFooter: 'Atmosphere,\nshaped in brass',
-  },
-};
+const HERO_RADIALS = [
+  'radial-gradient(circle at 52% 45%, #0066FF 0%, #033B9E 48%, #021847 100%)',
+  'radial-gradient(circle at 52% 45%, #0B5ED7 0%, #052E7A 48%, #021338 100%)',
+  'radial-gradient(circle at 52% 45%, #1D4ED8 0%, #07338C 48%, #021742 100%)',
+  'radial-gradient(circle at 52% 45%, #0284C7 0%, #034296 48%, #021B4D 100%)',
+  'radial-gradient(circle at 52% 45%, #2563EB 0%, #04368A 48%, #021640 100%)',
+  'radial-gradient(circle at 52% 45%, #0070F3 0%, #043B96 48%, #01194A 100%)',
+];
 
 const productArcVariants = {
   enter: (direction: number) => ({
@@ -97,7 +69,7 @@ const WHY_CHOOSE_FEATURES = [
     id: 'flat-pricing',
     title: 'Fair flat pricing',
     description:
-      'Every timepiece, audio piece, and leather essential ships at one honest $50 price with zero hidden markups.',
+      'Every curated gift, seasonal release, and everyday essential ships at one honest $50 price with zero hidden markups.',
     to: '/shop',
   },
   {
@@ -105,7 +77,7 @@ const WHY_CHOOSE_FEATURES = [
     id: 'fast-delivery',
     title: 'Fast studio dispatch',
     description:
-      'Orders leave our studio within 24 hours, with complimentary express delivery unlocked on any two items.',
+      'Orders leave our studio within 24 hours, with complimentary shipping on studio releases.',
     to: '/shop',
   },
   {
@@ -113,7 +85,7 @@ const WHY_CHOOSE_FEATURES = [
     id: 'quality-products',
     title: '100% quality craft',
     description:
-      'Built from 316L stainless steel, full-grain leather, and French fragrance oils backed by a 24-month warranty.',
+      'Every product is vetted directly against studio quality standards and backed by responsive support.',
     to: '/about',
   },
   {
@@ -133,209 +105,6 @@ const WHY_CHOOSE_FEATURES = [
     to: '/contact',
   },
 ];
-
-interface SeasonalProductCardData {
-  key: string;
-  product: Product;
-  variantId: string;
-  titleOverride?: string;
-  editionLabel: string;
-  badgeText: string;
-}
-
-// Builds a 10-item grid (Top Row = 5 items, Bottom Row = 5 items) for any category safely
-function buildSeasonalGridForCategory(
-  catalogProducts: Product[],
-  catId: ProductCategory,
-  season: 'christmas' | 'newyear'
-): SeasonalProductCardData[] {
-  if (catalogProducts.length === 0) return [];
-  const primary = catalogProducts.find((p) => p.category === catId) ?? catalogProducts[0];
-  const othersPool = catalogProducts.filter((p) => p.category !== catId);
-  const pickOther = (idx: number) =>
-    othersPool.length > 0
-      ? othersPool[idx % othersPool.length]
-      : catalogProducts[idx % catalogProducts.length];
-  const o0 = pickOther(0);
-  const o1 = pickOther(1);
-  const o2 = pickOther(2);
-  const o3 = pickOther(3);
-  const o4 = pickOther(4);
-  const vId = (p: Product, idx = 0) =>
-    (p.variants[idx] ?? p.variants[0])?.id ?? 'default';
-  const vName = (p: Product, idx = 0) =>
-    (p.variants[idx] ?? p.variants[0])?.name ?? 'Studio Standard';
-  const primaryVariants = primary.variants;
-
-  if (season === 'christmas') {
-    const row1: SeasonalProductCardData[] = [
-      {
-        key: `xmas-${catId}-r1-1`,
-        product: primary,
-        variantId: vId(primary, 0),
-        editionLabel: vName(primary, 0),
-        badgeText: 'Holiday Pick',
-      },
-      {
-        key: `xmas-${catId}-r1-2`,
-        product: primary,
-        variantId: vId(primary, 1),
-        titleOverride: `${primary.name} · Gift Edition`,
-        editionLabel: vName(primary, 1),
-        badgeText: 'Gift Boxed',
-      },
-      {
-        key: `xmas-${catId}-r1-3`,
-        product: primary,
-        variantId: vId(primary, 2),
-        titleOverride: `${primary.name} · Winter Studio`,
-        editionLabel: `${primary.formatLabel} Reserve`,
-        badgeText: 'Limited Run',
-      },
-      {
-        key: `xmas-${catId}-r1-4`,
-        product: o0,
-        variantId: vId(o0, 0),
-        editionLabel: `${o0.category} Companion`,
-        badgeText: 'Pair Ready',
-      },
-      {
-        key: `xmas-${catId}-r1-5`,
-        product: o1,
-        variantId: vId(o1, 0),
-        editionLabel: `${o1.category} Companion`,
-        badgeText: 'Festive Drop',
-      },
-    ];
-
-    const row2: SeasonalProductCardData[] = [
-      {
-        key: `xmas-${catId}-r2-1`,
-        product: o2,
-        variantId: vId(o2, 0),
-        editionLabel: vName(o2, 0),
-        badgeText: 'Holiday Pick',
-      },
-      {
-        key: `xmas-${catId}-r2-2`,
-        product: o3,
-        variantId: vId(o3, 0),
-        editionLabel: vName(o3, 0),
-        badgeText: 'Bestseller',
-      },
-      {
-        key: `xmas-${catId}-r2-3`,
-        product: o4,
-        variantId: vId(o4, 0),
-        editionLabel: vName(o4, 0),
-        badgeText: 'Gift Ready',
-      },
-      {
-        key: `xmas-${catId}-r2-4`,
-        product: o0,
-        variantId: vId(o0, 1),
-        titleOverride: `${o0.name} · Special`,
-        editionLabel: vName(o0, 1),
-        badgeText: 'Studio Craft',
-      },
-      {
-        key: `xmas-${catId}-r2-5`,
-        product: o4,
-        variantId: vId(o4, 1),
-        titleOverride: `${o4.name} · Winter`,
-        editionLabel: vName(o4, 1),
-        badgeText: 'Holiday Edit',
-      },
-    ];
-
-    return [...row1, ...row2];
-  }
-
-  // Happy New Year 2027 curation
-  const row1: SeasonalProductCardData[] = [
-    {
-      key: `ny27-${catId}-r1-1`,
-      product: primary,
-      variantId: vId(primary, 1),
-      titleOverride: `${primary.name} · 2027`,
-      editionLabel: vName(primary, 1),
-      badgeText: '2027 Drop',
-    },
-    {
-      key: `ny27-${catId}-r1-2`,
-      product: primary,
-      variantId: vId(primary, 0),
-      editionLabel: vName(primary, 0),
-      badgeText: 'New Year',
-    },
-    {
-      key: `ny27-${catId}-r1-3`,
-      product: primary,
-      variantId: vId(primary, 2),
-      titleOverride: `${primary.name} · Signature`,
-      editionLabel: `${primary.formatLabel} Edition`,
-      badgeText: 'Reserve',
-    },
-    {
-      key: `ny27-${catId}-r1-4`,
-      product: o4,
-      variantId: vId(o4, 0),
-      editionLabel: `${o4.category} Pairing`,
-      badgeText: '2027 Edit',
-    },
-    {
-      key: `ny27-${catId}-r1-5`,
-      product: o3,
-      variantId: vId(o3, 0),
-      editionLabel: `${o3.category} Pairing`,
-      badgeText: 'Fresh Release',
-    },
-  ];
-
-  const row2: SeasonalProductCardData[] = [
-    {
-      key: `ny27-${catId}-r2-1`,
-      product: o1,
-      variantId: vId(o1, 1),
-      editionLabel: vName(o1, 1),
-      badgeText: '2027 Drop',
-    },
-    {
-      key: `ny27-${catId}-r2-2`,
-      product: o2,
-      variantId: vId(o2, 1),
-      editionLabel: vName(o2, 1),
-      badgeText: 'Limited',
-    },
-    {
-      key: `ny27-${catId}-r2-3`,
-      product: o0,
-      variantId: vId(o0, 0),
-      editionLabel: vName(o0, 0),
-      badgeText: 'Bestseller',
-    },
-    {
-      key: `ny27-${catId}-r2-4`,
-      product: o3,
-      variantId: vId(o3, 1),
-      titleOverride: `${o3.name} · 2027`,
-      editionLabel: vName(o3, 1),
-      badgeText: 'Studio Pick',
-    },
-    {
-      key: `ny27-${catId}-r2-5`,
-      product: o1,
-      variantId: vId(o1, 0),
-      titleOverride: `${o1.name} · Reserve`,
-      editionLabel: vName(o1, 0),
-      badgeText: 'Top Gift',
-    },
-  ];
-
-  return [...row1, ...row2];
-}
-
-type SplitTrendingTab = 'All' | 'Top Value' | 'Gift Ready';
 
 interface ArrivalSlot {
   slotKey: string;
@@ -414,9 +183,45 @@ const SOCIAL_CHANNELS = [
 
 export function HomePage() {
   const { addToCart, openQuickView, toggleSaved, isSaved, formatPrice } = useCart();
-  const { products, categories } = useStore();
+  const {
+    products,
+    categories,
+    catalogLoading,
+    catalogError,
+    missingCredentials,
+    refreshCatalog,
+  } = useStore();
 
-  const seasonalCategories = useMemo(() => categories.slice(0, 5), [categories]);
+  const heroProducts = useMemo(() => products.slice(0, 6), [products]);
+
+  const merryChristmasProducts = useMemo(
+    () =>
+      products.filter(
+        (p) =>
+          productBelongsToCategory(p, 'Merry Christmas') ||
+          productBelongsToCategory(p, 'merry-christmas')
+      ),
+    [products]
+  );
+
+  const newYearProducts = useMemo(
+    () =>
+      products.filter(
+        (p) =>
+          productBelongsToCategory(p, 'New Year 2027') ||
+          productBelongsToCategory(p, 'new-year-2027')
+      ),
+    [products]
+  );
+
+  const curatedGiftsProducts = useMemo(() => {
+    const matched = products.filter(
+      (p) =>
+        productBelongsToCategory(p, 'Curated Gifts') ||
+        productBelongsToCategory(p, 'curated-gifts')
+    );
+    return matched.length > 0 ? matched : products;
+  }, [products]);
 
   const homeReviews = useMemo(
     () =>
@@ -434,25 +239,18 @@ export function HomePage() {
   const [activeIndex, setActiveIndex] = useState(0);
   const [direction, setDirection] = useState(1);
   const [selectedVariantId, setSelectedVariantId] = useState(
-    () => products[0]?.variants[0]?.id ?? 'default'
+    () => heroProducts[0]?.variants[0]?.id ?? 'standard'
   );
   const [justAdded, setJustAdded] = useState(false);
   const [activeWhyIndex, setActiveWhyIndex] = useState(1);
-
-  // Merry Christmas Products Section State
-  const [activeChristmasCat, setActiveChristmasCat] = useState<ProductCategory>(
-    () => categories[0]?.id ?? 'Timepieces'
-  );
-
-  // Happy New Year 2027 Section State
-  const [activeNewYearCat, setActiveNewYearCat] = useState<ProductCategory>(
-    () => categories[1]?.id ?? categories[0]?.id ?? 'Audio'
-  );
-
   const [seasonalAddedKey, setSeasonalAddedKey] = useState<string | null>(null);
 
-  // Trending Products Section State
-  const [trendingTab, setTrendingTab] = useState<SplitTrendingTab>('All');
+  // Trending Products Section State (filter dynamically by live categories)
+  const trendingTabs = useMemo(
+    () => ['All', ...categories.slice(0, 3).map((c) => c.label)],
+    [categories]
+  );
+  const [trendingTab, setTrendingTab] = useState<string>('All');
   const [trendingVariants, setTrendingVariants] = useState<Record<string, string>>({});
   const [trendingAddedId, setTrendingAddedId] = useState<string | null>(null);
 
@@ -466,25 +264,20 @@ export function HomePage() {
   const [newsletterEmail, setNewsletterEmail] = useState('');
   const [newsletterSubscribed, setNewsletterSubscribed] = useState(false);
 
-  // Keep indices and category tabs synced if products/categories are edited or deleted in Admin
   useEffect(() => {
-    if (products.length > 0 && activeIndex >= products.length) {
+    if (heroProducts.length > 0 && activeIndex >= heroProducts.length) {
       setActiveIndex(0);
     }
-  }, [products.length, activeIndex]);
+  }, [heroProducts.length, activeIndex]);
 
   useEffect(() => {
-    if (seasonalCategories.length === 0) return;
-    if (!seasonalCategories.some((c) => c.id === activeChristmasCat)) {
-      setActiveChristmasCat(seasonalCategories[0].id);
+    if (!trendingTabs.includes(trendingTab)) {
+      setTrendingTab('All');
     }
-    if (!seasonalCategories.some((c) => c.id === activeNewYearCat)) {
-      setActiveNewYearCat((seasonalCategories[1] ?? seasonalCategories[0]).id);
-    }
-  }, [seasonalCategories, activeChristmasCat, activeNewYearCat]);
+  }, [trendingTabs, trendingTab]);
 
-  // Featured Collection 5-Card Spotlight Carousel State
-  const [spotlightCursor, setSpotlightCursor] = useState(1);
+  // Curated Gifts Carousel State
+  const [spotlightCursor, setSpotlightCursor] = useState(0);
   const [spotlightVariants, setSpotlightVariants] = useState<Record<string, string>>({});
   const [spotlightAddedId, setSpotlightAddedId] = useState<string | null>(null);
   const [carouselTier, setCarouselTier] = useState<'desktop' | 'tablet' | 'mobile'>(() => {
@@ -504,9 +297,9 @@ export function HomePage() {
     return () => window.removeEventListener('resize', updateTier);
   }, []);
 
-  const safeProdLen = Math.max(1, products.length);
+  const safeSpotlightLen = Math.max(1, curatedGiftsProducts.length);
   const normalizedSpotlightIdx =
-    ((spotlightCursor % safeProdLen) + safeProdLen) % safeProdLen;
+    ((spotlightCursor % safeSpotlightLen) + safeSpotlightLen) % safeSpotlightLen;
 
   const stepSpotlight = useCallback((delta: number) => {
     setSpotlightCursor((prev) => prev + delta);
@@ -514,7 +307,7 @@ export function HomePage() {
 
   const jumpSpotlightToProduct = useCallback(
     (targetIdx: number) => {
-      const len = products.length;
+      const len = curatedGiftsProducts.length;
       if (len === 0) return;
       const currentNorm = ((spotlightCursor % len) + len) % len;
       let diff = targetIdx - currentNorm;
@@ -522,11 +315,11 @@ export function HomePage() {
       if (diff < -len / 2) diff += len;
       if (diff !== 0) setSpotlightCursor((prev) => prev + diff);
     },
-    [spotlightCursor, products.length]
+    [spotlightCursor, curatedGiftsProducts.length]
   );
 
   const handleSpotlightAdd = (item: Product) => {
-    const vid = spotlightVariants[item.id] ?? item.variants[0]?.id ?? 'default';
+    const vid = spotlightVariants[item.id] ?? item.variants[0]?.id ?? 'standard';
     addToCart(item, vid, 1, true);
     setSpotlightAddedId(item.id);
     window.setTimeout(
@@ -535,29 +328,29 @@ export function HomePage() {
     );
   };
 
-  const product = products[activeIndex] ?? products[0];
-  const nextIndex = products.length > 0 ? (activeIndex + 1) % products.length : 0;
-  const nextProduct = products[nextIndex] ?? product;
-  const theme = (product && SLIDE_THEMES[product.id]) ?? SLIDE_THEMES['fds-01'];
+  const product = heroProducts[activeIndex] ?? heroProducts[0];
+  const nextIndex = heroProducts.length > 0 ? (activeIndex + 1) % heroProducts.length : 0;
+  const nextProduct = heroProducts[nextIndex] ?? product;
+  const heroRadial = HERO_RADIALS[activeIndex % HERO_RADIALS.length];
 
   useEffect(() => {
     if (product) {
-      setSelectedVariantId(product.variants[0]?.id ?? 'default');
+      setSelectedVariantId(product.variants[0]?.id ?? 'standard');
       setJustAdded(false);
     }
   }, [product]);
 
   const goNext = useCallback(() => {
-    if (products.length <= 1) return;
+    if (heroProducts.length <= 1) return;
     setDirection(1);
-    setActiveIndex((prev) => (prev + 1) % products.length);
-  }, [products.length]);
+    setActiveIndex((prev) => (prev + 1) % heroProducts.length);
+  }, [heroProducts.length]);
 
   const goPrev = useCallback(() => {
-    if (products.length <= 1) return;
+    if (heroProducts.length <= 1) return;
     setDirection(-1);
-    setActiveIndex((prev) => (prev - 1 + products.length) % products.length);
-  }, [products.length]);
+    setActiveIndex((prev) => (prev - 1 + heroProducts.length) % heroProducts.length);
+  }, [heroProducts.length]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -573,64 +366,40 @@ export function HomePage() {
   const activeVariant =
     product?.variants.find((v) => v.id === selectedVariantId) ??
     product?.variants[0] ?? {
-      id: 'default',
+      id: 'standard',
       name: 'Studio Standard',
       swatchHex: '#0047B3',
       image: product?.image ?? '',
     };
 
   const newArrivalsRow1 = useMemo<ArrivalSlot[]>(() => {
-    if (products.length === 0) return [];
-    return [0, 1, 2, 3, 4].map((idx) => {
-      const p = products[idx % products.length];
-      const v = p.variants[0] ?? { id: 'default', name: 'Studio Standard' };
-      return {
-        slotKey: `r1-${idx}-${p.id}`,
-        product: p,
-        variantId: v.id,
-        editionLabel: `${p.category} · ${v.name.split('/')[0].trim()}`,
-      };
-    });
+    return products.slice(0, 6).map((p, idx) => ({
+      slotKey: `r1-${idx}-${p.id}`,
+      product: p,
+      variantId: p.variants[0]?.id ?? 'standard',
+      editionLabel: p.category,
+    }));
   }, [products]);
 
   const newArrivalsRow2 = useMemo<ArrivalSlot[]>(() => {
-    if (products.length === 0) return [];
-    const order = [5, 1, 0, 4, 3];
-    return order.map((pIdx, slotIdx) => {
-      const p = products[pIdx % products.length];
-      const v = p.variants[slotIdx === 0 ? 0 : 1] ?? p.variants[0] ?? { id: 'default', name: 'Studio Edition' };
-      return {
-        slotKey: `r2-${slotIdx}-${p.id}`,
-        product: p,
-        variantId: v.id,
-        editionLabel: v.name.split('/')[0].trim(),
-      };
-    });
+    const slice = products.slice(6, 12);
+    const source = slice.length >= 3 ? slice : products.slice().reverse().slice(0, 6);
+    return source.map((p, idx) => ({
+      slotKey: `r2-${idx}-${p.id}`,
+      product: p,
+      variantId: p.variants[0]?.id ?? 'standard',
+      editionLabel: p.categories?.join(' · ') || p.category,
+    }));
   }, [products]);
-
-  const christmasGridItems = useMemo(
-    () => buildSeasonalGridForCategory(products, activeChristmasCat, 'christmas'),
-    [products, activeChristmasCat]
-  );
-
-  const newYearGridItems = useMemo(
-    () => buildSeasonalGridForCategory(products, activeNewYearCat, 'newyear'),
-    [products, activeNewYearCat]
-  );
 
   const splitTrendingItems = useMemo(() => {
     if (products.length === 0) return [];
-    if (trendingTab === 'Top Value') {
-      return [...products]
-        .sort((a, b) => b.compareAtPrice - a.compareAtPrice)
-        .slice(0, 4);
+    if (trendingTab === 'All') {
+      return products.slice(0, 8);
     }
-    if (trendingTab === 'Gift Ready') {
-      const tagged = products.filter((p) => p.tags.includes('Gift Ready'));
-      return (tagged.length > 0 ? tagged : products).slice(0, 4);
-    }
-    const base = [products[1], products[2], products[3], products[4]].filter(Boolean);
-    return base.length >= 4 ? base : products.slice(0, 4);
+    return products
+      .filter((p) => productBelongsToCategory(p, trendingTab))
+      .slice(0, 8);
   }, [trendingTab, products]);
 
   const handleHeroAdd = () => {
@@ -640,17 +409,17 @@ export function HomePage() {
     window.setTimeout(() => setJustAdded(false), 1400);
   };
 
-  const handleSeasonalAdd = (card: SeasonalProductCardData) => {
-    addToCart(card.product, card.variantId, 1, false);
-    setSeasonalAddedKey(card.key);
+  const handleSeasonalAdd = (cardKey: string, item: Product) => {
+    addToCart(item, item.variants[0]?.id ?? 'standard', 1, false);
+    setSeasonalAddedKey(cardKey);
     window.setTimeout(
-      () => setSeasonalAddedKey((cur) => (cur === card.key ? null : cur)),
+      () => setSeasonalAddedKey((cur) => (cur === cardKey ? null : cur)),
       1300
     );
   };
 
   const handleTrendingCardAdd = (item: Product) => {
-    const vid = trendingVariants[item.id] ?? item.variants[0]?.id ?? 'default';
+    const vid = trendingVariants[item.id] ?? item.variants[0]?.id ?? 'standard';
     addToCart(item, vid, 1, false);
     setTrendingAddedId(item.id);
     window.setTimeout(
@@ -685,7 +454,7 @@ export function HomePage() {
     () => ({
       '@context': 'https://schema.org',
       '@type': 'ItemList',
-      name: 'Fifty Dollar Shop Flagship Collection',
+      name: 'Fifty Dollar Shop Live Collection',
       itemListElement: products.map((p, index) => ({
         '@type': 'ListItem',
         position: index + 1,
@@ -696,19 +465,23 @@ export function HomePage() {
     [products]
   );
 
-  const renderSeasonalCard = (card: SeasonalProductCardData, idx: number) => {
-    const item = card.product;
-    const variant =
-      item.variants.find((v) => v.id === card.variantId) ?? item.variants[0];
+  const renderLiveProductCard = (
+    item: Product,
+    sectionPrefix: string,
+    idx: number,
+    badgeLabel: string
+  ) => {
+    const cardKey = `${sectionPrefix}-${item.id}`;
     const saved = isSaved(item.id);
-    const isAdded = seasonalAddedKey === card.key;
+    const isAdded = seasonalAddedKey === cardKey;
+    const hasDiscount = item.compareAtPrice > item.price;
 
     return (
       <motion.article
-        key={card.key}
+        key={cardKey}
         initial={{ opacity: 0, y: 12, scale: 0.97 }}
         animate={{ opacity: 1, y: 0, scale: 1 }}
-        transition={{ duration: 0.28, delay: idx * 0.03, ease: STUDIO_EASE }}
+        transition={{ duration: 0.28, delay: Math.min(idx * 0.03, 0.25), ease: STUDIO_EASE }}
         whileHover={{ y: -4 }}
         className="group flex flex-col overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-2xs transition-all duration-200 hover:border-[#0047B3]/40 hover:shadow-md"
       >
@@ -717,17 +490,13 @@ export function HomePage() {
             <ProductImage
               src={item.image}
               alt={item.imageAlt}
-              title={card.titleOverride ?? item.name}
+              title={item.name}
               className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
             />
           </Link>
 
           <span className="absolute left-2.5 top-2.5 inline-flex items-center gap-1 rounded-full bg-[#021B4D]/90 px-2.5 py-0.5 font-mono text-[10px] font-bold text-[#FFC20E] backdrop-blur-xs">
-            <span
-              className="h-2 w-2 rounded-full border border-white/40"
-              style={{ backgroundColor: variant.swatchHex }}
-            />
-            {card.badgeText}
+            {badgeLabel}
           </span>
 
           <div className="absolute right-2 top-2 flex flex-col gap-1 opacity-0 transition-opacity duration-200 group-hover:opacity-100 focus-within:opacity-100">
@@ -754,17 +523,14 @@ export function HomePage() {
 
         <div className="flex flex-1 flex-col justify-between p-3.5">
           <div>
-            <span className="text-[10px] font-semibold uppercase tracking-wider text-[#0052CC]">
-              {item.category}
+            <span className="block truncate text-[10px] font-semibold uppercase tracking-wider text-[#0052CC]">
+              {badgeLabel}
             </span>
-            <h3 className="mt-0.5 line-clamp-1 font-display text-sm font-bold text-slate-950">
+            <h3 className="mt-0.5 line-clamp-2 font-display text-sm font-bold leading-snug text-slate-950">
               <Link to={`/product/${item.slug}`} className="hover:text-[#0047B3]">
-                {card.titleOverride ?? item.name}
+                {item.name}
               </Link>
             </h3>
-            <p className="mt-0.5 truncate text-[11px] font-medium text-slate-500">
-              {card.editionLabel}
-            </p>
           </div>
 
           <div className="mt-3 flex items-center justify-between border-t border-slate-100 pt-2.5">
@@ -772,20 +538,24 @@ export function HomePage() {
               <span className="font-mono text-sm font-bold text-[#0047B3] tabular-nums">
                 {formatPrice(item.price)}
               </span>
-              <span className="font-mono text-[10px] text-slate-400 line-through tabular-nums">
-                {formatPrice(item.compareAtPrice)}
-              </span>
+              {hasDiscount && (
+                <span className="font-mono text-[10px] text-slate-400 line-through tabular-nums">
+                  {formatPrice(item.compareAtPrice)}
+                </span>
+              )}
             </div>
 
             <div className="flex items-center gap-2">
-              <span className="inline-flex items-center gap-0.5 font-mono text-[11px] font-medium text-slate-600 tabular-nums">
-                <Star className="h-3 w-3 fill-[#FFC20E] text-[#FFC20E]" />
-                {item.rating.toFixed(1)}
-              </span>
+              {item.reviewCount > 0 && (
+                <span className="inline-flex items-center gap-0.5 font-mono text-[11px] font-medium text-slate-600 tabular-nums">
+                  <Star className="h-3 w-3 fill-[#FFC20E] text-[#FFC20E]" />
+                  {item.rating.toFixed(1)}
+                </span>
+              )}
               <motion.button
                 type="button"
                 whileTap={{ scale: 0.9 }}
-                onClick={() => handleSeasonalAdd(card)}
+                onClick={() => handleSeasonalAdd(cardKey, item)}
                 aria-label={`Add ${item.name} to bag`}
                 className={`flex h-7 w-7 items-center justify-center rounded-full border transition-colors ${
                   isAdded
@@ -823,504 +593,498 @@ export function HomePage() {
       />
 
       {/* Section 1: Kinetic Full-Bleed Hero Stage (Directly beneath fixed glass 2-tier header) */}
-      <section className="relative min-h-[640px] w-full overflow-hidden bg-slate-950 pt-28 text-white lg:min-h-[700px] lg:pt-32">
-        {!product ? (
+      <section className="relative min-h-[640px] w-full overflow-hidden bg-gradient-to-br from-[#021847] via-[#04368A] to-[#0047B3] pt-28 text-white lg:min-h-[700px] lg:pt-32">
+        {catalogLoading && !product ? (
           <div className="relative z-10 mx-auto flex min-h-[520px] max-w-3xl flex-col items-center justify-center px-4 text-center">
-            <h1 className="font-display text-3xl font-bold sm:text-4xl">
-              Studio Catalog Ready
+            <RefreshCw className="h-9 w-9 animate-spin text-[#FFC20E]" />
+            <h1 className="mt-4 font-display text-3xl font-bold sm:text-4xl">
+              Syncing Live WooCommerce Store
             </h1>
-            <p className="mt-3 text-sm text-blue-100/80">
-              No active products in the storefront catalog right now. Add or restore products inside the Admin Studio.
+            <p className="mt-3 text-sm text-blue-100/85">
+              Fetching live products and categories at $50.00 flat...
             </p>
-            <Link
-              to="/admin"
-              className="mt-6 inline-flex min-h-[44px] items-center gap-2 rounded-full bg-[#FFC20E] px-6 py-2.5 text-sm font-bold text-[#021B4D]"
-            >
-              Open Admin Console
-              <ArrowRight className="h-4 w-4" />
-            </Link>
+          </div>
+        ) : !product ? (
+          <div className="relative z-10 mx-auto flex min-h-[520px] max-w-3xl flex-col items-center justify-center px-4 text-center">
+            <AlertCircle className="h-9 w-9 text-[#FFC20E]" />
+            <h1 className="mt-4 font-display text-3xl font-bold sm:text-4xl">
+              {missingCredentials
+                ? 'WooCommerce API Secrets Needed'
+                : 'Live Store Connection Unavailable'}
+            </h1>
+            <p className="mt-3 max-w-xl text-sm text-blue-100/85">
+              {catalogError ||
+                'No live products were returned from WooCommerce. Please verify WOOCOMMERCE_API_KEY and WOOCOMMERCE_API_SECRET in Secrets.'}
+            </p>
+            <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+              <button
+                type="button"
+                onClick={() => void refreshCatalog(true)}
+                className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-[#FFC20E] px-6 py-2.5 text-sm font-bold text-[#021B4D] transition-colors hover:bg-[#FFD13B]"
+              >
+                <RefreshCw className="h-4 w-4" />
+                <span>Retry Live Sync</span>
+              </button>
+              <Link
+                to="/shop"
+                className="inline-flex min-h-[44px] items-center gap-2 rounded-full border border-white/30 bg-white/10 px-6 py-2.5 text-sm font-semibold text-white hover:bg-white/20"
+              >
+                <span>Open Shop Page</span>
+                <ArrowRight className="h-4 w-4" />
+              </Link>
+            </div>
           </div>
         ) : (
           <>
-        {/* Smoothly Morphing Radial Gradient Background Layers */}
-        <AnimatePresence initial={false}>
-          <motion.div
-            key={`hero-bg-${product.id}`}
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.75, ease: STUDIO_EASE }}
-            style={{ background: theme.radial }}
-            className="pointer-events-none absolute inset-0"
-          />
-        </AnimatePresence>
+            {/* Smoothly Morphing Radial Gradient Background Layers */}
+            <AnimatePresence initial={false}>
+              <motion.div
+                key={`hero-bg-${product.id}`}
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.75, ease: STUDIO_EASE }}
+                style={{ background: heroRadial }}
+                className="pointer-events-none absolute inset-0"
+              />
+            </AnimatePresence>
 
-        {/* Subtle Vignette for Crisp Contrast */}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_center,transparent_40%,rgba(0,0,0,0.34)_100%)]"
-        />
+            {/* Subtle Vignette for Crisp Contrast */}
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_center,transparent_40%,rgba(0,0,0,0.34)_100%)]"
+            />
 
-        <div className="relative z-10 mx-auto flex min-h-[560px] max-w-7xl flex-col justify-between px-4 py-8 sm:px-6 lg:min-h-[600px] lg:px-8 lg:py-10">
-          {/* Main 3-Column Kinetic Stage */}
-          <div className="my-auto grid grid-cols-1 items-center gap-10 lg:grid-cols-12 lg:gap-8">
-            {/* Left Column: Prev/Next Arrows, Editorial Display Headline, Description, CTA */}
-            <div className="order-2 flex flex-col items-start lg:order-1 lg:col-span-4">
-              <div className="flex items-center gap-2.5">
-                <button
-                  type="button"
-                  onClick={goPrev}
-                  aria-label="Previous object"
-                  className="flex h-10 w-10 items-center justify-center rounded-full border border-white/30 bg-white/5 text-white transition-colors hover:border-white hover:bg-white/15"
-                >
-                  <ChevronLeft className="h-4 w-4" />
-                </button>
-                <button
-                  type="button"
-                  onClick={goNext}
-                  aria-label="Next object"
-                  className="flex h-10 w-10 items-center justify-center rounded-full border border-white/30 bg-white/5 text-white transition-colors hover:border-white hover:bg-white/15"
-                >
-                  <ChevronRight className="h-4 w-4" />
-                </button>
-                <span className="ml-2 font-mono text-xs text-white/70 tabular-nums">
-                  {String(activeIndex + 1).padStart(2, '0')} / {String(products.length).padStart(2, '0')}
-                </span>
+            <div className="relative z-10 mx-auto flex min-h-[560px] max-w-7xl flex-col justify-between px-4 py-8 sm:px-6 lg:min-h-[600px] lg:px-8 lg:py-10">
+              {/* Main 3-Column Kinetic Stage */}
+              <div className="my-auto grid grid-cols-1 items-center gap-10 lg:grid-cols-12 lg:gap-8">
+                {/* Left Column: Prev/Next Arrows, Product Name, Description, CTA */}
+                <div className="order-2 flex flex-col items-start lg:order-1 lg:col-span-4">
+                  <div className="flex items-center gap-2.5">
+                    <button
+                      type="button"
+                      onClick={goPrev}
+                      aria-label="Previous product"
+                      className="flex h-10 w-10 items-center justify-center rounded-full border border-white/30 bg-white/5 text-white transition-colors hover:border-white hover:bg-white/15"
+                    >
+                      <ChevronLeft className="h-4 w-4" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={goNext}
+                      aria-label="Next product"
+                      className="flex h-10 w-10 items-center justify-center rounded-full border border-white/30 bg-white/5 text-white transition-colors hover:border-white hover:bg-white/15"
+                    >
+                      <ChevronRight className="h-4 w-4" />
+                    </button>
+                    <span className="ml-2 font-mono text-xs text-white/70 tabular-nums">
+                      {String(activeIndex + 1).padStart(2, '0')} /{' '}
+                      {String(heroProducts.length).padStart(2, '0')}
+                    </span>
+                  </div>
+
+                  <AnimatePresence mode="wait">
+                    <motion.div
+                      key={`left-${product.id}`}
+                      initial={{ opacity: 0, y: 14 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: -10 }}
+                      transition={{ duration: 0.35, ease: STUDIO_EASE }}
+                      className="mt-6"
+                    >
+                      <span className="inline-block rounded-full border border-white/25 bg-white/10 px-3 py-1 font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-[#FFC20E]">
+                        {product.category}
+                      </span>
+                      <h1 className="mt-3 line-clamp-3 font-display text-3xl font-bold leading-[1.1] tracking-tight text-white sm:text-4xl lg:text-[42px]">
+                        {product.name}
+                      </h1>
+
+                      <p className="mt-4 line-clamp-3 max-w-sm text-sm leading-relaxed text-white/85">
+                        {product.description}
+                      </p>
+                    </motion.div>
+                  </AnimatePresence>
+
+                  <div className="mt-7 flex flex-wrap items-center gap-3">
+                    <motion.button
+                      type="button"
+                      whileTap={{ scale: 0.96 }}
+                      onClick={handleHeroAdd}
+                      className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-white px-6 py-2.5 text-sm font-bold text-[#021B4D] shadow-lg transition-transform hover:-translate-y-0.5 hover:bg-blue-50 whitespace-nowrap"
+                    >
+                      {justAdded ? (
+                        <>
+                          <Check className="h-4 w-4 text-emerald-700" />
+                          <span>Added to Bag</span>
+                        </>
+                      ) : (
+                        <>
+                          <span>Add to Bag — {formatPrice(product.price, { compact: true })}</span>
+                          <ArrowRight className="h-4 w-4 text-[#0052CC]" />
+                        </>
+                      )}
+                    </motion.button>
+
+                    <Link
+                      to={`/product/${product.slug}`}
+                      className="inline-flex min-h-[44px] items-center rounded-full border border-white/35 bg-white/10 px-5 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-white/20 whitespace-nowrap"
+                    >
+                      View Product
+                    </Link>
+                  </div>
+                </div>
+
+                {/* Center Stage: Arc-Transitioning Floating Product */}
+                <div className="order-1 flex flex-col items-center justify-center lg:order-2 lg:col-span-5">
+                  <div className="relative flex h-[270px] w-full max-w-[390px] items-center justify-center sm:h-[340px]">
+                    <AnimatePresence mode="popLayout" custom={direction}>
+                      <motion.div
+                        key={product.id}
+                        custom={direction}
+                        variants={productArcVariants}
+                        initial="enter"
+                        animate="center"
+                        exit="exit"
+                        transition={{ duration: 0.65, ease: STUDIO_EASE }}
+                        className="relative flex w-full flex-col items-center"
+                      >
+                        <motion.div
+                          animate={{ y: [0, -9, 0] }}
+                          transition={{
+                            duration: 4.6,
+                            repeat: Infinity,
+                            ease: 'easeInOut',
+                          }}
+                          className="w-full"
+                        >
+                          <Link
+                            to={`/product/${product.slug}`}
+                            className="block aspect-[4/3] w-full overflow-hidden rounded-3xl border border-white/20 bg-white/10 shadow-[0_30px_70px_-15px_rgba(0,0,0,0.65)]"
+                          >
+                            <ProductImage
+                              src={product.image}
+                              alt={product.imageAlt}
+                              title={product.name}
+                              className="h-full w-full object-cover"
+                            />
+                          </Link>
+                        </motion.div>
+
+                        <motion.div
+                          aria-hidden="true"
+                          animate={{ scale: [1, 0.9, 1], opacity: [0.5, 0.32, 0.5] }}
+                          transition={{
+                            duration: 4.6,
+                            repeat: Infinity,
+                            ease: 'easeInOut',
+                          }}
+                          className="mt-5 h-4 w-3/5 rounded-full bg-black/60 blur-md"
+                        />
+                      </motion.div>
+                    </AnimatePresence>
+                  </div>
+
+                  <AnimatePresence mode="wait">
+                    <motion.p
+                      key={`poetic-${product.id}`}
+                      initial={{ opacity: 0, y: 6 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: -6 }}
+                      transition={{ duration: 0.3 }}
+                      className="mt-3 text-center font-display text-sm font-medium tracking-wide text-white/90 sm:text-base"
+                    >
+                      {product.category} · Fixed at {formatPrice(50)} Flat
+                    </motion.p>
+                  </AnimatePresence>
+                </div>
+
+                {/* Right Column: Bold $50 Price, Category, Next Preview */}
+                <div className="order-3 flex flex-col items-start justify-between lg:col-span-3 lg:items-end lg:text-right">
+                  <div>
+                    <p className="text-xs font-medium uppercase tracking-wider text-white/75">
+                      {product.categories?.join(' · ') || product.category}
+                    </p>
+                    <div className="mt-2 flex items-baseline gap-3 lg:justify-end">
+                      <span className="font-mono text-4xl font-bold tracking-tight text-white tabular-nums sm:text-5xl">
+                        {formatPrice(product.price, { compact: true })}
+                      </span>
+                      {product.compareAtPrice > product.price && (
+                        <span className="font-mono text-2xl text-white/50 line-through tabular-nums">
+                          {formatPrice(product.compareAtPrice, { compact: true })}
+                        </span>
+                      )}
+                    </div>
+                    <p className="mt-2 text-xs text-blue-100/80">
+                      {product.shippingSummary}
+                    </p>
+                  </div>
+
+                  {/* Bottom-Right Next-Up Interactive Preview */}
+                  {heroProducts.length > 1 && (
+                    <button
+                      type="button"
+                      onClick={goNext}
+                      aria-label={`Next product: ${nextProduct.name}`}
+                      className="group mt-7 flex items-center gap-3 rounded-2xl border border-white/15 bg-black/25 p-2.5 text-left backdrop-blur-md transition-all hover:border-white/35 hover:bg-black/35 lg:mt-10"
+                    >
+                      <div className="h-14 w-18 shrink-0 overflow-hidden rounded-xl bg-white/10">
+                        <ProductImage
+                          src={nextProduct.image}
+                          alt={nextProduct.name}
+                          title={nextProduct.name}
+                          className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                        />
+                      </div>
+                      <div className="min-w-0 pr-1">
+                        <span className="block font-mono text-[10px] font-bold uppercase tracking-wider text-[#FFC20E]">
+                          Next Up →
+                        </span>
+                        <span className="block max-w-[130px] truncate font-display text-xs font-semibold text-white">
+                          {nextProduct.name}
+                        </span>
+                      </div>
+                    </button>
+                  )}
+                </div>
               </div>
 
-              <AnimatePresence mode="wait">
-                <motion.div
-                  key={`left-${product.id}`}
-                  initial={{ opacity: 0, y: 14 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -10 }}
-                  transition={{ duration: 0.35, ease: STUDIO_EASE }}
-                  className="mt-6"
-                >
-                  <h1 className="whitespace-pre-line font-display text-4xl font-bold leading-[1.08] tracking-tight text-white sm:text-5xl">
-                    {theme.headline}
-                  </h1>
-
-                  <p className="mt-4 max-w-sm text-sm leading-relaxed text-white/85">
-                    {product.description}
-                  </p>
-                </motion.div>
-              </AnimatePresence>
-
-              <div className="mt-7 flex flex-wrap items-center gap-3">
-                <motion.button
-                  type="button"
-                  whileTap={{ scale: 0.96 }}
-                  onClick={handleHeroAdd}
-                  className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-white px-6 py-2.5 text-sm font-bold text-[#021B4D] shadow-lg transition-transform hover:-translate-y-0.5 hover:bg-blue-50 whitespace-nowrap"
-                >
-                  {justAdded ? (
-                    <>
-                      <Check className="h-4 w-4 text-emerald-700" />
-                      <span>Added to Bag</span>
-                    </>
-                  ) : (
-                    <>
-                      <span>Get the look</span>
-                      <ArrowRight className="h-4 w-4 text-[#0052CC]" />
-                    </>
-                  )}
-                </motion.button>
-
+              {/* Bottom Hero Navigation Dots */}
+              <div className="mt-8 flex items-center justify-between gap-4 border-t border-white/10 pt-4 text-xs text-white/70">
+                <span className="hidden sm:inline">
+                  {product.category} · {formatPrice(product.price)} Flat Standard
+                </span>
+                <div className="mx-auto flex items-center gap-2 sm:mx-0">
+                  {heroProducts.map((item, idx) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => {
+                        setDirection(idx > activeIndex ? 1 : -1);
+                        setActiveIndex(idx);
+                      }}
+                      aria-label={`Jump to ${item.name}`}
+                      className={`h-2 rounded-full transition-all duration-300 ${
+                        idx === activeIndex
+                          ? 'w-7 bg-white'
+                          : 'w-2 bg-white/35 hover:bg-white/70'
+                      }`}
+                    />
+                  ))}
+                </div>
                 <Link
-                  to={`/product/${product.slug}`}
-                  className="inline-flex min-h-[44px] items-center rounded-full border border-white/35 bg-white/10 px-5 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-white/20 whitespace-nowrap"
+                  to="/shop"
+                  className="hidden font-semibold text-white hover:underline sm:inline"
                 >
-                  Inspect Object
+                  Browse All {products.length} →
                 </Link>
               </div>
             </div>
-
-            {/* Center Stage: Arc-Transitioning Floating Product */}
-            <div className="order-1 flex flex-col items-center justify-center lg:order-2 lg:col-span-5">
-              <div className="relative flex h-[270px] w-full max-w-[390px] items-center justify-center sm:h-[340px]">
-                <AnimatePresence mode="popLayout" custom={direction}>
-                  <motion.div
-                    key={product.id}
-                    custom={direction}
-                    variants={productArcVariants}
-                    initial="enter"
-                    animate="center"
-                    exit="exit"
-                    transition={{ duration: 0.65, ease: STUDIO_EASE }}
-                    className="relative flex w-full flex-col items-center"
-                  >
-                    <motion.div
-                      animate={{ y: [0, -9, 0] }}
-                      transition={{
-                        duration: 4.6,
-                        repeat: Infinity,
-                        ease: 'easeInOut',
-                      }}
-                      className="w-full"
-                    >
-                      <Link
-                        to={`/product/${product.slug}`}
-                        className="block aspect-[4/3] w-full overflow-hidden rounded-3xl border border-white/20 bg-white/10 shadow-[0_30px_70px_-15px_rgba(0,0,0,0.65)]"
-                      >
-                        <ProductImage
-                          src={product.image}
-                          alt={product.imageAlt}
-                          title={product.name}
-                          className="h-full w-full object-cover"
-                        />
-                      </Link>
-                    </motion.div>
-
-                    {/* Breathing Ground Shadow */}
-                    <motion.div
-                      aria-hidden="true"
-                      animate={{ scale: [1, 0.9, 1], opacity: [0.5, 0.32, 0.5] }}
-                      transition={{
-                        duration: 4.6,
-                        repeat: Infinity,
-                        ease: 'easeInOut',
-                      }}
-                      className="mt-5 h-4 w-3/5 rounded-full bg-black/60 blur-md"
-                    />
-                  </motion.div>
-                </AnimatePresence>
-              </div>
-
-              <AnimatePresence mode="wait">
-                <motion.p
-                  key={`poetic-${product.id}`}
-                  initial={{ opacity: 0, y: 6 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -6 }}
-                  transition={{ duration: 0.3 }}
-                  className="mt-3 whitespace-pre-line text-center font-display text-sm font-medium tracking-wide text-white/90 sm:text-base"
-                >
-                  {theme.poeticFooter}
-                </motion.p>
-              </AnimatePresence>
-            </div>
-
-            {/* Right Column: Bold $50 Price, Struck Retail, Finish Swatches, Next Preview */}
-            <div className="order-3 flex flex-col items-start justify-between lg:col-span-3 lg:items-end lg:text-right">
-              <div>
-                <p className="text-xs font-medium uppercase tracking-wider text-white/75">
-                  {product.name}
-                </p>
-                <div className="mt-2 flex items-baseline gap-3 lg:justify-end">
-                  <span className="font-mono text-4xl font-bold tracking-tight text-white tabular-nums sm:text-5xl">
-                    {formatPrice(product.price, { compact: true })}
-                  </span>
-                  <span className="font-mono text-2xl text-white/50 line-through tabular-nums">
-                    {formatPrice(product.compareAtPrice, { compact: true })}
-                  </span>
-                </div>
-
-                {/* Circular Finish Selector */}
-                <div className="mt-6">
-                  <p className="text-xs font-medium text-white/80">
-                    Choose your finish:
-                  </p>
-                  <div className="mt-3 flex flex-wrap items-center gap-2.5 lg:justify-end">
-                    {product.variants.map((variant) => {
-                      const active = variant.id === activeVariant.id;
-                      return (
-                        <button
-                          key={variant.id}
-                          type="button"
-                          onClick={() => setSelectedVariantId(variant.id)}
-                          title={variant.name}
-                          aria-label={`Select ${variant.name}`}
-                          className={`flex h-11 w-11 items-center justify-center rounded-full border transition-all ${
-                            active
-                              ? 'scale-110 border-white bg-white shadow-lg'
-                              : 'border-white/35 bg-white/10 hover:border-white hover:bg-white/20'
-                          }`}
-                        >
-                          <span
-                            className="h-5 w-5 rounded-full border border-black/15"
-                            style={{ backgroundColor: variant.swatchHex }}
-                          />
-                        </button>
-                      );
-                    })}
-                  </div>
-                  <p className="mt-2.5 text-xs text-white/75">{activeVariant.name}</p>
-                </div>
-              </div>
-
-              {/* Bottom-Right Next-Up Interactive Preview */}
-              <button
-                type="button"
-                onClick={goNext}
-                aria-label={`Next object: ${nextProduct.name}`}
-                className="group mt-7 flex items-center gap-3 rounded-2xl border border-white/15 bg-black/25 p-2.5 text-left backdrop-blur-md transition-all hover:border-white/35 hover:bg-black/35 lg:mt-10"
-              >
-                <div className="h-14 w-18 shrink-0 overflow-hidden rounded-xl bg-white/10">
-                  <ProductImage
-                    src={nextProduct.image}
-                    alt={nextProduct.name}
-                    title={nextProduct.name}
-                    className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
-                  />
-                </div>
-                <div className="min-w-0 pr-1">
-                  <span className="block font-mono text-[10px] font-bold uppercase tracking-wider text-[#FFC20E]">
-                    Next Up →
-                  </span>
-                  <span className="block max-w-[130px] truncate font-display text-xs font-semibold text-white">
-                    {nextProduct.name}
-                  </span>
-                </div>
-              </button>
-            </div>
-          </div>
-
-          {/* Bottom Hero Navigation Dots */}
-          <div className="mt-8 flex items-center justify-between gap-4 border-t border-white/10 pt-4 text-xs text-white/70">
-            <span className="hidden sm:inline">
-              {product.category} · {formatPrice(product.price)} Flat Standard
-            </span>
-            <div className="mx-auto flex items-center gap-2 sm:mx-0">
-              {products.map((item, idx) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => {
-                    setDirection(idx > activeIndex ? 1 : -1);
-                    setActiveIndex(idx);
-                  }}
-                  aria-label={`Jump to ${item.name}`}
-                  className={`h-2 rounded-full transition-all duration-300 ${
-                    idx === activeIndex
-                      ? 'w-7 bg-white'
-                      : 'w-2 bg-white/35 hover:bg-white/70'
-                  }`}
-                />
-              ))}
-            </div>
-            <Link
-              to="/shop"
-              className="hidden font-semibold text-white hover:underline sm:inline"
-            >
-              Browse All {products.length} →
-            </Link>
-          </div>
-        </div>
           </>
         )}
       </section>
 
-      {/* Section 2B: New Arrivals — 2 Smooth-Scrolling Rows (5 Products Per Row) */}
-      <section className="border-b border-slate-200/70 bg-[#F6F8FC] py-12 sm:py-14">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-            <div>
-              <span className="font-mono text-[11px] font-bold uppercase tracking-[0.18em] text-[#0047B3]">
-                Fresh Studio Drop · $50 Flat
-              </span>
-              <h2 className="mt-1 font-display text-2xl font-bold tracking-tight text-slate-950 sm:text-3xl">
-                New Arrivals
-              </h2>
-              <p className="mt-1 text-xs text-slate-500 sm:text-sm">
-                Two smooth-scrolling rows featuring 5 curated releases per row. Hover any card to pause.
-              </p>
-            </div>
+      {/* Section 2B: New Arrivals — Live WooCommerce Releases */}
+      {products.length > 0 && (
+        <section className="border-b border-slate-200/70 bg-[#F6F8FC] py-12 sm:py-14">
+          <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+            <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+              <div>
+                <span className="font-mono text-[11px] font-bold uppercase tracking-[0.18em] text-[#0047B3]">
+                  Live Catalog Feed · $50 Flat
+                </span>
+                <h2 className="mt-1 font-display text-2xl font-bold tracking-tight text-slate-950 sm:text-3xl">
+                  New Arrivals
+                </h2>
+                <p className="mt-1 text-xs text-slate-500 sm:text-sm">
+                  Live products synced from our WooCommerce store. Hover any card to pause.
+                </p>
+              </div>
 
-            <div className="flex items-center gap-3">
-              <button
-                type="button"
-                onClick={() => setArrivalsPaused((prev) => !prev)}
-                aria-pressed={arrivalsPaused}
-                className="inline-flex min-h-[38px] items-center gap-1.5 rounded-full border border-slate-200 bg-white px-4 py-1.5 text-xs font-semibold text-[#021B4D] shadow-2xs transition-colors hover:border-[#0047B3] hover:text-[#0047B3]"
-              >
-                {arrivalsPaused ? (
-                  <>
-                    <Play className="h-3.5 w-3.5 fill-current text-[#0047B3]" />
-                    <span>Resume Scroll</span>
-                  </>
-                ) : (
-                  <>
-                    <Pause className="h-3.5 w-3.5 text-[#0047B3]" />
-                    <span>Pause Scroll</span>
-                  </>
-                )}
-              </button>
-
-              <Link
-                to="/shop"
-                className="inline-flex items-center gap-1 text-xs font-semibold text-[#0052CC] transition-colors hover:text-[#00358A] sm:text-sm whitespace-nowrap"
-              >
-                <span>Shop New Arrivals</span>
-                <ArrowRight className="h-3.5 w-3.5" />
-              </Link>
-            </div>
-          </div>
-
-          <div className="mt-7 space-y-5">
-            {[
-              { rowId: 'row-1', items: newArrivalsRow1, animClass: 'animate-marquee-left' },
-              { rowId: 'row-2', items: newArrivalsRow2, animClass: 'animate-marquee-right' },
-            ].map((row) => (
-              <div
-                key={row.rowId}
-                className="marquee-wrapper relative overflow-hidden rounded-2xl py-1"
-              >
-                {/* Soft Edge Fade Masks */}
-                <div
-                  aria-hidden="true"
-                  className="pointer-events-none absolute inset-y-0 left-0 z-10 w-8 bg-gradient-to-r from-[#F6F8FC] to-transparent sm:w-12"
-                />
-                <div
-                  aria-hidden="true"
-                  className="pointer-events-none absolute inset-y-0 right-0 z-10 w-8 bg-gradient-to-l from-[#F6F8FC] to-transparent sm:w-12"
-                />
-
-                <div
-                  className={`marquee-track flex w-max ${row.animClass} ${
-                    arrivalsPaused ? 'marquee-paused' : ''
-                  }`}
+              <div className="flex items-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => setArrivalsPaused((prev) => !prev)}
+                  aria-pressed={arrivalsPaused}
+                  className="inline-flex min-h-[38px] items-center gap-1.5 rounded-full border border-slate-200 bg-white px-4 py-1.5 text-xs font-semibold text-[#021B4D] shadow-2xs transition-colors hover:border-[#0047B3] hover:text-[#0047B3]"
                 >
-                  {[0, 1].map((dupIndex) => (
+                  {arrivalsPaused ? (
+                    <>
+                      <Play className="h-3.5 w-3.5 fill-current text-[#0047B3]" />
+                      <span>Resume Scroll</span>
+                    </>
+                  ) : (
+                    <>
+                      <Pause className="h-3.5 w-3.5 text-[#0047B3]" />
+                      <span>Pause Scroll</span>
+                    </>
+                  )}
+                </button>
+
+                <Link
+                  to="/shop"
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-[#0052CC] transition-colors hover:text-[#00358A] sm:text-sm whitespace-nowrap"
+                >
+                  <span>Shop All ({products.length})</span>
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </Link>
+              </div>
+            </div>
+
+            <div className="mt-7 space-y-5">
+              {[
+                { rowId: 'row-1', items: newArrivalsRow1, animClass: 'animate-marquee-left' },
+                { rowId: 'row-2', items: newArrivalsRow2, animClass: 'animate-marquee-right' },
+              ]
+                .filter((r) => r.items.length > 0)
+                .map((row) => (
+                  <div
+                    key={row.rowId}
+                    className="marquee-wrapper relative overflow-hidden rounded-2xl py-1"
+                  >
                     <div
-                      key={`${row.rowId}-loop-${dupIndex}`}
-                      aria-hidden={dupIndex === 1}
-                      className="flex shrink-0 gap-4 pr-4"
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-y-0 left-0 z-10 w-8 bg-gradient-to-r from-[#F6F8FC] to-transparent sm:w-12"
+                    />
+                    <div
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-y-0 right-0 z-10 w-8 bg-gradient-to-l from-[#F6F8FC] to-transparent sm:w-12"
+                    />
+
+                    <div
+                      className={`marquee-track flex w-max ${row.animClass} ${
+                        arrivalsPaused ? 'marquee-paused' : ''
+                      }`}
                     >
-                      {row.items.map((slot) => {
-                        const item = slot.product;
-                        const variant =
-                          item.variants.find((v) => v.id === slot.variantId) ?? item.variants[0];
-                        const cardKey = `${slot.slotKey}-${dupIndex}`;
-                        const isAdded = arrivalAddedKey === cardKey;
-                        const saved = isSaved(item.id);
+                      {[0, 1].map((dupIndex) => (
+                        <div
+                          key={`${row.rowId}-loop-${dupIndex}`}
+                          aria-hidden={dupIndex === 1}
+                          className="flex shrink-0 gap-4 pr-4"
+                        >
+                          {row.items.map((slot) => {
+                            const item = slot.product;
+                            const cardKey = `${slot.slotKey}-${dupIndex}`;
+                            const isAdded = arrivalAddedKey === cardKey;
+                            const saved = isSaved(item.id);
+                            const hasDiscount = item.compareAtPrice > item.price;
 
-                        return (
-                          <article
-                            key={cardKey}
-                            className="group flex w-[228px] shrink-0 flex-col overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-2xs transition-all duration-200 hover:-translate-y-1 hover:border-[#0047B3]/40 hover:shadow-md"
-                          >
-                            <div className="relative aspect-[4/3] w-full overflow-hidden bg-[#F1F4F9]">
-                              <Link
-                                to={`/product/${item.slug}`}
-                                tabIndex={dupIndex === 1 ? -1 : undefined}
-                                className="block h-full w-full"
+                            return (
+                              <article
+                                key={cardKey}
+                                className="group flex w-[228px] shrink-0 flex-col overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-2xs transition-all duration-200 hover:-translate-y-1 hover:border-[#0047B3]/40 hover:shadow-md"
                               >
-                                <ProductImage
-                                  src={item.image}
-                                  alt={item.imageAlt}
-                                  title={item.name}
-                                  className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
-                                />
-                              </Link>
-
-                              <span className="absolute left-2.5 top-2.5 inline-flex items-center gap-1.5 rounded-full bg-white/95 px-2.5 py-0.5 text-[10px] font-semibold text-[#021B4D] shadow-2xs backdrop-blur-xs">
-                                <span
-                                  className="h-2 w-2 rounded-full border border-black/15"
-                                  style={{ backgroundColor: variant.swatchHex }}
-                                />
-                                {item.category}
-                              </span>
-
-                              <div className="absolute right-2 top-2 flex flex-col gap-1 opacity-0 transition-opacity duration-200 group-hover:opacity-100 focus-within:opacity-100">
-                                <button
-                                  type="button"
-                                  tabIndex={dupIndex === 1 ? -1 : undefined}
-                                  onClick={() => openQuickView(item)}
-                                  aria-label={`Quick view ${item.name}`}
-                                  className="flex h-7 w-7 items-center justify-center rounded-full bg-white/95 text-slate-700 shadow-xs hover:text-[#0047B3]"
-                                >
-                                  <Eye className="h-3.5 w-3.5" />
-                                </button>
-                                <button
-                                  type="button"
-                                  tabIndex={dupIndex === 1 ? -1 : undefined}
-                                  onClick={() => toggleSaved(item)}
-                                  aria-label={saved ? 'Remove from wishlist' : 'Save to wishlist'}
-                                  className={`flex h-7 w-7 items-center justify-center rounded-full bg-white/95 shadow-xs ${
-                                    saved ? 'text-red-600' : 'text-slate-700 hover:text-red-600'
-                                  }`}
-                                >
-                                  <Heart className={`h-3.5 w-3.5 ${saved ? 'fill-current' : ''}`} />
-                                </button>
-                              </div>
-                            </div>
-
-                            <div className="flex flex-1 flex-col justify-between p-3.5">
-                              <div>
-                                <h3 className="line-clamp-1 font-display text-sm font-bold text-slate-950">
+                                <div className="relative aspect-[4/3] w-full overflow-hidden bg-[#F1F4F9]">
                                   <Link
                                     to={`/product/${item.slug}`}
                                     tabIndex={dupIndex === 1 ? -1 : undefined}
-                                    className="hover:text-[#0047B3]"
+                                    className="block h-full w-full"
                                   >
-                                    {item.name}
+                                    <ProductImage
+                                      src={item.image}
+                                      alt={item.imageAlt}
+                                      title={item.name}
+                                      className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                                    />
                                   </Link>
-                                </h3>
-                                <p className="mt-0.5 truncate text-[11px] font-medium text-slate-500">
-                                  {slot.editionLabel}
-                                </p>
-                              </div>
 
-                              <div className="mt-3 flex items-center justify-between border-t border-slate-100 pt-2.5">
-                                <div className="flex items-baseline gap-1.5">
-                                  <span className="font-mono text-sm font-bold text-[#0047B3] tabular-nums">
-                                    {formatPrice(item.price)}
+                                  <span className="absolute left-2.5 top-2.5 inline-flex items-center gap-1.5 rounded-full bg-white/95 px-2.5 py-0.5 text-[10px] font-semibold text-[#021B4D] shadow-2xs backdrop-blur-xs">
+                                    {item.category}
                                   </span>
-                                  <span className="font-mono text-[10px] text-slate-400 line-through tabular-nums">
-                                    {formatPrice(item.compareAtPrice)}
-                                  </span>
+
+                                  <div className="absolute right-2 top-2 flex flex-col gap-1 opacity-0 transition-opacity duration-200 group-hover:opacity-100 focus-within:opacity-100">
+                                    <button
+                                      type="button"
+                                      tabIndex={dupIndex === 1 ? -1 : undefined}
+                                      onClick={() => openQuickView(item)}
+                                      aria-label={`Quick view ${item.name}`}
+                                      className="flex h-7 w-7 items-center justify-center rounded-full bg-white/95 text-slate-700 shadow-xs hover:text-[#0047B3]"
+                                    >
+                                      <Eye className="h-3.5 w-3.5" />
+                                    </button>
+                                    <button
+                                      type="button"
+                                      tabIndex={dupIndex === 1 ? -1 : undefined}
+                                      onClick={() => toggleSaved(item)}
+                                      aria-label={saved ? 'Remove from wishlist' : 'Save to wishlist'}
+                                      className={`flex h-7 w-7 items-center justify-center rounded-full bg-white/95 shadow-xs ${
+                                        saved ? 'text-red-600' : 'text-slate-700 hover:text-red-600'
+                                      }`}
+                                    >
+                                      <Heart className={`h-3.5 w-3.5 ${saved ? 'fill-current' : ''}`} />
+                                    </button>
+                                  </div>
                                 </div>
 
-                                <div className="flex items-center gap-2">
-                                  <span className="inline-flex items-center gap-0.5 font-mono text-[11px] font-medium text-slate-600 tabular-nums">
-                                    <Star className="h-3 w-3 fill-[#FFC20E] text-[#FFC20E]" />
-                                    {item.rating.toFixed(1)}
-                                  </span>
-                                  <button
-                                    type="button"
-                                    tabIndex={dupIndex === 1 ? -1 : undefined}
-                                    onClick={() =>
-                                      handleArrivalAdd(cardKey, item, variant.id)
-                                    }
-                                    aria-label={`Add ${item.name} (${slot.editionLabel}) to bag`}
-                                    className={`flex h-7 w-7 items-center justify-center rounded-full border transition-colors ${
-                                      isAdded
-                                        ? 'border-[#0047B3] bg-[#0047B3] text-[#FFC20E]'
-                                        : 'border-slate-200 bg-white text-[#0047B3] hover:border-[#0047B3] hover:bg-[#0047B3] hover:text-white'
-                                    }`}
-                                  >
-                                    {isAdded ? (
-                                      <Check className="h-3.5 w-3.5" />
-                                    ) : (
-                                      <ShoppingCart className="h-3.5 w-3.5" />
-                                    )}
-                                  </button>
+                                <div className="flex flex-1 flex-col justify-between p-3.5">
+                                  <div>
+                                    <h3 className="line-clamp-2 font-display text-sm font-bold leading-snug text-slate-950">
+                                      <Link
+                                        to={`/product/${item.slug}`}
+                                        tabIndex={dupIndex === 1 ? -1 : undefined}
+                                        className="hover:text-[#0047B3]"
+                                      >
+                                        {item.name}
+                                      </Link>
+                                    </h3>
+                                  </div>
+
+                                  <div className="mt-3 flex items-center justify-between border-t border-slate-100 pt-2.5">
+                                    <div className="flex items-baseline gap-1.5">
+                                      <span className="font-mono text-sm font-bold text-[#0047B3] tabular-nums">
+                                        {formatPrice(item.price)}
+                                      </span>
+                                      {hasDiscount && (
+                                        <span className="font-mono text-[10px] text-slate-400 line-through tabular-nums">
+                                          {formatPrice(item.compareAtPrice)}
+                                        </span>
+                                      )}
+                                    </div>
+
+                                    <button
+                                      type="button"
+                                      tabIndex={dupIndex === 1 ? -1 : undefined}
+                                      onClick={() =>
+                                        handleArrivalAdd(cardKey, item, slot.variantId)
+                                      }
+                                      aria-label={`Add ${item.name} to bag`}
+                                      className={`flex h-7 w-7 items-center justify-center rounded-full border transition-colors ${
+                                        isAdded
+                                          ? 'border-[#0047B3] bg-[#0047B3] text-[#FFC20E]'
+                                          : 'border-slate-200 bg-white text-[#0047B3] hover:border-[#0047B3] hover:bg-[#0047B3] hover:text-white'
+                                      }`}
+                                    >
+                                      {isAdded ? (
+                                        <Check className="h-3.5 w-3.5" />
+                                      ) : (
+                                        <ShoppingCart className="h-3.5 w-3.5" />
+                                      )}
+                                    </button>
+                                  </div>
                                 </div>
-                              </div>
-                            </div>
-                          </article>
-                        );
-                      })}
+                              </article>
+                            );
+                          })}
+                        </div>
+                      ))}
                     </div>
-                  ))}
-                </div>
-              </div>
-            ))}
+                  </div>
+                ))}
+            </div>
           </div>
-        </div>
-      </section>
+        </section>
+      )}
 
-      {/* Section 3: Merry Christmas Products — 5 Categories × 2 Rows (5 Products Per Row Grid) */}
-      <section className="bg-white py-12 sm:py-16">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          {/* Header row + 5 Interactive Category Tabs directly below Title */}
-          <div className="flex flex-col gap-4">
+      {/* Section 3: Merry Christmas Category — Live Products */}
+      {merryChristmasProducts.length > 0 && (
+        <section className="bg-white py-12 sm:py-16">
+          <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
             <div className="flex flex-wrap items-end justify-between gap-3">
               <div>
                 <span className="inline-flex items-center gap-1.5 font-mono text-[11px] font-bold uppercase tracking-[0.18em] text-[#0047B3]">
                   <Gift className="h-3.5 w-3.5 text-[#FFC20E]" />
-                  <span>Holiday Gifting Collection · $50 Flat</span>
+                  <span>
+                    Merry Christmas ({merryChristmasProducts.length}) · $50 Flat
+                  </span>
                 </span>
                 <h2 className="mt-1 font-display text-2xl font-bold tracking-tight text-slate-950 sm:text-3xl">
                   Merry Christmas Products
@@ -1328,80 +1092,34 @@ export function HomePage() {
               </div>
 
               <Link
-                to={`/shop?category=${encodeURIComponent(activeChristmasCat)}`}
+                to="/category/merry-christmas"
                 className="inline-flex items-center gap-1 text-xs font-semibold text-[#0052CC] transition-colors hover:text-[#00358A] sm:text-sm whitespace-nowrap"
               >
-                <span>Shop {activeChristmasCat}</span>
+                <span>Shop Merry Christmas ({merryChristmasProducts.length})</span>
                 <ArrowRight className="h-3.5 w-3.5" />
               </Link>
             </div>
 
-            <div className="flex flex-wrap items-center">
-              <div className="inline-flex flex-wrap items-center gap-1 rounded-full border border-slate-200 bg-[#F8FAFD] p-1 shadow-2xs">
-                {seasonalCategories.map((cat) => {
-                  const active = activeChristmasCat === cat.id;
-                  return (
-                    <button
-                      key={cat.id}
-                      type="button"
-                      onClick={() => setActiveChristmasCat(cat.id)}
-                      className={`relative rounded-full px-4 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap ${
-                        active ? 'text-white' : 'text-slate-600 hover:text-[#0047B3]'
-                      }`}
-                    >
-                      {active && (
-                        <motion.span
-                          layoutId="christmas-cat-pill"
-                          transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-                          className="absolute inset-0 rounded-full bg-[#0047B3]"
-                        />
-                      )}
-                      <span className="relative z-10">{cat.label}</span>
-                    </button>
-                  );
-                })}
-              </div>
+            <div className="mt-8 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
+              {merryChristmasProducts.map((item, idx) =>
+                renderLiveProductCard(item, 'xmas', idx, 'Merry Christmas')
+              )}
             </div>
           </div>
+        </section>
+      )}
 
-          {/* Two Explicit 5-Product Grid Rows */}
-          <AnimatePresence mode="wait">
-            <motion.div
-              key={`xmas-${activeChristmasCat}`}
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -8 }}
-              transition={{ duration: 0.24, ease: STUDIO_EASE }}
-              className="mt-8 space-y-5"
-            >
-              {/* Top Row: 5 Products */}
-              <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
-                {christmasGridItems
-                  .slice(0, 5)
-                  .map((card, idx) => renderSeasonalCard(card, idx))}
-              </div>
-
-              {/* Bottom Row: 5 Products */}
-              <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
-                {christmasGridItems
-                  .slice(5, 10)
-                  .map((card, idx) => renderSeasonalCard(card, idx + 5))}
-              </div>
-            </motion.div>
-          </AnimatePresence>
-        </div>
-      </section>
-
-      {/* Section 4: Happy New Year 2027 — 5 Categories × 2 Rows (5 Products Per Row Grid) */}
-      <section className="border-t border-slate-200/70 bg-[#F6F8FC] py-12 sm:py-16">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          {/* Header row + 5 Interactive Category Tabs directly below Title */}
-          <div className="flex flex-col gap-4">
+      {/* Section 4: Happy New Year 2027 Category — Live Products */}
+      {newYearProducts.length > 0 && (
+        <section className="border-t border-slate-200/70 bg-[#F6F8FC] py-12 sm:py-16">
+          <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
             <div className="flex flex-wrap items-end justify-between gap-3">
               <div>
                 <span className="inline-flex items-center gap-1.5 font-mono text-[11px] font-bold uppercase tracking-[0.18em] text-[#0047B3]">
                   <CalendarDays className="h-3.5 w-3.5 text-[#FFC20E]" />
-                  <span>2027 Studio Reserve · $50 Flat</span>
+                  <span>
+                    New Year 2027 ({newYearProducts.length}) · $50 Flat
+                  </span>
                 </span>
                 <h2 className="mt-1 font-display text-2xl font-bold tracking-tight text-slate-950 sm:text-3xl">
                   Happy New Year 2027
@@ -1409,575 +1127,463 @@ export function HomePage() {
               </div>
 
               <Link
-                to={`/shop?category=${encodeURIComponent(activeNewYearCat)}`}
+                to="/category/new-year-2027"
                 className="inline-flex items-center gap-1 text-xs font-semibold text-[#0052CC] transition-colors hover:text-[#00358A] sm:text-sm whitespace-nowrap"
               >
-                <span>Shop {activeNewYearCat}</span>
+                <span>Shop New Year 2027 ({newYearProducts.length})</span>
                 <ArrowRight className="h-3.5 w-3.5" />
               </Link>
             </div>
 
-            <div className="flex flex-wrap items-center">
-              <div className="inline-flex flex-wrap items-center gap-1 rounded-full border border-slate-200 bg-white p-1 shadow-2xs">
-                {seasonalCategories.map((cat) => {
-                  const active = activeNewYearCat === cat.id;
-                  return (
-                    <button
-                      key={cat.id}
-                      type="button"
-                      onClick={() => setActiveNewYearCat(cat.id)}
-                      className={`relative rounded-full px-4 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap ${
-                        active ? 'text-white' : 'text-slate-600 hover:text-[#0047B3]'
-                      }`}
-                    >
-                      {active && (
-                        <motion.span
-                          layoutId="newyear-cat-pill"
-                          transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-                          className="absolute inset-0 rounded-full bg-[#0047B3]"
-                        />
-                      )}
-                      <span className="relative z-10">{cat.label}</span>
-                    </button>
-                  );
-                })}
-              </div>
+            <div
+              className={`mt-8 grid gap-4 ${
+                newYearProducts.length <= 2
+                  ? 'grid-cols-1 sm:grid-cols-2 max-w-2xl'
+                  : 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-5'
+              }`}
+            >
+              {newYearProducts.map((item, idx) =>
+                renderLiveProductCard(item, 'ny27', idx, 'New Year 2027')
+              )}
             </div>
           </div>
+        </section>
+      )}
 
-          <AnimatePresence mode="wait">
-            <motion.div
-              key={`ny27-${activeNewYearCat}`}
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -8 }}
-              transition={{ duration: 0.24, ease: STUDIO_EASE }}
-              className="mt-8 space-y-5"
-            >
-              {/* Top Row: 5 Products */}
-              <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
-                {newYearGridItems
-                  .slice(0, 5)
-                  .map((card, idx) => renderSeasonalCard(card, idx))}
-              </div>
+      {/* Section 5: Curated Gifts Coverflow Carousel — Live Products */}
+      {curatedGiftsProducts.length > 0 && (
+        <section className="relative overflow-hidden border-t border-b border-slate-200/70 bg-gradient-to-b from-[#FAF7F2] via-[#F7F3EB] to-[#FAF8F4] py-14 sm:py-16">
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top,rgba(255,255,255,0.85)_0%,transparent_65%)]"
+          />
 
-              {/* Bottom Row: 5 Products */}
-              <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
-                {newYearGridItems
-                  .slice(5, 10)
-                  .map((card, idx) => renderSeasonalCard(card, idx + 5))}
-              </div>
-            </motion.div>
-          </AnimatePresence>
-        </div>
-      </section>
+          <div className="relative z-10 mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+            <div className="mx-auto max-w-xl text-center">
+              <span className="font-mono text-[11px] font-bold uppercase tracking-[0.22em] text-[#0047B3]">
+                Gift Edit ({curatedGiftsProducts.length})
+              </span>
+              <h2 className="mt-1.5 font-display text-3xl font-bold tracking-tight text-slate-950 sm:text-4xl lg:text-[42px]">
+                Curated Gifts
+              </h2>
+              <p className="mt-2 text-sm text-slate-600 sm:text-base">
+                Explore our live curated gift selection — every piece {formatPrice(50)} flat
+              </p>
+            </div>
 
-      {/* Section 5: Featured Products Coverflow Carousel (Smooth Horizontal Scroll Navigation) */}
-      <section className="relative overflow-hidden border-t border-b border-slate-200/70 bg-gradient-to-b from-[#FAF7F2] via-[#F7F3EB] to-[#FAF8F4] py-14 sm:py-16">
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top,rgba(255,255,255,0.85)_0%,transparent_65%)]"
-        />
+            <div className="relative mt-10">
+              <button
+                type="button"
+                onClick={() => stepSpotlight(-1)}
+                aria-label="Scroll curated gifts left"
+                className="absolute left-1 top-1/2 z-40 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full border border-slate-200/90 bg-white text-slate-800 shadow-[0_10px_28px_rgba(2,27,77,0.14)] transition-all duration-200 hover:scale-105 hover:border-[#0047B3] hover:bg-[#0047B3] hover:text-white sm:left-3"
+              >
+                <ChevronLeft className="h-5 w-5" />
+              </button>
 
-        <div className="relative z-10 mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          {/* Centered Editorial Heading */}
-          <div className="mx-auto max-w-xl text-center">
-            <span className="font-mono text-[11px] font-bold uppercase tracking-[0.22em] text-[#0047B3]">
-              Gift Edit
-            </span>
-            <h2 className="mt-1.5 font-display text-3xl font-bold tracking-tight text-slate-950 sm:text-4xl lg:text-[42px]">
-              Curated Gifts
-            </h2>
-            <p className="mt-2 text-sm text-slate-600 sm:text-base">
-              Explore our handpicked gift editions loved by collectors — every piece {formatPrice(50)} flat
-            </p>
-          </div>
+              <button
+                type="button"
+                onClick={() => stepSpotlight(1)}
+                aria-label="Scroll curated gifts right"
+                className="absolute right-1 top-1/2 z-40 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full border border-slate-200/90 bg-white text-slate-800 shadow-[0_10px_28px_rgba(2,27,77,0.14)] transition-all duration-200 hover:scale-105 hover:border-[#0047B3] hover:bg-[#0047B3] hover:text-white sm:right-3"
+              >
+                <ChevronRight className="h-5 w-5" />
+              </button>
 
-          {/* 5-Card Stepped Coverflow Carousel Stage */}
-          <div className="relative mt-10">
-            {/* Floating Left Navigation Button */}
-            <button
-              type="button"
-              onClick={() => stepSpotlight(-1)}
-              aria-label="Scroll featured collection left"
-              className="absolute left-1 top-1/2 z-40 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full border border-slate-200/90 bg-white text-slate-800 shadow-[0_10px_28px_rgba(2,27,77,0.14)] transition-all duration-200 hover:scale-105 hover:border-[#0047B3] hover:bg-[#0047B3] hover:text-white sm:left-3"
-            >
-              <ChevronLeft className="h-5 w-5" />
-            </button>
+              <motion.div
+                onPanEnd={(_event, info) => {
+                  if (info.offset.x < -45) stepSpotlight(1);
+                  else if (info.offset.x > 45) stepSpotlight(-1);
+                }}
+                className="relative mx-auto flex h-[475px] w-full items-center justify-center overflow-hidden touch-pan-y sm:h-[510px]"
+              >
+                {[-3, -2, -1, 0, 1, 2, 3].map((offset) => {
+                  if (curatedGiftsProducts.length === 1 && offset !== 0) return null;
+                  const virtualSlot = spotlightCursor + offset;
+                  const prodIdx =
+                    ((virtualSlot % curatedGiftsProducts.length) + curatedGiftsProducts.length) %
+                    curatedGiftsProducts.length;
+                  const item = curatedGiftsProducts[prodIdx];
+                  const isCenter = offset === 0;
+                  const absOffset = Math.abs(offset);
 
-            {/* Floating Right Navigation Button */}
-            <button
-              type="button"
-              onClick={() => stepSpotlight(1)}
-              aria-label="Scroll featured collection right"
-              className="absolute right-1 top-1/2 z-40 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full border border-slate-200/90 bg-white text-slate-800 shadow-[0_10px_28px_rgba(2,27,77,0.14)] transition-all duration-200 hover:scale-105 hover:border-[#0047B3] hover:bg-[#0047B3] hover:text-white sm:right-3"
-            >
-              <ChevronRight className="h-5 w-5" />
-            </button>
+                  const isAdded = spotlightAddedId === item.id;
+                  const saved = isSaved(item.id);
+                  const hasDiscount = item.compareAtPrice > item.price;
 
-            {/* Horizontal Sliding & Stepped Scale Stage (Supports Pan/Swipe) */}
-            <motion.div
-              onPanEnd={(_event, info) => {
-                if (info.offset.x < -45) stepSpotlight(1);
-                else if (info.offset.x > 45) stepSpotlight(-1);
-              }}
-              className="relative mx-auto flex h-[475px] w-full items-center justify-center overflow-hidden touch-pan-y sm:h-[510px]"
-            >
-              {products.length > 0 && [-3, -2, -1, 0, 1, 2, 3].map((offset) => {
-                const virtualSlot = spotlightCursor + offset;
-                const prodIdx =
-                  ((virtualSlot % products.length) + products.length) % products.length;
-                const item = products[prodIdx];
-                const isCenter = offset === 0;
-                const absOffset = Math.abs(offset);
+                  const stepMapDesktop = [0, 276, 502, 725];
+                  const stepMapTablet = [0, 250, 470, 680];
+                  const stepMapMobile = [0, 256, 480, 680];
 
-                const activeVariantId =
-                  spotlightVariants[item.id] ?? item.variants[0]?.id ?? 'default';
-                const isAdded = spotlightAddedId === item.id;
-                const saved = isSaved(item.id);
-
-                const stepMapDesktop = [0, 276, 502, 725];
-                const stepMapTablet = [0, 250, 470, 680];
-                const stepMapMobile = [0, 256, 480, 680];
-
-                const stepX =
-                  carouselTier === 'desktop'
-                    ? (offset < 0 ? -1 : 1) * stepMapDesktop[absOffset]
-                    : carouselTier === 'tablet'
-                      ? (offset < 0 ? -1 : 1) * stepMapTablet[absOffset]
-                      : (offset < 0 ? -1 : 1) * stepMapMobile[absOffset];
-
-                const cardScale =
-                  offset === 0 ? 1 : absOffset === 1 ? 0.91 : absOffset === 2 ? 0.83 : 0.74;
-
-                const cardOpacity =
-                  absOffset === 0
-                    ? 1
-                    : carouselTier === 'desktop'
-                      ? absOffset <= 2
-                        ? 1
-                        : 0
+                  const stepX =
+                    carouselTier === 'desktop'
+                      ? (offset < 0 ? -1 : 1) * stepMapDesktop[absOffset]
                       : carouselTier === 'tablet'
-                        ? absOffset <= 1
+                        ? (offset < 0 ? -1 : 1) * stepMapTablet[absOffset]
+                        : (offset < 0 ? -1 : 1) * stepMapMobile[absOffset];
+
+                  const cardScale =
+                    offset === 0 ? 1 : absOffset === 1 ? 0.91 : absOffset === 2 ? 0.83 : 0.74;
+
+                  const cardOpacity =
+                    absOffset === 0
+                      ? 1
+                      : carouselTier === 'desktop'
+                        ? absOffset <= 2
                           ? 1
                           : 0
-                        : absOffset === 1
-                          ? 0.42
-                          : 0;
+                        : carouselTier === 'tablet'
+                          ? absOffset <= 1
+                            ? 1
+                            : 0
+                          : absOffset === 1
+                            ? 0.42
+                            : 0;
 
-                const badgeLabel =
-                  isCenter
-                    ? 'Best Seller'
-                    : offset === -1
-                      ? 'Trending'
-                      : offset === 1
-                        ? 'Popular'
-                        : 'New';
-
-                return (
-                  <motion.article
-                    key={virtualSlot}
-                    initial={false}
-                    animate={{
-                      x: stepX,
-                      scale: cardScale,
-                      opacity: cardOpacity,
-                    }}
-                    transition={{
-                      type: 'spring',
-                      stiffness: 290,
-                      damping: 30,
-                      mass: 0.9,
-                    }}
-                    style={{
-                      zIndex: 30 - absOffset * 10,
-                      pointerEvents: cardOpacity > 0.2 ? 'auto' : 'none',
-                    }}
-                    onClick={() => {
-                      if (!isCenter && absOffset <= 2) {
-                        stepSpotlight(offset);
-                      }
-                    }}
-                    className={`absolute flex w-[286px] origin-center flex-col justify-between overflow-hidden rounded-[24px] bg-white p-4 transition-shadow duration-300 sm:w-[296px] ${
-                      isCenter
-                        ? 'h-[455px] border border-[#0047B3]/20 shadow-[0_24px_56px_-16px_rgba(2,27,77,0.20)] sm:h-[475px] sm:p-5'
-                        : 'h-[420px] cursor-pointer border border-slate-200/80 shadow-[0_14px_34px_-14px_rgba(2,27,77,0.12)] hover:border-[#0047B3]/35 sm:h-[430px]'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between">
-                      <span
-                        className={`inline-block rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider ${
-                          isCenter
-                            ? 'bg-[#FFF3CC] text-[#7A5200]'
-                            : 'bg-[#F5EFE4] text-[#735D43]'
-                        }`}
-                      >
-                        {badgeLabel}
-                      </span>
-
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          toggleSaved(item);
-                        }}
-                        aria-label={saved ? 'Remove from wishlist' : 'Save to wishlist'}
-                        className={`flex h-8 w-8 items-center justify-center rounded-full transition-colors ${
-                          saved
-                            ? 'bg-red-50 text-red-600'
-                            : 'text-slate-400 hover:bg-slate-100 hover:text-red-500'
-                        }`}
-                      >
-                        <Heart className={`h-4 w-4 ${saved ? 'fill-current' : ''}`} />
-                      </button>
-                    </div>
-
-                    <div className="mt-2.5 flex flex-col items-center">
-                      <Link
-                        to={`/product/${item.slug}`}
-                        onClick={(e) => {
-                          if (!isCenter) e.preventDefault();
-                        }}
-                        className="block aspect-[4/3] w-full overflow-hidden rounded-2xl bg-[#F6F3ED]"
-                      >
-                        <ProductImage
-                          src={item.image}
-                          alt={item.imageAlt}
-                          title={item.name}
-                          className="h-full w-full object-cover transition-transform duration-500 hover:scale-105"
-                        />
-                      </Link>
-
-                      <div className="mt-3 flex items-center justify-center gap-1.5">
-                        {item.variants.slice(0, 3).map((v) => {
-                          const selected = v.id === activeVariantId;
-                          return (
-                            <button
-                              key={v.id}
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setSpotlightVariants((prev) => ({
-                                  ...prev,
-                                  [item.id]: v.id,
-                                }));
-                              }}
-                              title={v.name}
-                              aria-label={`Select ${v.name}`}
-                              className={`h-2 w-2 rounded-full transition-all ${
-                                selected
-                                  ? 'w-4 bg-[#0047B3]'
-                                  : 'bg-slate-300 hover:bg-slate-400'
-                              }`}
-                            />
-                          );
-                        })}
-                      </div>
-                    </div>
-
-                    <div className="mt-2.5">
-                      <h3
-                        className={`line-clamp-1 font-display font-bold text-slate-950 ${
-                          isCenter ? 'text-lg sm:text-xl' : 'text-base'
-                        }`}
-                      >
-                        {isCenter ? (
-                          <Link
-                            to={`/product/${item.slug}`}
-                            className="hover:text-[#0047B3]"
-                          >
-                            {item.name}
-                          </Link>
-                        ) : (
-                          item.name
-                        )}
-                      </h3>
-                      <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-slate-500">
-                        {item.tagline}
-                      </p>
-
-                      <div className="mt-2.5 flex items-center gap-1 font-mono text-xs font-medium text-slate-700 tabular-nums">
-                        <Star className="h-3.5 w-3.5 fill-[#FFC20E] text-[#FFC20E]" />
-                        <span className="font-bold">{item.rating.toFixed(1)}</span>
-                        <span className="text-slate-400">({item.reviewCount})</span>
-                      </div>
-                    </div>
-
-                    <div className="mt-3 flex items-center justify-between gap-2 pt-1">
-                      <div className="flex items-baseline gap-1.5">
-                        <span
-                          className={`font-mono font-bold text-slate-950 tabular-nums ${
-                            isCenter ? 'text-xl' : 'text-lg'
-                          }`}
-                        >
-                          {formatPrice(item.price)}
-                        </span>
-                        {isCenter && (
-                          <span className="font-mono text-xs text-slate-400 line-through tabular-nums">
-                            {formatPrice(item.compareAtPrice)}
-                          </span>
-                        )}
-                      </div>
-
-                      {isCenter ? (
-                        <motion.button
-                          type="button"
-                          whileTap={{ scale: 0.95 }}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleSpotlightAdd(item);
-                          }}
-                          className={`inline-flex min-h-[40px] items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold shadow-sm transition-colors whitespace-nowrap ${
-                            isAdded
-                              ? 'bg-emerald-600 text-white'
-                              : 'bg-[#0047B3] text-white hover:bg-[#021B4D]'
-                          }`}
-                        >
-                          {isAdded ? (
-                            <>
-                              <Check className="h-3.5 w-3.5" />
-                              <span>Added</span>
-                            </>
-                          ) : (
-                            <>
-                              <ShoppingCart className="h-3.5 w-3.5" />
-                              <span>Add to Cart</span>
-                            </>
-                          )}
-                        </motion.button>
-                      ) : (
-                        <motion.button
-                          type="button"
-                          whileTap={{ scale: 0.92 }}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleSpotlightAdd(item);
-                          }}
-                          aria-label={`Add ${item.name} to bag`}
-                          className={`flex h-9 w-9 items-center justify-center rounded-xl transition-colors ${
-                            isAdded
-                              ? 'bg-emerald-600 text-white'
-                              : 'bg-[#F3EDE3] text-[#7A5934] hover:bg-[#0047B3] hover:text-white'
-                          }`}
-                        >
-                          {isAdded ? (
-                            <Check className="h-4 w-4" />
-                          ) : (
-                            <ShoppingCart className="h-4 w-4" />
-                          )}
-                        </motion.button>
-                      )}
-                    </div>
-                  </motion.article>
-                );
-              })}
-            </motion.div>
-          </div>
-
-          {/* Bottom Interactive Scroll Indicator Dots */}
-          <div className="mt-4 flex items-center justify-center gap-2.5">
-            {products.map((item, idx) => {
-              const active = idx === normalizedSpotlightIdx;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => jumpSpotlightToProduct(idx)}
-                  aria-label={`Center ${item.name}`}
-                  className={`h-2.5 rounded-full transition-all duration-300 ${
-                    active
-                      ? 'w-7 bg-[#0047B3]'
-                      : 'w-2.5 border border-[#0047B3]/35 bg-white hover:border-[#0047B3]'
-                  }`}
-                />
-              );
-            })}
-          </div>
-        </div>
-      </section>
-
-      {/* Section 5B: Trending Products Showcase */}
-      <section className="bg-white py-12 sm:py-16">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <div className="flex flex-wrap items-end justify-between gap-4">
-            <div>
-              <span className="inline-flex items-center gap-1.5 font-mono text-[11px] font-bold uppercase tracking-[0.18em] text-[#0047B3]">
-                <Flame className="h-3.5 w-3.5 text-[#FFC20E]" />
-                <span>Most Loved Releases</span>
-              </span>
-              <h2 className="mt-1 font-display text-2xl font-bold tracking-tight text-slate-950 sm:text-3xl">
-                Trending Products
-              </h2>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-3">
-              <div className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-[#F8FAFD] p-1">
-                {(['All', 'Top Value', 'Gift Ready'] as const).map((tab) => {
-                  const active = trendingTab === tab;
                   return (
-                    <button
-                      key={tab}
-                      type="button"
-                      onClick={() => setTrendingTab(tab)}
-                      className={`relative rounded-full px-3.5 py-1 text-xs font-semibold transition-colors whitespace-nowrap ${
-                        active ? 'text-white' : 'text-slate-600 hover:text-[#0047B3]'
+                    <motion.article
+                      key={virtualSlot}
+                      initial={false}
+                      animate={{
+                        x: stepX,
+                        scale: cardScale,
+                        opacity: cardOpacity,
+                      }}
+                      transition={{
+                        type: 'spring',
+                        stiffness: 290,
+                        damping: 30,
+                        mass: 0.9,
+                      }}
+                      style={{
+                        zIndex: 30 - absOffset * 10,
+                        pointerEvents: cardOpacity > 0.2 ? 'auto' : 'none',
+                      }}
+                      onClick={() => {
+                        if (!isCenter && absOffset <= 2) {
+                          stepSpotlight(offset);
+                        }
+                      }}
+                      className={`absolute flex w-[286px] origin-center flex-col justify-between overflow-hidden rounded-[24px] bg-white p-4 transition-shadow duration-300 sm:w-[296px] ${
+                        isCenter
+                          ? 'h-[455px] border border-[#0047B3]/20 shadow-[0_24px_56px_-16px_rgba(2,27,77,0.20)] sm:h-[475px] sm:p-5'
+                          : 'h-[420px] cursor-pointer border border-slate-200/80 shadow-[0_14px_34px_-14px_rgba(2,27,77,0.12)] hover:border-[#0047B3]/35 sm:h-[430px]'
                       }`}
                     >
-                      {active && (
-                        <motion.span
-                          layoutId="split-trending-pill"
-                          transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-                          className="absolute inset-0 rounded-full bg-[#0047B3]"
-                        />
-                      )}
-                      <span className="relative z-10">{tab}</span>
-                    </button>
-                  );
-                })}
-              </div>
-
-              <Link
-                to="/shop"
-                className="inline-flex items-center gap-1 text-xs font-semibold text-[#0052CC] hover:text-[#00358A] sm:text-sm"
-              >
-                <span>View All Trending</span>
-                <ArrowRight className="h-3.5 w-3.5" />
-              </Link>
-            </div>
-          </div>
-
-          <AnimatePresence mode="wait">
-            <motion.div
-              key={trendingTab}
-              initial={{ opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -6 }}
-              transition={{ duration: 0.22, ease: STUDIO_EASE }}
-              className="mt-7 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4"
-            >
-              {splitTrendingItems.map((item) => {
-                const vid = trendingVariants[item.id] ?? item.variants[0]?.id ?? 'default';
-                const activeVar =
-                  item.variants.find((v) => v.id === vid) ??
-                  item.variants[0] ?? {
-                    id: 'default',
-                    name: 'Studio Standard',
-                    swatchHex: '#0047B3',
-                    image: item.image,
-                  };
-                const isAdded = trendingAddedId === item.id;
-
-                return (
-                  <article
-                    key={item.id}
-                    className="group flex flex-col justify-between overflow-hidden rounded-2xl border border-slate-200/85 bg-[#F8FAFD] p-3.5 transition-all duration-200 hover:-translate-y-0.5 hover:border-[#0047B3]/35 hover:bg-white hover:shadow-md"
-                  >
-                    <div className="relative aspect-[4/3] w-full overflow-hidden rounded-xl bg-white">
-                      <Link
-                        to={`/product/${item.slug}`}
-                        className="block h-full w-full"
-                      >
-                        <ProductImage
-                          src={item.image}
-                          alt={item.imageAlt}
-                          title={item.name}
-                          className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
-                        />
-                      </Link>
-                      <button
-                        type="button"
-                        onClick={() => openQuickView(item)}
-                        aria-label={`Quick view ${item.name}`}
-                        className="absolute right-2 top-2 flex h-7 w-7 items-center justify-center rounded-full bg-white/95 text-slate-700 opacity-0 shadow-xs transition-opacity group-hover:opacity-100 focus:opacity-100 hover:text-[#0047B3]"
-                      >
-                        <Eye className="h-3.5 w-3.5" />
-                      </button>
-                    </div>
-
-                    <div className="mt-3 flex flex-1 flex-col justify-between">
-                      <div>
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-[10px] font-semibold uppercase tracking-wider text-[#0052CC]">
-                            {item.category}
-                          </span>
-                          <span className="inline-flex items-center gap-0.5 font-mono text-[10px] font-semibold text-slate-600 tabular-nums">
-                            <Star className="h-3 w-3 fill-[#FFC20E] text-[#FFC20E]" />
-                            {item.rating.toFixed(1)}
-                          </span>
-                        </div>
-
-                        <h3 className="mt-0.5 line-clamp-1 font-display text-sm font-bold text-slate-950">
-                          <Link
-                            to={`/product/${item.slug}`}
-                            className="hover:text-[#0047B3]"
-                          >
-                            {item.name}
-                          </Link>
-                        </h3>
-
-                        <div className="mt-2 flex items-center gap-1.5">
-                          {item.variants.map((v) => {
-                            const selected = v.id === activeVar.id;
-                            return (
-                              <button
-                                key={v.id}
-                                type="button"
-                                onClick={() =>
-                                  setTrendingVariants((prev) => ({
-                                    ...prev,
-                                    [item.id]: v.id,
-                                  }))
-                                }
-                                title={v.name}
-                                aria-label={`Select ${v.name}`}
-                                className={`h-3.5 w-3.5 rounded-full border transition-transform ${
-                                  selected
-                                    ? 'scale-115 border-[#0047B3] ring-2 ring-[#0047B3]/20'
-                                    : 'border-slate-300 hover:scale-105'
-                                }`}
-                                style={{ backgroundColor: v.swatchHex }}
-                              />
-                            );
-                          })}
-                        </div>
-                      </div>
-
-                      <div className="mt-3 flex items-center justify-between border-t border-slate-200/70 pt-2.5">
-                        <div className="flex items-baseline gap-1.5">
-                          <span className="font-mono text-sm font-bold text-[#0047B3] tabular-nums">
-                            {formatPrice(item.price)}
-                          </span>
-                          <span className="font-mono text-[10px] text-slate-400 line-through tabular-nums">
-                            {formatPrice(item.compareAtPrice)}
-                          </span>
-                        </div>
-
-                        <motion.button
-                          type="button"
-                          whileTap={{ scale: 0.9 }}
-                          onClick={() => handleTrendingCardAdd(item)}
-                          aria-label={`Add ${item.name} to bag`}
-                          className={`flex h-8 w-8 items-center justify-center rounded-full border transition-colors ${
-                            isAdded
-                              ? 'border-[#0047B3] bg-[#0047B3] text-[#FFC20E]'
-                              : 'border-slate-200 bg-white text-[#0047B3] hover:border-[#0047B3] hover:bg-[#0047B3] hover:text-white'
+                      <div className="flex items-center justify-between">
+                        <span
+                          className={`inline-block rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider ${
+                            isCenter
+                              ? 'bg-[#FFF3CC] text-[#7A5200]'
+                              : 'bg-[#F5EFE4] text-[#735D43]'
                           }`}
                         >
-                          {isAdded ? (
-                            <Check className="h-3.5 w-3.5" />
-                          ) : (
-                            <ShoppingCart className="h-3.5 w-3.5" />
-                          )}
-                        </motion.button>
+                          {item.category}
+                        </span>
+
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            toggleSaved(item);
+                          }}
+                          aria-label={saved ? 'Remove from wishlist' : 'Save to wishlist'}
+                          className={`flex h-8 w-8 items-center justify-center rounded-full transition-colors ${
+                            saved
+                              ? 'bg-red-50 text-red-600'
+                              : 'text-slate-400 hover:bg-slate-100 hover:text-red-500'
+                          }`}
+                        >
+                          <Heart className={`h-4 w-4 ${saved ? 'fill-current' : ''}`} />
+                        </button>
                       </div>
-                    </div>
-                  </article>
+
+                      <div className="mt-2.5 flex flex-col items-center">
+                        <Link
+                          to={`/product/${item.slug}`}
+                          onClick={(e) => {
+                            if (!isCenter) e.preventDefault();
+                          }}
+                          className="block aspect-[4/3] w-full overflow-hidden rounded-2xl bg-[#F6F3ED]"
+                        >
+                          <ProductImage
+                            src={item.image}
+                            alt={item.imageAlt}
+                            title={item.name}
+                            className="h-full w-full object-cover transition-transform duration-500 hover:scale-105"
+                          />
+                        </Link>
+                      </div>
+
+                      <div className="mt-2.5">
+                        <h3
+                          className={`line-clamp-2 font-display font-bold leading-snug text-slate-950 ${
+                            isCenter ? 'text-lg sm:text-xl' : 'text-base'
+                          }`}
+                        >
+                          {isCenter ? (
+                            <Link
+                              to={`/product/${item.slug}`}
+                              className="hover:text-[#0047B3]"
+                            >
+                              {item.name}
+                            </Link>
+                          ) : (
+                            item.name
+                          )}
+                        </h3>
+                        <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-slate-500">
+                          {item.tagline}
+                        </p>
+                      </div>
+
+                      <div className="mt-3 flex items-center justify-between gap-2 pt-1">
+                        <div className="flex items-baseline gap-1.5">
+                          <span
+                            className={`font-mono font-bold text-slate-950 tabular-nums ${
+                              isCenter ? 'text-xl' : 'text-lg'
+                            }`}
+                          >
+                            {formatPrice(item.price)}
+                          </span>
+                          {isCenter && hasDiscount && (
+                            <span className="font-mono text-xs text-slate-400 line-through tabular-nums">
+                              {formatPrice(item.compareAtPrice)}
+                            </span>
+                          )}
+                        </div>
+
+                        {isCenter ? (
+                          <motion.button
+                            type="button"
+                            whileTap={{ scale: 0.95 }}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleSpotlightAdd(item);
+                            }}
+                            className={`inline-flex min-h-[40px] items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold shadow-sm transition-colors whitespace-nowrap ${
+                              isAdded
+                                ? 'bg-emerald-600 text-white'
+                                : 'bg-[#0047B3] text-white hover:bg-[#021B4D]'
+                            }`}
+                          >
+                            {isAdded ? (
+                              <>
+                                <Check className="h-3.5 w-3.5" />
+                                <span>Added</span>
+                              </>
+                            ) : (
+                              <>
+                                <ShoppingCart className="h-3.5 w-3.5" />
+                                <span>Add to Cart</span>
+                              </>
+                            )}
+                          </motion.button>
+                        ) : (
+                          <motion.button
+                            type="button"
+                            whileTap={{ scale: 0.92 }}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleSpotlightAdd(item);
+                            }}
+                            aria-label={`Add ${item.name} to bag`}
+                            className={`flex h-9 w-9 items-center justify-center rounded-xl transition-colors ${
+                              isAdded
+                                ? 'bg-emerald-600 text-white'
+                                : 'bg-[#F3EDE3] text-[#7A5934] hover:bg-[#0047B3] hover:text-white'
+                            }`}
+                          >
+                            {isAdded ? (
+                              <Check className="h-4 w-4" />
+                            ) : (
+                              <ShoppingCart className="h-4 w-4" />
+                            )}
+                          </motion.button>
+                        )}
+                      </div>
+                    </motion.article>
+                  );
+                })}
+              </motion.div>
+            </div>
+
+            <div className="mt-4 flex items-center justify-center gap-2.5">
+              {curatedGiftsProducts.map((item, idx) => {
+                const active = idx === normalizedSpotlightIdx;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => jumpSpotlightToProduct(idx)}
+                    aria-label={`Center ${item.name}`}
+                    className={`h-2.5 rounded-full transition-all duration-300 ${
+                      active
+                        ? 'w-7 bg-[#0047B3]'
+                        : 'w-2.5 border border-[#0047B3]/35 bg-white hover:border-[#0047B3]'
+                    }`}
+                  />
                 );
               })}
-            </motion.div>
-          </AnimatePresence>
-        </div>
-      </section>
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* Section 5B: Live Store Showcase by Category */}
+      {products.length > 0 && (
+        <section className="bg-white py-12 sm:py-16">
+          <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+            <div className="flex flex-wrap items-end justify-between gap-4">
+              <div>
+                <span className="inline-flex items-center gap-1.5 font-mono text-[11px] font-bold uppercase tracking-[0.18em] text-[#0047B3]">
+                  <Flame className="h-3.5 w-3.5 text-[#FFC20E]" />
+                  <span>Filter by Live Category</span>
+                </span>
+                <h2 className="mt-1 font-display text-2xl font-bold tracking-tight text-slate-950 sm:text-3xl">
+                  Explore Studio Releases
+                </h2>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-3">
+                <div className="inline-flex flex-wrap items-center gap-1 rounded-full border border-slate-200 bg-[#F8FAFD] p-1">
+                  {trendingTabs.map((tab) => {
+                    const active = trendingTab === tab;
+                    return (
+                      <button
+                        key={tab}
+                        type="button"
+                        onClick={() => setTrendingTab(tab)}
+                        className={`relative rounded-full px-3.5 py-1 text-xs font-semibold transition-colors whitespace-nowrap ${
+                          active ? 'text-white' : 'text-slate-600 hover:text-[#0047B3]'
+                        }`}
+                      >
+                        {active && (
+                          <motion.span
+                            layoutId="split-trending-pill"
+                            transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                            className="absolute inset-0 rounded-full bg-[#0047B3]"
+                          />
+                        )}
+                        <span className="relative z-10">{tab}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <Link
+                  to="/shop"
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-[#0052CC] hover:text-[#00358A] sm:text-sm"
+                >
+                  <span>View All {products.length}</span>
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </Link>
+              </div>
+            </div>
+
+            <AnimatePresence mode="wait">
+              <motion.div
+                key={trendingTab}
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -6 }}
+                transition={{ duration: 0.22, ease: STUDIO_EASE }}
+                className="mt-7 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4"
+              >
+                {splitTrendingItems.map((item) => {
+                  const isAdded = trendingAddedId === item.id;
+                  const hasDiscount = item.compareAtPrice > item.price;
+
+                  return (
+                    <article
+                      key={item.id}
+                      className="group flex flex-col justify-between overflow-hidden rounded-2xl border border-slate-200/85 bg-[#F8FAFD] p-3.5 transition-all duration-200 hover:-translate-y-0.5 hover:border-[#0047B3]/35 hover:bg-white hover:shadow-md"
+                    >
+                      <div className="relative aspect-[4/3] w-full overflow-hidden rounded-xl bg-white">
+                        <Link
+                          to={`/product/${item.slug}`}
+                          className="block h-full w-full"
+                        >
+                          <ProductImage
+                            src={item.image}
+                            alt={item.imageAlt}
+                            title={item.name}
+                            className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                          />
+                        </Link>
+                        <button
+                          type="button"
+                          onClick={() => openQuickView(item)}
+                          aria-label={`Quick view ${item.name}`}
+                          className="absolute right-2 top-2 flex h-7 w-7 items-center justify-center rounded-full bg-white/95 text-slate-700 opacity-0 shadow-xs transition-opacity group-hover:opacity-100 focus:opacity-100 hover:text-[#0047B3]"
+                        >
+                          <Eye className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+
+                      <div className="mt-3 flex flex-1 flex-col justify-between">
+                        <div>
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="truncate text-[10px] font-semibold uppercase tracking-wider text-[#0052CC]">
+                              {item.categories?.join(' · ') || item.category}
+                            </span>
+                            {item.reviewCount > 0 && (
+                              <span className="inline-flex shrink-0 items-center gap-0.5 font-mono text-[10px] font-semibold text-slate-600 tabular-nums">
+                                <Star className="h-3 w-3 fill-[#FFC20E] text-[#FFC20E]" />
+                                {item.rating.toFixed(1)}
+                              </span>
+                            )}
+                          </div>
+
+                          <h3 className="mt-0.5 line-clamp-2 font-display text-sm font-bold leading-snug text-slate-950">
+                            <Link
+                              to={`/product/${item.slug}`}
+                              className="hover:text-[#0047B3]"
+                            >
+                              {item.name}
+                            </Link>
+                          </h3>
+                        </div>
+
+                        <div className="mt-3 flex items-center justify-between border-t border-slate-200/70 pt-2.5">
+                          <div className="flex items-baseline gap-1.5">
+                            <span className="font-mono text-sm font-bold text-[#0047B3] tabular-nums">
+                              {formatPrice(item.price)}
+                            </span>
+                            {hasDiscount && (
+                              <span className="font-mono text-[10px] text-slate-400 line-through tabular-nums">
+                                {formatPrice(item.compareAtPrice)}
+                              </span>
+                            )}
+                          </div>
+
+                          <motion.button
+                            type="button"
+                            whileTap={{ scale: 0.9 }}
+                            onClick={() => handleTrendingCardAdd(item)}
+                            aria-label={`Add ${item.name} to bag`}
+                            className={`flex h-8 w-8 items-center justify-center rounded-full border transition-colors ${
+                              isAdded
+                                ? 'border-[#0047B3] bg-[#0047B3] text-[#FFC20E]'
+                                : 'border-slate-200 bg-white text-[#0047B3] hover:border-[#0047B3] hover:bg-[#0047B3] hover:text-white'
+                            }`}
+                          >
+                            {isAdded ? (
+                              <Check className="h-3.5 w-3.5" />
+                            ) : (
+                              <ShoppingCart className="h-3.5 w-3.5" />
+                            )}
+                          </motion.button>
+                        </div>
+                      </div>
+                    </article>
+                  );
+                })}
+              </motion.div>
+            </AnimatePresence>
+          </div>
+        </section>
+      )}
 
       {/* Section 6: About Fifty Dollar Shop */}
       <section className="border-t border-slate-200/70 bg-[#F6F8FC] py-14 sm:py-16">
@@ -2154,107 +1760,109 @@ export function HomePage() {
       </section>
 
       {/* Section 7: Customer Reviews */}
-      <section className="border-t border-slate-200/70 bg-white py-14 sm:py-16">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-            <div>
-              <span className="font-mono text-[11px] font-bold uppercase tracking-[0.18em] text-[#0047B3]">
-                Verified Collectors · 4.9 / 5.0
-              </span>
-              <h2 className="mt-1 font-display text-2xl font-bold tracking-tight text-slate-950 sm:text-3xl">
-                Customer Reviews
-              </h2>
-            </div>
-
-            <div className="flex items-center gap-3">
-              <div className="hidden items-center gap-1.5 rounded-full border border-[#0047B3]/15 bg-[#EEF4FF] px-3.5 py-1.5 font-mono text-xs font-semibold text-[#021B4D] sm:inline-flex tabular-nums">
-                <Star className="h-3.5 w-3.5 fill-[#FFC20E] text-[#FFC20E]" />
-                <span>4.9 Average · {homeReviews.length} Featured Reviews</span>
-              </div>
-
-              <div className="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={() =>
-                    setReviewPage((prev) => (prev - 1 + totalReviewPages) % totalReviewPages)
-                  }
-                  aria-label="Previous reviews"
-                  className="flex h-9 w-9 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-700 transition-colors hover:border-[#0047B3] hover:text-[#0047B3]"
-                >
-                  <ChevronLeft className="h-4 w-4" />
-                </button>
-                <span className="font-mono text-xs font-semibold text-slate-500 tabular-nums">
-                  {String(safeReviewPage + 1).padStart(2, '0')} / {String(totalReviewPages).padStart(2, '0')}
+      {homeReviews.length > 0 && (
+        <section className="border-t border-slate-200/70 bg-white py-14 sm:py-16">
+          <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+            <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+              <div>
+                <span className="font-mono text-[11px] font-bold uppercase tracking-[0.18em] text-[#0047B3]">
+                  Verified Collectors · 4.9 / 5.0
                 </span>
-                <button
-                  type="button"
-                  onClick={() => setReviewPage((prev) => (prev + 1) % totalReviewPages)}
-                  aria-label="Next reviews"
-                  className="flex h-9 w-9 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-700 transition-colors hover:border-[#0047B3] hover:text-[#0047B3]"
-                >
-                  <ChevronRight className="h-4 w-4" />
-                </button>
+                <h2 className="mt-1 font-display text-2xl font-bold tracking-tight text-slate-950 sm:text-3xl">
+                  Customer Reviews
+                </h2>
+              </div>
+
+              <div className="flex items-center gap-3">
+                <div className="hidden items-center gap-1.5 rounded-full border border-[#0047B3]/15 bg-[#EEF4FF] px-3.5 py-1.5 font-mono text-xs font-semibold text-[#021B4D] sm:inline-flex tabular-nums">
+                  <Star className="h-3.5 w-3.5 fill-[#FFC20E] text-[#FFC20E]" />
+                  <span>4.9 Average · {homeReviews.length} Featured Reviews</span>
+                </div>
+
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setReviewPage((prev) => (prev - 1 + totalReviewPages) % totalReviewPages)
+                    }
+                    aria-label="Previous reviews"
+                    className="flex h-9 w-9 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-700 transition-colors hover:border-[#0047B3] hover:text-[#0047B3]"
+                  >
+                    <ChevronLeft className="h-4 w-4" />
+                  </button>
+                  <span className="font-mono text-xs font-semibold text-slate-500 tabular-nums">
+                    {String(safeReviewPage + 1).padStart(2, '0')} / {String(totalReviewPages).padStart(2, '0')}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setReviewPage((prev) => (prev + 1) % totalReviewPages)}
+                    aria-label="Next reviews"
+                    className="flex h-9 w-9 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-700 transition-colors hover:border-[#0047B3] hover:text-[#0047B3]"
+                  >
+                    <ChevronRight className="h-4 w-4" />
+                  </button>
+                </div>
               </div>
             </div>
+
+            <AnimatePresence mode="wait">
+              <motion.div
+                key={reviewPage}
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -8 }}
+                transition={{ duration: 0.24, ease: STUDIO_EASE }}
+                className="mt-7 grid grid-cols-1 gap-5 md:grid-cols-3"
+              >
+                {visibleReviews.map((rev) => (
+                  <article
+                    key={rev.id}
+                    className="flex flex-col justify-between rounded-2xl border border-slate-200/90 bg-[#F8FAFD] p-6 transition-all duration-200 hover:-translate-y-0.5 hover:border-[#0047B3]/35 hover:bg-white hover:shadow-md"
+                  >
+                    <div>
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-0.5">
+                          {Array.from({ length: rev.rating }).map((_, i) => (
+                            <Star
+                              key={i}
+                              className="h-4 w-4 fill-[#FFC20E] text-[#FFC20E]"
+                            />
+                          ))}
+                        </div>
+                        <Quote className="h-5 w-5 text-[#0047B3]/25" />
+                      </div>
+
+                      <h3 className="mt-4 font-display text-base font-bold leading-snug text-slate-950">
+                        &ldquo;{rev.title}&rdquo;
+                      </h3>
+                      <p className="mt-2.5 text-xs leading-relaxed text-slate-600 sm:text-sm">
+                        {rev.comment}
+                      </p>
+                    </div>
+
+                    <div className="mt-5 border-t border-slate-200/70 pt-4">
+                      <div className="flex items-center justify-between gap-2">
+                        <div>
+                          <p className="font-display text-sm font-bold text-slate-950">
+                            {rev.author}
+                          </p>
+                          <p className="text-[11px] text-slate-500">{rev.role}</p>
+                        </div>
+                        <Link
+                          to={`/product/${rev.productSlug}`}
+                          className="rounded-full bg-[#EEF4FF] px-3 py-1 text-[10px] font-semibold text-[#0047B3] transition-colors hover:bg-[#0047B3] hover:text-white whitespace-nowrap"
+                        >
+                          {rev.category} →
+                        </Link>
+                      </div>
+                    </div>
+                  </article>
+                ))}
+              </motion.div>
+            </AnimatePresence>
           </div>
-
-          <AnimatePresence mode="wait">
-            <motion.div
-              key={reviewPage}
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -8 }}
-              transition={{ duration: 0.24, ease: STUDIO_EASE }}
-              className="mt-7 grid grid-cols-1 gap-5 md:grid-cols-3"
-            >
-              {visibleReviews.map((rev) => (
-                <article
-                  key={rev.id}
-                  className="flex flex-col justify-between rounded-2xl border border-slate-200/90 bg-[#F8FAFD] p-6 transition-all duration-200 hover:-translate-y-0.5 hover:border-[#0047B3]/35 hover:bg-white hover:shadow-md"
-                >
-                  <div>
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-0.5">
-                        {Array.from({ length: rev.rating }).map((_, i) => (
-                          <Star
-                            key={i}
-                            className="h-4 w-4 fill-[#FFC20E] text-[#FFC20E]"
-                          />
-                        ))}
-                      </div>
-                      <Quote className="h-5 w-5 text-[#0047B3]/25" />
-                    </div>
-
-                    <h3 className="mt-4 font-display text-base font-bold leading-snug text-slate-950">
-                      &ldquo;{rev.title}&rdquo;
-                    </h3>
-                    <p className="mt-2.5 text-xs leading-relaxed text-slate-600 sm:text-sm">
-                      {rev.comment}
-                    </p>
-                  </div>
-
-                  <div className="mt-5 border-t border-slate-200/70 pt-4">
-                    <div className="flex items-center justify-between gap-2">
-                      <div>
-                        <p className="font-display text-sm font-bold text-slate-950">
-                          {rev.author}
-                        </p>
-                        <p className="text-[11px] text-slate-500">{rev.role}</p>
-                      </div>
-                      <Link
-                        to={`/product/${rev.productSlug}`}
-                        className="rounded-full bg-[#EEF4FF] px-3 py-1 text-[10px] font-semibold text-[#0047B3] transition-colors hover:bg-[#0047B3] hover:text-white whitespace-nowrap"
-                      >
-                        {rev.category} →
-                      </Link>
-                    </div>
-                  </div>
-                </article>
-              ))}
-            </motion.div>
-          </AnimatePresence>
-        </div>
-      </section>
+        </section>
+      )}
 
       {/* Section 8: Dedicated Studio Newsletter */}
       <section className="border-t border-slate-200/70 bg-[#F6F8FC] py-12 sm:py-16">

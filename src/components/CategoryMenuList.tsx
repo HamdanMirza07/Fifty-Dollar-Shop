@@ -2,16 +2,19 @@ import { Link } from 'react-router-dom';
 import {
   Award,
   Briefcase,
+  CalendarDays,
   ChevronRight,
   Coffee,
   Compass,
   Droplets,
+  Gift,
   Glasses,
   Headphones,
   Heart,
   Lamp,
   Package,
   PenTool,
+  Sparkles,
   Tag,
   Watch,
 } from 'lucide-react';
@@ -19,6 +22,9 @@ import { useCart } from '../context/CartContext';
 import { useStore } from '../context/StoreContext';
 
 const CATEGORY_ICON_MAP: Record<string, typeof Watch> = {
+  'Merry Christmas': Gift,
+  'New Year 2027': CalendarDays,
+  'Curated Gifts': Sparkles,
   Timepieces: Watch,
   Audio: Headphones,
   Fragrance: Droplets,

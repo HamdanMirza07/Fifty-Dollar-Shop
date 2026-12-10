@@ -2,10 +2,12 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import {
+  AlertCircle,
   ChevronRight,
   Heart,
   LayoutGrid,
   List,
+  RefreshCw,
   SlidersHorizontal,
   X,
 } from 'lucide-react';
@@ -15,7 +17,7 @@ import { PageTransition, STUDIO_EASE } from '../components/MotionPrimitives';
 import { CatalogFilterSidebar } from '../components/CatalogFilterSidebar';
 import { ShopCatalogCard } from '../components/ShopCatalogCard';
 import { useCart } from '../context/CartContext';
-import { useStore } from '../context/StoreContext';
+import { productBelongsToCategory, useStore } from '../context/StoreContext';
 
 type SortOption = 'featured' | 'name-asc' | 'rating-desc' | 'savings-desc';
 type ViewLayout = 'list' | 'grid-2' | 'grid-3' | 'grid-4';
@@ -27,6 +29,9 @@ export function CategoryPage() {
   const {
     products,
     categories,
+    catalogLoading,
+    catalogError,
+    refreshCatalog,
     getCategoryBySlug,
     getCategoryCount,
     getCategoryPath,
@@ -37,19 +42,18 @@ export function CategoryPage() {
   const [selectedColor, setSelectedColor] = useState<ProductColorFamily | null>(null);
   const [selectedFormat, setSelectedFormat] = useState<string | null>(null);
   const [selectedTag, setSelectedTag] = useState<string | null>(null);
-  const [minRetailValue, setMinRetailValue] = useState<number>(120);
+  const [minRetailValue, setMinRetailValue] = useState<number>(0);
   const [savedOnly, setSavedOnly] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [sortBy, setSortBy] = useState<SortOption>('featured');
   const [viewLayout, setViewLayout] = useState<ViewLayout>('grid-3');
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
 
-  // Reset in-category filters when switching to another category page
   useEffect(() => {
     setSelectedColor(null);
     setSelectedFormat(null);
     setSelectedTag(null);
-    setMinRetailValue(120);
+    setMinRetailValue(0);
     setSavedOnly(false);
     setSearchQuery('');
     setSortBy('featured');
@@ -57,7 +61,7 @@ export function CategoryPage() {
 
   const categoryProducts = useMemo(() => {
     if (!categoryDef) return [];
-    return products.filter((p) => p.category === categoryDef.id);
+    return products.filter((p) => productBelongsToCategory(p, categoryDef.id));
   }, [categoryDef, products]);
 
   const filteredProducts = useMemo(() => {
@@ -68,7 +72,8 @@ export function CategoryPage() {
       const matchesColor = !selectedColor || product.colorFamily === selectedColor;
       const matchesFormat = !selectedFormat || product.formatLabel === selectedFormat;
       const matchesTag = !selectedTag || product.tags.includes(selectedTag);
-      const matchesValue = product.compareAtPrice >= minRetailValue;
+      const matchesValue =
+        minRetailValue === 0 || product.compareAtPrice >= minRetailValue;
       const matchesSaved = !savedOnly || savedIds.includes(product.id);
       const matchesQuery =
         !query ||
@@ -110,6 +115,49 @@ export function CategoryPage() {
     sortBy,
   ]);
 
+  if (catalogLoading && !categoryDef) {
+    return (
+      <PageTransition>
+        <div className="mx-auto max-w-7xl px-4 py-20 sm:px-6 lg:px-8">
+          <div className="flex items-center justify-center gap-3 text-sm font-medium text-slate-600">
+            <RefreshCw className="h-5 w-5 animate-spin text-[#0047B3]" />
+            <span>Loading category from WooCommerce store...</span>
+          </div>
+        </div>
+      </PageTransition>
+    );
+  }
+
+  if (catalogError && !categoryDef) {
+    return (
+      <PageTransition>
+        <div className="mx-auto max-w-2xl px-4 py-20 text-center sm:px-6">
+          <AlertCircle className="mx-auto h-9 w-9 text-amber-600" />
+          <h1 className="mt-3 font-display text-2xl font-bold text-slate-950">
+            Store Connection Unavailable
+          </h1>
+          <p className="mt-2 text-sm text-slate-600">{catalogError}</p>
+          <div className="mt-5 flex justify-center gap-3">
+            <button
+              type="button"
+              onClick={() => void refreshCatalog(true)}
+              className="inline-flex min-h-[40px] items-center gap-2 rounded-lg bg-[#0047B3] px-5 py-2 text-xs font-semibold text-white hover:bg-[#0052CC]"
+            >
+              <RefreshCw className="h-3.5 w-3.5" />
+              <span>Retry Live Sync</span>
+            </button>
+            <Link
+              to="/shop"
+              className="inline-flex min-h-[40px] items-center rounded-lg border border-slate-200 px-5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+            >
+              Back to Shop
+            </Link>
+          </div>
+        </div>
+      </PageTransition>
+    );
+  }
+
   if (!categoryDef) {
     return <Navigate to="/shop" replace />;
   }
@@ -127,7 +175,7 @@ export function CategoryPage() {
     setSelectedColor(null);
     setSelectedFormat(null);
     setSelectedTag(null);
-    setMinRetailValue(120);
+    setMinRetailValue(0);
     setSavedOnly(false);
     setSearchQuery('');
     setSortBy('featured');
@@ -261,10 +309,9 @@ export function CategoryPage() {
         </div>
       </section>
 
-      {/* Main 2-Column Catalog Container (Identical Shop Page Layout Below Hero) */}
+      {/* Main 2-Column Catalog Container */}
       <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8 lg:py-12">
         <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:items-start lg:gap-8">
-          {/* Desktop Left Filter Sidebar — Fixed (Sticky) in its section with vertical scrollbar */}
           <aside
             aria-label="Category product filters"
             className="hidden lg:sticky lg:top-24 lg:col-span-3 lg:block"
@@ -274,9 +321,7 @@ export function CategoryPage() {
             </div>
           </aside>
 
-          {/* Right Main Area (Scrolls freely while left filter column stays fixed) */}
           <div className="lg:col-span-9">
-            {/* Active Chips + Results Count + Sort + Category Switcher + View Modes */}
             <div className="flex flex-col justify-between gap-3 border-y border-slate-200 py-3.5 sm:flex-row sm:items-center">
               <div className="flex flex-wrap items-center gap-2">
                 <button
@@ -329,7 +374,7 @@ export function CategoryPage() {
                   <option value="featured">Default sorting</option>
                   <option value="name-asc">Name (A–Z)</option>
                   <option value="rating-desc">Highest Rated</option>
-                  <option value="savings-desc">Highest Retail Value</option>
+                  <option value="savings-desc">Regular Value</option>
                 </select>
 
                 <select
@@ -348,7 +393,6 @@ export function CategoryPage() {
                   ))}
                 </select>
 
-                {/* View Mode Toggle Icons */}
                 <div className="hidden items-center gap-1 border-l border-slate-200 pl-3 sm:flex">
                   <button
                     type="button"
@@ -402,7 +446,6 @@ export function CategoryPage() {
               </div>
             </div>
 
-            {/* Category Product Grid / List */}
             <AnimatePresence mode="wait">
               {filteredProducts.length > 0 ? (
                 <motion.div
@@ -426,7 +469,7 @@ export function CategoryPage() {
                       onAdd={() =>
                         addToCart(
                           product,
-                          product.variants[0]?.id ?? 'default',
+                          product.variants[0]?.id ?? 'standard',
                           1,
                           false
                         )
@@ -443,7 +486,7 @@ export function CategoryPage() {
                   className="mt-10 rounded-xl border border-slate-200 bg-white px-6 py-16 text-center"
                 >
                   <h3 className="font-display text-lg font-bold text-slate-950">
-                    No {categoryDef.label} objects match these filters
+                    No {categoryDef.label} products match these filters
                   </h3>
                   <p className="mt-2 text-sm text-slate-600">
                     Reset filters to view {categoryDef.label} releases or explore all categories in the shop.
@@ -460,7 +503,7 @@ export function CategoryPage() {
                       to="/shop"
                       className="inline-flex min-h-[40px] items-center rounded-lg border border-slate-200 bg-white px-5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
                     >
-                      View All $50 Objects
+                      View All $50 Products
                     </Link>
                   </div>
                 </motion.div>

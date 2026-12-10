@@ -26,9 +26,14 @@ export function ShopCatalogCard({
   onAdd,
 }: ShopCatalogCardProps) {
   const { formatPrice } = useCart();
-  const discountPct = Math.round(
-    ((product.compareAtPrice - product.price) / product.compareAtPrice) * 100
-  );
+  const hasDiscount = product.compareAtPrice > product.price;
+  const discountPct = hasDiscount
+    ? Math.round(((product.compareAtPrice - product.price) / product.compareAtPrice) * 100)
+    : 0;
+  const categoryLabel =
+    product.categories && product.categories.length > 0
+      ? product.categories.join(' · ')
+      : product.category;
 
   if (isList) {
     return (
@@ -49,28 +54,30 @@ export function ShopCatalogCard({
             title={product.name}
             className="h-full w-full object-cover transition-transform duration-300 hover:scale-105"
           />
-          <span className="absolute left-2.5 top-2.5 bg-[#0047B3] px-2 py-0.5 font-mono text-[10px] font-bold text-white tabular-nums">
-            -{discountPct}%
-          </span>
+          {hasDiscount && (
+            <span className="absolute left-2.5 top-2.5 bg-[#0047B3] px-2 py-0.5 font-mono text-[10px] font-bold text-white tabular-nums">
+              -{discountPct}%
+            </span>
+          )}
         </Link>
 
         <div className="flex flex-1 flex-col justify-between p-5">
           <div>
             <div className="flex items-center justify-between gap-2 text-xs text-slate-500">
-              <span>
-                {product.category} · {product.sku}
-              </span>
-              <span className="inline-flex items-center gap-1 font-mono font-semibold text-slate-700 tabular-nums">
-                <Star className="h-3.5 w-3.5 fill-[#D97706] text-[#D97706]" />
-                {product.rating.toFixed(1)} ({product.reviewCount})
-              </span>
+              <span className="truncate">{categoryLabel}</span>
+              {product.reviewCount > 0 && (
+                <span className="inline-flex shrink-0 items-center gap-1 font-mono font-semibold text-slate-700 tabular-nums">
+                  <Star className="h-3.5 w-3.5 fill-[#D97706] text-[#D97706]" />
+                  {product.rating.toFixed(1)} ({product.reviewCount})
+                </span>
+              )}
             </div>
             <h3 className="mt-1.5 font-display text-lg font-bold text-slate-950">
               <Link to={`/product/${product.slug}`} className="hover:text-[#0052CC]">
                 {product.name}
               </Link>
             </h3>
-            <p className="mt-1.5 text-sm leading-relaxed text-slate-600">
+            <p className="mt-1.5 line-clamp-2 text-sm leading-relaxed text-slate-600">
               {product.description}
             </p>
           </div>
@@ -80,9 +87,11 @@ export function ShopCatalogCard({
               <span className="font-mono text-lg font-bold text-slate-950 tabular-nums">
                 {formatPrice(product.price)}
               </span>
-              <span className="font-mono text-xs text-slate-400 line-through tabular-nums">
-                {formatPrice(product.compareAtPrice)}
-              </span>
+              {hasDiscount && (
+                <span className="font-mono text-xs text-slate-400 line-through tabular-nums">
+                  {formatPrice(product.compareAtPrice)}
+                </span>
+              )}
             </div>
 
             <div className="flex items-center gap-2">
@@ -127,7 +136,7 @@ export function ShopCatalogCard({
       animate={{ opacity: 1, y: 0 }}
       transition={{
         duration: 0.34,
-        delay: Math.min(index * 0.05, 0.25),
+        delay: Math.min(index * 0.04, 0.25),
         ease: STUDIO_EASE,
       }}
       whileHover={{ y: -3 }}
@@ -143,11 +152,12 @@ export function ShopCatalogCard({
           />
         </Link>
 
-        {/* Corner Discount & Stock Indicators */}
-        <span className="pointer-events-none absolute left-2.5 top-2.5 bg-[#0047B3] px-2 py-0.5 font-mono text-[10px] font-bold text-white tabular-nums">
-          -{discountPct}%
-        </span>
-        <span className="pointer-events-none absolute right-2.5 top-2.5 bg-emerald-700 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white">
+        {hasDiscount && (
+          <span className="pointer-events-none absolute left-2.5 top-2.5 bg-[#0047B3] px-2 py-0.5 font-mono text-[10px] font-bold text-white tabular-nums">
+            -{discountPct}%
+          </span>
+        )}
+        <span className="pointer-events-none absolute right-2.5 top-2.5 rounded bg-emerald-700/95 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white">
           {product.statusLabel}
         </span>
 
@@ -176,10 +186,10 @@ export function ShopCatalogCard({
 
       <div className="flex flex-1 flex-col justify-between p-4">
         <div>
-          <p className="text-[11px] font-medium uppercase tracking-wider text-slate-400">
-            {product.category}
+          <p className="truncate text-[11px] font-semibold uppercase tracking-wider text-[#0052CC]">
+            {categoryLabel}
           </p>
-          <h3 className="mt-1 font-display text-sm font-bold leading-snug text-slate-950">
+          <h3 className="mt-1 line-clamp-2 font-display text-sm font-bold leading-snug text-slate-950">
             <Link
               to={`/product/${product.slug}`}
               className="transition-colors hover:text-[#0052CC]"
@@ -188,24 +198,28 @@ export function ShopCatalogCard({
             </Link>
           </h3>
 
-          <div className="mt-2 flex items-center gap-1 text-[#D97706]">
-            {Array.from({ length: 5 }).map((_, i) => (
-              <Star key={i} className="h-3.5 w-3.5 fill-current" />
-            ))}
-            <span className="ml-1 font-mono text-[11px] text-slate-500 tabular-nums">
-              {product.rating.toFixed(1)}
-            </span>
-          </div>
+          {product.reviewCount > 0 && (
+            <div className="mt-2 flex items-center gap-1 text-[#D97706]">
+              {Array.from({ length: 5 }).map((_, i) => (
+                <Star key={i} className="h-3.5 w-3.5 fill-current" />
+              ))}
+              <span className="ml-1 font-mono text-[11px] text-slate-500 tabular-nums">
+                {product.rating.toFixed(1)} ({product.reviewCount})
+              </span>
+            </div>
+          )}
         </div>
 
         <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-3">
           <div className="flex items-baseline gap-2">
-            <span className="font-mono text-xs text-slate-400 line-through tabular-nums">
-              {formatPrice(product.compareAtPrice)}
-            </span>
             <span className="font-mono text-sm font-bold text-slate-950 tabular-nums">
               {formatPrice(product.price)}
             </span>
+            {hasDiscount && (
+              <span className="font-mono text-xs text-slate-400 line-through tabular-nums">
+                {formatPrice(product.compareAtPrice)}
+              </span>
+            )}
           </div>
 
           <motion.button

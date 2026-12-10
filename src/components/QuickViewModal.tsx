@@ -20,7 +20,7 @@ export function QuickViewModal() {
 
   useEffect(() => {
     if (quickViewProduct) {
-      setSelectedVariantId(quickViewProduct.variants[0].id);
+      setSelectedVariantId(quickViewProduct.variants[0]?.id ?? 'standard');
     }
   }, [quickViewProduct]);
 
@@ -36,7 +36,18 @@ export function QuickViewModal() {
   const saved = quickViewProduct ? isSaved(quickViewProduct.id) : false;
   const activeVariant =
     quickViewProduct?.variants.find((v) => v.id === selectedVariantId) ??
-    quickViewProduct?.variants[0];
+    quickViewProduct?.variants[0] ??
+    (quickViewProduct
+      ? {
+          id: 'standard',
+          name: 'Studio Standard',
+          swatchHex: '#0047B3',
+          editionNote: quickViewProduct.category,
+        }
+      : undefined);
+
+  const hasDiscount =
+    quickViewProduct && quickViewProduct.compareAtPrice > quickViewProduct.price;
 
   return (
     <AnimatePresence>
@@ -86,8 +97,8 @@ export function QuickViewModal() {
             <div className="flex flex-col justify-between p-6 md:col-span-6">
               <div>
                 <div className="flex items-center gap-2 text-xs text-slate-500">
-                  <span className="uppercase tracking-wider">
-                    {quickViewProduct.category}
+                  <span className="uppercase tracking-wider text-[#0052CC] font-semibold">
+                    {quickViewProduct.categories?.join(' · ') || quickViewProduct.category}
                   </span>
                   <span aria-hidden="true">·</span>
                   <span className="font-mono">{quickViewProduct.sku}</span>
@@ -102,60 +113,68 @@ export function QuickViewModal() {
                     <span className="font-mono text-2xl font-bold text-slate-950 tabular-nums">
                       {formatPrice(quickViewProduct.price)}
                     </span>
-                    <span className="font-mono text-xs text-slate-400 line-through tabular-nums">
-                      {formatPrice(quickViewProduct.compareAtPrice)}
-                    </span>
+                    {hasDiscount && (
+                      <span className="font-mono text-xs text-slate-400 line-through tabular-nums">
+                        {formatPrice(quickViewProduct.compareAtPrice)}
+                      </span>
+                    )}
                   </div>
-                  <div className="flex items-center gap-1 text-xs text-slate-600">
-                    <Star className="h-3.5 w-3.5 fill-[#D97706] text-[#D97706]" />
-                    <span className="font-mono font-semibold text-slate-950 tabular-nums">
-                      {quickViewProduct.rating.toFixed(1)}
-                    </span>
-                    <span className="tabular-nums">({quickViewProduct.reviewCount})</span>
-                  </div>
+                  {quickViewProduct.reviewCount > 0 && (
+                    <div className="flex items-center gap-1 text-xs text-slate-600">
+                      <Star className="h-3.5 w-3.5 fill-[#D97706] text-[#D97706]" />
+                      <span className="font-mono font-semibold text-slate-950 tabular-nums">
+                        {quickViewProduct.rating.toFixed(1)}
+                      </span>
+                      <span className="tabular-nums">({quickViewProduct.reviewCount})</span>
+                    </div>
+                  )}
                 </div>
 
-                <p className="mt-4 text-sm leading-relaxed text-slate-600">
+                <p className="mt-4 line-clamp-4 text-sm leading-relaxed text-slate-600">
                   {quickViewProduct.description}
                 </p>
 
-                <div className="mt-5">
-                  <p className="text-xs font-semibold text-slate-900">
-                    Finish: <span className="font-normal text-slate-600">{activeVariant.name}</span>
-                  </p>
-                  <div className="mt-2 flex flex-wrap gap-2">
-                    {quickViewProduct.variants.map((variant) => {
-                      const active = variant.id === activeVariant.id;
-                      return (
-                        <button
-                          key={variant.id}
-                          type="button"
-                          onClick={() => setSelectedVariantId(variant.id)}
-                          className={`inline-flex items-center gap-2 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors ${
-                            active
-                              ? 'border-[#0047B3] bg-blue-50/60 text-slate-950'
-                              : 'border-slate-200 text-slate-600 hover:border-slate-300'
-                          }`}
-                        >
-                          <span
-                            className="h-3 w-3 rounded-full border border-slate-300"
-                            style={{ backgroundColor: variant.swatchHex }}
-                          />
-                          <span>{variant.name.split('/')[0].trim()}</span>
-                        </button>
-                      );
-                    })}
+                {quickViewProduct.variants.length > 1 && (
+                  <div className="mt-5">
+                    <p className="text-xs font-semibold text-slate-900">
+                      Option: <span className="font-normal text-slate-600">{activeVariant.name}</span>
+                    </p>
+                    <div className="mt-2 flex flex-wrap gap-2">
+                      {quickViewProduct.variants.map((variant) => {
+                        const active = variant.id === activeVariant.id;
+                        return (
+                          <button
+                            key={variant.id}
+                            type="button"
+                            onClick={() => setSelectedVariantId(variant.id)}
+                            className={`inline-flex items-center gap-2 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors ${
+                              active
+                                ? 'border-[#0047B3] bg-blue-50/60 text-slate-950'
+                                : 'border-slate-200 text-slate-600 hover:border-slate-300'
+                            }`}
+                          >
+                            <span
+                              className="h-3 w-3 rounded-full border border-slate-300"
+                              style={{ backgroundColor: variant.swatchHex }}
+                            />
+                            <span>{variant.name.split('/')[0].trim()}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
                   </div>
-                </div>
+                )}
 
-                <ul className="mt-5 space-y-1.5">
-                  {quickViewProduct.highlights.slice(0, 3).map((hl) => (
-                    <li key={hl} className="flex items-start gap-2 text-xs text-slate-600">
-                      <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#0047B3]" />
-                      <span>{hl}</span>
-                    </li>
-                  ))}
-                </ul>
+                {quickViewProduct.highlights.length > 0 && (
+                  <ul className="mt-5 space-y-1.5">
+                    {quickViewProduct.highlights.slice(0, 3).map((hl) => (
+                      <li key={hl} className="flex items-start gap-2 text-xs text-slate-600">
+                        <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#0047B3]" />
+                        <span>{hl}</span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
               </div>
 
               <div className="mt-6 space-y-2.5 border-t border-slate-100 pt-4">
