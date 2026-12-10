@@ -13,6 +13,11 @@ import {
   type Product,
 } from '../data/products';
 import { SEED_BLOGS, type BlogPost } from '../data/blogs';
+import {
+  mapWooRawPayload,
+  type WcCategoryRaw,
+  type WcProductRaw,
+} from '../utils/wooMapper';
 
 export type StoreCurrencyCode = 'USD' | 'EUR' | 'GBP' | 'CAD' | 'AUD' | 'PKR';
 export type PaymentMethodOption = 'Card' | 'Cash on Delivery';
@@ -220,34 +225,93 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     setCatalogError(null);
 
     try {
-      const url = force
+      // 1. Primary: Node Express / Vercel Serverless backend (/api/woocommerce/catalog)
+      const apiUrl = force
         ? '/api/woocommerce/catalog?refresh=1'
         : '/api/woocommerce/catalog';
-      const response = await fetch(url, { cache: 'no-store' });
-      const data = (await response.json()) as WooCatalogResponse;
-
-      if (!response.ok || !data.ok) {
-        setProducts([]);
-        setCategories([]);
-        setMissingCredentials(Boolean(data.missingCredentials));
-        setCatalogError(
-          data.error || 'Unable to load products from WooCommerce REST API.'
-        );
-        return;
+      try {
+        const response = await fetch(apiUrl, { cache: 'no-store' });
+        const contentType = response.headers.get('content-type') ?? '';
+        if (contentType.includes('application/json')) {
+          const data = (await response.json()) as WooCatalogResponse;
+          if (response.ok && data.ok && Array.isArray(data.products) && data.products.length > 0) {
+            setProducts(data.products);
+            setCategories(Array.isArray(data.categories) ? data.categories : []);
+            setMissingCredentials(false);
+            setCatalogError(null);
+            setLastSyncedAt(data.fetchedAt ?? Date.now());
+            return;
+          }
+          if (data.missingCredentials) {
+            setMissingCredentials(true);
+          }
+        }
+      } catch {
+        // Fall through to PHP / static hosting relays
       }
 
-      const liveProducts = Array.isArray(data.products) ? data.products : [];
-      const liveCategories = Array.isArray(data.categories) ? data.categories : [];
+      // 2. Fallback for Hostinger / Apache shared hosting without Node.js
+      try {
+        const phpRes = await fetch('/woo-catalog.php', { cache: 'no-store' });
+        const phpType = phpRes.headers.get('content-type') ?? '';
+        if (phpRes.ok && phpType.includes('application/json')) {
+          const phpData = (await phpRes.json()) as {
+            ok?: boolean;
+            rawCategories?: WcCategoryRaw[];
+            rawProducts?: WcProductRaw[];
+          };
+          if (phpData.ok && Array.isArray(phpData.rawProducts) && phpData.rawProducts.length > 0) {
+            const mapped = mapWooRawPayload(
+              Array.isArray(phpData.rawCategories) ? phpData.rawCategories : [],
+              phpData.rawProducts
+            );
+            setProducts(mapped.products);
+            setCategories(mapped.categories);
+            setMissingCredentials(false);
+            setCatalogError(null);
+            setLastSyncedAt(Date.now());
+            return;
+          }
+        }
+      } catch {
+        // Fall through to direct WooCommerce Store API
+      }
 
-      setProducts(liveProducts);
-      setCategories(liveCategories);
-      setMissingCredentials(false);
-      setCatalogError(null);
-      setLastSyncedAt(data.fetchedAt ?? Date.now());
+      // 3. Fallback: direct public WooCommerce Store REST API (when hosted on same domain/CORS)
+      const storeBase =
+        'https://glassy-cornflowerblue-meerkat-95.hostingersite.com/wp-json/wc/store/v1/';
+      const [catsRes, prodsRes] = await Promise.all([
+        fetch(`${storeBase}products/categories?per_page=100`, { cache: 'no-store' }),
+        fetch(`${storeBase}products?per_page=100`, { cache: 'no-store' }),
+      ]);
+      const catsType = catsRes.headers.get('content-type') ?? '';
+      const prodsType = prodsRes.headers.get('content-type') ?? '';
+      if (
+        prodsRes.ok &&
+        prodsType.includes('application/json')
+      ) {
+        const rawProducts = (await prodsRes.json()) as WcProductRaw[];
+        const rawCategories =
+          catsRes.ok && catsType.includes('application/json')
+            ? ((await catsRes.json()) as WcCategoryRaw[])
+            : [];
+        if (Array.isArray(rawProducts) && rawProducts.length > 0) {
+          const mapped = mapWooRawPayload(rawCategories, rawProducts);
+          setProducts(mapped.products);
+          setCategories(mapped.categories);
+          setMissingCredentials(false);
+          setCatalogError(null);
+          setLastSyncedAt(Date.now());
+          return;
+        }
+      }
+
+      setProducts([]);
+      setCategories([]);
+      setCatalogError('Unable to load products from the WooCommerce REST API.');
     } catch {
       setProducts([]);
       setCategories([]);
-      setMissingCredentials(false);
       setCatalogError('Network error while connecting to the WooCommerce store.');
     } finally {
       setCatalogLoading(false);
