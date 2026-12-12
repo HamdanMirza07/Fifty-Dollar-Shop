@@ -332,63 +332,111 @@ export function AdminPage() {
       .replace(/[^a-z0-9]+/g, '-')
       .replace(/^-+|-+$/g, '');
 
-    const newProd: Product = {
-      id: editingProductId ?? `fds-custom-${Date.now()}`,
-      slug: editingProductId ? (products.find((p) => p.id === editingProductId)?.slug ?? slug) : slug,
-      sku: prodSku.trim() || 'FDS-100',
-      name: prodName.trim(),
-      category: prodCategory,
-      colorFamily: 'Navy',
-      colorHex: '#021B4D',
-      price: Number(prodPrice) || 50,
-      compareAtPrice: Number(prodComparePrice) || 165,
-      rating: 4.9,
-      reviewCount: 42,
-      statusLabel: 'In Stock',
-      image: safeProdImage,
-      imageAlt: prodName.trim(),
-      tagline: prodTagline.trim() || 'Meticulously crafted direct from partner workshops.',
-      description: prodDescription.trim() || 'Engineered direct with specialist ateliers and priced strictly at $50 flat.',
-      formatLabel: prodFormat.trim() || 'Studio Edition',
-      tags: ['Bestseller', 'Studio Drop'],
-      variants: [
-        { id: 'v1', name: 'Studio Standard / Matte', swatchHex: '#021B4D', editionNote: 'Standard finish' },
-        { id: 'v2', name: 'Brushed Finish / Polish', swatchHex: '#C5A059', editionNote: 'Reserve finish' },
-      ],
-      specs: [
-        { label: 'Craft', value: 'Direct Workshop Standard' },
-        { label: 'Warranty', value: '24-Month Studio Guarantee' },
-        { label: 'Price', value: '$50.00 Flat' },
-      ],
-      highlights: [
-        'Direct foundry pricing with zero distributor markups',
-        'Complimentary express shipping unlocked on 2+ items',
-        'Backed by 30-day trial and 2-year warranty',
-      ],
-      careInstructions: 'Wipe clean with a dry microfiber cloth. Avoid prolonged submersion.',
-      craftStory: 'Traditional retail multiplies manufacturing cost by 3.5x across distributors and department stores. We partner directly with specialist foundries to deliver flagship quality for $50.',
-      shippingSummary: 'Dispatched within 24 hours · Free express delivery on 2+ items ($100+)',
-      seoTitle: `${prodName.trim()} ($50) – Fifty Dollar Shop`,
-      seoDescription: `Buy the ${prodName.trim()} for $50 flat. Direct workshop engineering with 24-month warranty.`,
-      seoKeywords: ['$50 design', prodName.trim()],
-      reviews: [
-        {
-          id: 'rev-1',
-          author: 'Amina T.',
-          role: 'Lead Architect',
-          rating: 5,
-          date: 'Nov 2026',
-          title: 'Exceptional build quality',
-          comment: 'Incredible finish and weight for the price. Unbeatable value.',
-          verifiedVariant: 'Studio Standard',
-        },
-      ],
-    };
+    const existing = editingProductId
+      ? products.find((p) => p.id === editingProductId)
+      : undefined;
+    const matchedCategory = categories.find((c) => c.id === prodCategory);
+    const trimmedName = prodName.trim();
+    const resolvedPrice = Number(prodPrice) || existing?.price || 50;
+    const resolvedComparePrice = Number(prodComparePrice) || existing?.compareAtPrice || 165;
+
+    const newProd: Product = existing
+      ? {
+          ...existing,
+          sku: prodSku.trim() || existing.sku || 'FDS-100',
+          name: trimmedName,
+          category: prodCategory,
+          categories:
+            existing.category === prodCategory && existing.categories?.length
+              ? existing.categories
+              : [matchedCategory?.label ?? prodCategory],
+          categorySlugs:
+            existing.category === prodCategory && existing.categorySlugs?.length
+              ? existing.categorySlugs
+              : [matchedCategory?.slug ?? slug],
+          price: resolvedPrice,
+          compareAtPrice: resolvedComparePrice,
+          image: safeProdImage,
+          imageAlt: trimmedName,
+          tagline: prodTagline.trim() || existing.tagline,
+          description: prodDescription.trim() || existing.description,
+          formatLabel: prodFormat.trim() || existing.formatLabel,
+          seoTitle: `${trimmedName} ($${resolvedPrice}) – Fifty Dollar Shop`,
+          seoDescription:
+            prodDescription.trim() ||
+            existing.seoDescription ||
+            `Buy the ${trimmedName} for $${resolvedPrice} flat. Direct workshop engineering with 24-month warranty.`,
+        }
+      : {
+          id: `fds-custom-${Date.now()}`,
+          slug,
+          sku: prodSku.trim() || 'FDS-100',
+          name: trimmedName,
+          category: prodCategory,
+          categories: [matchedCategory?.label ?? prodCategory],
+          categorySlugs: [matchedCategory?.slug ?? slug],
+          colorFamily: 'Navy',
+          colorHex: '#021B4D',
+          price: resolvedPrice,
+          compareAtPrice: resolvedComparePrice,
+          rating: 4.9,
+          reviewCount: 42,
+          statusLabel: 'In Stock',
+          image: safeProdImage,
+          imageAlt: trimmedName,
+          tagline: prodTagline.trim() || 'Meticulously crafted direct from partner workshops.',
+          description:
+            prodDescription.trim() ||
+            'Engineered direct with specialist ateliers and priced strictly at $50 flat.',
+          formatLabel: prodFormat.trim() || 'Studio Edition',
+          tags: ['Bestseller', 'Studio Drop'],
+          variants: [
+            { id: 'v1', name: 'Studio Standard / Matte', swatchHex: '#021B4D', editionNote: 'Standard finish' },
+            { id: 'v2', name: 'Brushed Finish / Polish', swatchHex: '#C5A059', editionNote: 'Reserve finish' },
+          ],
+          specs: [
+            { label: 'Craft', value: 'Direct Workshop Standard' },
+            { label: 'Warranty', value: '24-Month Studio Guarantee' },
+            { label: 'Price', value: '$50.00 Flat' },
+          ],
+          highlights: [
+            'Direct foundry pricing with zero distributor markups',
+            'Complimentary express shipping unlocked on 2+ items',
+            'Backed by 30-day trial and 2-year warranty',
+          ],
+          careInstructions: 'Wipe clean with a dry microfiber cloth. Avoid prolonged submersion.',
+          craftStory:
+            'Traditional retail multiplies manufacturing cost by 3.5x across distributors and department stores. We partner directly with specialist foundries to deliver flagship quality for $50.',
+          shippingSummary: 'Dispatched within 24 hours · Free express delivery on 2+ items ($100+)',
+          seoTitle: `${trimmedName} ($${resolvedPrice}) – Fifty Dollar Shop`,
+          seoDescription: `Buy the ${trimmedName} for $${resolvedPrice} flat. Direct workshop engineering with 24-month warranty.`,
+          seoKeywords: ['$50 design', trimmedName],
+          reviews: [
+            {
+              id: 'rev-1',
+              author: 'Amina T.',
+              role: 'Lead Architect',
+              rating: 5,
+              date: 'Nov 2026',
+              title: 'Exceptional build quality',
+              comment: 'Incredible finish and weight for the price. Unbeatable value.',
+              verifiedVariant: 'Studio Standard',
+            },
+          ],
+        };
 
     if (editingProductId) {
       updateProduct(editingProductId, newProd);
+      setHeroFeedback({
+        ok: true,
+        text: `Updated "${trimmedName}" — saved across refreshes.`,
+      });
     } else {
       addProduct(newProd);
+      setHeroFeedback({
+        ok: true,
+        text: `Added "${trimmedName}" — saved across refreshes.`,
+      });
     }
     setProductModalOpen(false);
   };
@@ -429,15 +477,23 @@ export function AdminPage() {
       sanitizeSafeClientUrl(catImage) ||
       'https://images.unsplash.com/photo-1523275335684-37898b6baf30?auto=format&fit=crop&w=1200&q=80';
 
+    const existingCat = editingCatId
+      ? categories.find((c) => c.id === editingCatId)
+      : undefined;
+
     const newCat: CategoryDefinition = {
+      ...(existingCat ?? {}),
       id,
       slug,
       label: catLabel.trim(),
       image: safeCatImage,
-      shortNote: 'Curated Studio Release',
-      headline: catHeadline.trim() || 'Precision-engineered everyday objects.',
-      description: catDescription.trim() || 'Commissioned direct from specialist foundries and priced strictly at $50 flat.',
-      highlightSpec: 'Direct Workshop Standard',
+      shortNote: existingCat?.shortNote ?? 'Curated Studio Release',
+      headline: catHeadline.trim() || existingCat?.headline || 'Precision-engineered everyday objects.',
+      description:
+        catDescription.trim() ||
+        existingCat?.description ||
+        'Commissioned direct from specialist foundries and priced strictly at $50 flat.',
+      highlightSpec: existingCat?.highlightSpec ?? 'Direct Workshop Standard',
     };
 
     if (editingCatId) {
@@ -1046,7 +1102,13 @@ export function AdminPage() {
                                     </button>
                                     <button
                                       type="button"
-                                      onClick={() => deleteProduct(p.id)}
+                                      onClick={() => {
+                                        deleteProduct(p.id);
+                                        setHeroFeedback({
+                                          ok: true,
+                                          text: `Deleted "${p.name}" — will stay removed after refresh.`,
+                                        });
+                                      }}
                                       aria-label={`Delete ${p.name}`}
                                       className="flex h-8 w-8 items-center justify-center rounded-lg border border-red-200 text-red-600 hover:bg-red-50"
                                     >
@@ -2208,7 +2270,6 @@ export function AdminPage() {
                         setMetaChecking(true);
                         setMetaResult(null);
                         try {
-                          await saveStoreSettings();
                           const res = await verifyMetaConnection(storeSettings.metaShop.catalogId);
                           setMetaResult(
                             res.connected
@@ -2238,8 +2299,10 @@ export function AdminPage() {
                         setMetaSyncing(true);
                         setMetaResult(null);
                         try {
-                          await saveStoreSettings();
-                          const res = await syncMetaCatalog();
+                          const res = await syncMetaCatalog(
+                            storeSettings.metaShop.catalogId,
+                            storeSettings.metaShop.domain
+                          );
                           setMetaResult({
                             ok: res.ok,
                             text: res.message,

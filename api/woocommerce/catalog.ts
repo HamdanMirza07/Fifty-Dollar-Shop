@@ -1,4 +1,4 @@
-import { fetchLiveWooCatalog, getWooCredentials } from '../../lib/woocommerce.ts';
+import { getEffectiveCatalog, getWooCredentials } from '../../lib/woocommerce.ts';
 
 interface ServerlessReq {
   query?: Record<string, string | string[] | undefined>;
@@ -15,7 +15,7 @@ export default async function handler(req: ServerlessReq, res: ServerlessRes) {
   const forceRefresh = refreshParam === '1';
 
   try {
-    const catalog = await fetchLiveWooCatalog(forceRefresh);
+    const catalog = await getEffectiveCatalog(forceRefresh);
     res.setHeader('Cache-Control', 'no-store');
     res.status(200).json({
       ok: true,
@@ -23,6 +23,7 @@ export default async function handler(req: ServerlessReq, res: ServerlessRes) {
       fetchedAt: catalog.fetchedAt,
       products: catalog.products,
       categories: catalog.categories,
+      overrides: catalog.overrides,
     });
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Unknown error';

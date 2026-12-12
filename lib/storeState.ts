@@ -1,6 +1,16 @@
 import fs from 'fs';
 import path from 'path';
-import { getWritableStudioDataDir, sanitizeText } from './security.ts';
+import type { CategoryDefinition, Product, ProductColorFamily } from '../src/data/products.ts';
+import {
+  createEmptyCatalogOverrides,
+  normalizeCatalogOverrides,
+  type CatalogOverrides,
+} from '../src/utils/catalogMerge.ts';
+import {
+  getWritableStudioDataDir,
+  sanitizeImageOrAssetUrl,
+  sanitizeText,
+} from './security.ts';
 
 export type StoreCurrencyCode = 'USD' | 'EUR' | 'GBP' | 'CAD' | 'AUD' | 'PKR';
 export type PaymentMethodOption = 'Stripe' | 'Cash on Delivery' | 'Bank Transfer';
@@ -35,6 +45,7 @@ export interface MetaShopConfig {
   lastSyncedAt: string;
   lastSyncedCount: number;
   lastSyncMessage: string;
+  syncedProductIds: string[];
 }
 
 export interface ServerStoreSettings {
@@ -123,6 +134,7 @@ export const DEFAULT_META_SHOP_CONFIG: MetaShopConfig = {
   lastSyncedAt: '',
   lastSyncedCount: 0,
   lastSyncMessage: '',
+  syncedProductIds: [],
 };
 
 export const DEFAULT_SERVER_STORE_SETTINGS: ServerStoreSettings = {
@@ -159,6 +171,7 @@ function getStateFile(): string {
 interface PersistedState {
   settings: ServerStoreSettings;
   orders: ServerOrderRecord[];
+  catalogOverrides: CatalogOverrides;
 }
 
 let memoryState: PersistedState | null = null;
@@ -223,6 +236,7 @@ function loadState(): PersistedState {
       memoryState = {
         settings: sanitizeStoreSettings(parsed?.settings ?? {}, DEFAULT_SERVER_STORE_SETTINGS),
         orders: Array.isArray(parsed?.orders) ? parsed.orders : [],
+        catalogOverrides: normalizeCatalogOverrides(parsed?.catalogOverrides),
       };
       return memoryState;
     }
@@ -232,6 +246,7 @@ function loadState(): PersistedState {
   memoryState = {
     settings: { ...DEFAULT_SERVER_STORE_SETTINGS },
     orders: [],
+    catalogOverrides: createEmptyCatalogOverrides(),
   };
   return memoryState;
 }
@@ -416,6 +431,15 @@ export function sanitizeStoreSettings(
       typeof rawMeta.lastSyncMessage === 'string'
         ? sanitizeText(rawMeta.lastSyncMessage, 240)
         : baseMeta.lastSyncMessage,
+    syncedProductIds: Array.isArray(rawMeta.syncedProductIds)
+      ? Array.from(
+          new Set(
+            rawMeta.syncedProductIds
+              .map((id) => sanitizeText(id, 60))
+              .filter(Boolean)
+          )
+        ).slice(0, 500)
+      : baseMeta.syncedProductIds ?? [],
   };
 
   return {
@@ -505,3 +529,352 @@ export function deleteServerOrder(orderNumber: string): boolean {
   saveState({ ...current, orders: nextOrders });
   return true;
 }
+
+// --- Catalog Persistence (Product & Category Add / Update / Delete Overrides) ---
+function sanitizeProductRecord(raw: unknown, fallbackId?: string): Product | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const obj = raw as Record<string, unknown>;
+  const id = sanitizeText(obj.id ?? fallbackId ?? '', 80);
+  const name = sanitizeText(obj.name ?? '', 160);
+  if (!id || !name) return null;
+
+  const slug =
+    sanitizeText(obj.slug ?? '', 160) ||
+    name
+      .toLowerCase()
+      .replace(/&/g, 'and')
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '') ||
+    id;
+
+  const category = sanitizeText(obj.category ?? 'Studio Drop', 80) || 'Studio Drop';
+  const priceRaw = Number(obj.price);
+  const price = Number.isFinite(priceRaw) && priceRaw > 0 && priceRaw <= 50000 ? priceRaw : 50;
+  const compareRaw = Number(obj.compareAtPrice);
+  const compareAtPrice =
+    Number.isFinite(compareRaw) && compareRaw >= price && compareRaw <= 100000
+      ? compareRaw
+      : Math.max(price * 3, 165);
+
+  const image =
+    sanitizeImageOrAssetUrl(obj.image) ||
+    'https://images.unsplash.com/photo-1523275335684-37898b6baf30?auto=format&fit=crop&w=1200&q=80';
+
+  const galleryImages = Array.isArray(obj.galleryImages)
+    ? obj.galleryImages
+        .map((g) => sanitizeImageOrAssetUrl(g))
+        .filter(Boolean)
+        .slice(0, 12)
+    : undefined;
+
+  const categories = Array.isArray(obj.categories)
+    ? obj.categories.map((c) => sanitizeText(c, 80)).filter(Boolean).slice(0, 12)
+    : [category];
+
+  const categorySlugs = Array.isArray(obj.categorySlugs)
+    ? obj.categorySlugs.map((s) => sanitizeText(s, 80)).filter(Boolean).slice(0, 12)
+    : undefined;
+
+  const tags = Array.isArray(obj.tags)
+    ? obj.tags.map((t) => sanitizeText(t, 50)).filter(Boolean).slice(0, 12)
+    : ['Studio Drop'];
+
+  const variants = Array.isArray(obj.variants) && obj.variants.length > 0
+    ? obj.variants.slice(0, 12).map((v, idx) => {
+        const vo = (v && typeof v === 'object' ? v : {}) as Record<string, unknown>;
+        return {
+          id: sanitizeText(vo.id ?? `v${idx + 1}`, 40) || `v${idx + 1}`,
+          name: sanitizeText(vo.name ?? 'Studio Standard', 80) || 'Studio Standard',
+          swatchHex: sanitizeText(vo.swatchHex ?? '#021B4D', 20) || '#021B4D',
+          editionNote: sanitizeText(vo.editionNote ?? '', 80) || 'Standard finish',
+        };
+      })
+    : [
+        {
+          id: 'v1',
+          name: 'Studio Standard / Matte',
+          swatchHex: '#021B4D',
+          editionNote: 'Standard finish',
+        },
+      ];
+
+  const specs = Array.isArray(obj.specs)
+    ? obj.specs.slice(0, 16).map((s) => {
+        const so = (s && typeof s === 'object' ? s : {}) as Record<string, unknown>;
+        return {
+          label: sanitizeText(so.label ?? 'Spec', 60) || 'Spec',
+          value: sanitizeText(so.value ?? '', 120) || 'Studio Standard',
+        };
+      })
+    : [{ label: 'Price', value: `$${price.toFixed(2)}` }];
+
+  const highlights = Array.isArray(obj.highlights)
+    ? obj.highlights.map((h) => sanitizeText(h, 200)).filter(Boolean).slice(0, 10)
+    : ['Direct workshop craft'];
+
+  const reviews = Array.isArray(obj.reviews)
+    ? obj.reviews.slice(0, 20).map((r, idx) => {
+        const ro = (r && typeof r === 'object' ? r : {}) as Record<string, unknown>;
+        const ratingNum = Number(ro.rating);
+        return {
+          id: sanitizeText(ro.id ?? `rev-${idx + 1}`, 40) || `rev-${idx + 1}`,
+          author: sanitizeText(ro.author ?? 'Verified Collector', 60) || 'Verified Collector',
+          role: sanitizeText(ro.role ?? 'Customer', 60) || 'Customer',
+          rating: Number.isFinite(ratingNum) && ratingNum >= 1 && ratingNum <= 5 ? ratingNum : 5,
+          date: sanitizeText(ro.date ?? 'Dec 2026', 40) || 'Dec 2026',
+          title: sanitizeText(ro.title ?? 'Verified Review', 100) || 'Verified Review',
+          comment: sanitizeText(ro.comment ?? '', 600) || 'Great studio quality.',
+          verifiedVariant: sanitizeText(ro.verifiedVariant ?? 'Studio Standard', 80) || 'Studio Standard',
+        };
+      })
+    : [];
+
+  const wooIdNum = Number(obj.wooId);
+  const VALID_COLOR_FAMILIES: ProductColorFamily[] = ['Navy', 'Charcoal', 'Amber', 'Alabaster', 'Brass'];
+  const rawColor = sanitizeText(obj.colorFamily ?? 'Navy', 40);
+  const colorFamily: ProductColorFamily =
+    VALID_COLOR_FAMILIES.find((c) => c === rawColor) ?? 'Navy';
+  const statusLabel: 'In Stock' | 'Limited Run' =
+    obj.statusLabel === 'Limited Run' ? 'Limited Run' : 'In Stock';
+
+  return {
+    id,
+    wooId: Number.isFinite(wooIdNum) && wooIdNum > 0 ? Math.round(wooIdNum) : undefined,
+    slug,
+    sku: sanitizeText(obj.sku ?? 'FDS-100', 60) || 'FDS-100',
+    name,
+    category,
+    categories,
+    categorySlugs,
+    colorFamily,
+    colorHex: sanitizeText(obj.colorHex ?? '#021B4D', 20) || '#021B4D',
+    price,
+    compareAtPrice,
+    rating: Number.isFinite(Number(obj.rating)) ? Math.min(5, Math.max(1, Number(obj.rating))) : 4.9,
+    reviewCount: Number.isFinite(Number(obj.reviewCount)) ? Math.max(0, Math.round(Number(obj.reviewCount))) : 12,
+    statusLabel,
+    image,
+    galleryImages,
+    imageAlt: sanitizeText(obj.imageAlt ?? name, 160) || name,
+    tagline: sanitizeText(obj.tagline ?? '', 260) || 'Direct workshop craft.',
+    description: sanitizeText(obj.description ?? '', 4000) || 'Direct workshop release.',
+    formatLabel: sanitizeText(obj.formatLabel ?? 'Studio Edition', 60) || 'Studio Edition',
+    tags,
+    variants,
+    specs,
+    highlights,
+    careInstructions: sanitizeText(obj.careInstructions ?? '', 600) || 'Wipe clean with a dry cloth.',
+    craftStory: sanitizeText(obj.craftStory ?? '', 1200) || 'Direct atelier manufacturing.',
+    shippingSummary:
+      sanitizeText(obj.shippingSummary ?? '', 240) || 'Dispatched within 24 hours.',
+    seoTitle: sanitizeText(obj.seoTitle ?? `${name} – Fifty Dollar Shop`, 160),
+    seoDescription: sanitizeText(obj.seoDescription ?? name, 320),
+    seoKeywords: Array.isArray(obj.seoKeywords)
+      ? obj.seoKeywords.map((k) => sanitizeText(k, 60)).filter(Boolean).slice(0, 12)
+      : [name],
+    reviews,
+  };
+}
+
+function sanitizeCategoryRecord(raw: unknown, fallbackId?: string): CategoryDefinition | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const obj = raw as Record<string, unknown>;
+  const id = sanitizeText(obj.id ?? fallbackId ?? '', 80);
+  const label = sanitizeText(obj.label ?? '', 100);
+  if (!id || !label) return null;
+
+  const slug =
+    sanitizeText(obj.slug ?? '', 100) ||
+    id
+      .toLowerCase()
+      .replace(/&/g, 'and')
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '') ||
+    id;
+
+  const wooIdNum = Number(obj.wooId);
+
+  return {
+    id,
+    wooId: Number.isFinite(wooIdNum) && wooIdNum > 0 ? Math.round(wooIdNum) : undefined,
+    slug,
+    label,
+    image:
+      sanitizeImageOrAssetUrl(obj.image) ||
+      'https://images.unsplash.com/photo-1523275335684-37898b6baf30?auto=format&fit=crop&w=1200&q=80',
+    shortNote: sanitizeText(obj.shortNote ?? 'Curated Studio Release', 120) || 'Curated Studio Release',
+    headline: sanitizeText(obj.headline ?? 'Precision-engineered everyday objects.', 240),
+    description: sanitizeText(obj.description ?? 'Commissioned direct from specialist foundries.', 600),
+    highlightSpec: sanitizeText(obj.highlightSpec ?? 'Direct Workshop Standard', 120),
+  };
+}
+
+export function getServerCatalogOverrides(): CatalogOverrides {
+  return normalizeCatalogOverrides(loadState().catalogOverrides);
+}
+
+export function addServerCatalogProduct(rawProduct: unknown): {
+  ok: boolean;
+  product?: Product;
+  overrides?: CatalogOverrides;
+  error?: string;
+} {
+  const product = sanitizeProductRecord(rawProduct);
+  if (!product) {
+    return { ok: false, error: 'Valid product name and ID are required.' };
+  }
+  const current = loadState();
+  const prev = normalizeCatalogOverrides(current.catalogOverrides);
+  const next: CatalogOverrides = {
+    ...prev,
+    updatedAt: Date.now(),
+    addedProducts: [product, ...prev.addedProducts.filter((p) => p.id !== product.id)],
+    deletedProductIds: prev.deletedProductIds.filter((id) => id !== product.id),
+  };
+  saveState({ ...current, catalogOverrides: next });
+  return { ok: true, product, overrides: next };
+}
+
+export function updateServerCatalogProduct(
+  productId: string,
+  rawProduct: unknown
+): {
+  ok: boolean;
+  product?: Product;
+  overrides?: CatalogOverrides;
+  error?: string;
+} {
+  const cleanId = sanitizeText(productId, 80);
+  const product = sanitizeProductRecord(rawProduct, cleanId);
+  if (!cleanId || !product) {
+    return { ok: false, error: 'Valid product ID and name are required.' };
+  }
+  const current = loadState();
+  const prev = normalizeCatalogOverrides(current.catalogOverrides);
+  const nextUpdated = { ...prev.updatedProducts, [cleanId]: { ...product, id: cleanId } };
+  const nextAdded = prev.addedProducts.map((p) =>
+    p.id === cleanId ? { ...product, id: cleanId } : p
+  );
+  const next: CatalogOverrides = {
+    ...prev,
+    updatedAt: Date.now(),
+    addedProducts: nextAdded,
+    updatedProducts: nextUpdated,
+    deletedProductIds: prev.deletedProductIds.filter((id) => id !== cleanId),
+  };
+  saveState({ ...current, catalogOverrides: next });
+  return { ok: true, product: nextUpdated[cleanId], overrides: next };
+}
+
+export function deleteServerCatalogProduct(productId: string): {
+  ok: boolean;
+  overrides: CatalogOverrides;
+} {
+  const cleanId = sanitizeText(productId, 80);
+  const current = loadState();
+  const prev = normalizeCatalogOverrides(current.catalogOverrides);
+  if (!cleanId) return { ok: false, overrides: prev };
+  const nextUpdated = { ...prev.updatedProducts };
+  delete nextUpdated[cleanId];
+  const next: CatalogOverrides = {
+    ...prev,
+    updatedAt: Date.now(),
+    addedProducts: prev.addedProducts.filter((p) => p.id !== cleanId),
+    updatedProducts: nextUpdated,
+    deletedProductIds: Array.from(new Set([...prev.deletedProductIds, cleanId])),
+  };
+  saveState({ ...current, catalogOverrides: next });
+  return { ok: true, overrides: next };
+}
+
+export function addServerCatalogCategory(rawCategory: unknown): {
+  ok: boolean;
+  category?: CategoryDefinition;
+  overrides?: CatalogOverrides;
+  error?: string;
+} {
+  const category = sanitizeCategoryRecord(rawCategory);
+  if (!category) {
+    return { ok: false, error: 'Valid category name and ID are required.' };
+  }
+  const current = loadState();
+  const prev = normalizeCatalogOverrides(current.catalogOverrides);
+  const next: CatalogOverrides = {
+    ...prev,
+    updatedAt: Date.now(),
+    addedCategories: [...prev.addedCategories.filter((c) => c.id !== category.id), category],
+    deletedCategoryIds: prev.deletedCategoryIds.filter((id) => id !== category.id),
+  };
+  saveState({ ...current, catalogOverrides: next });
+  return { ok: true, category, overrides: next };
+}
+
+export function updateServerCatalogCategory(
+  originalId: string,
+  rawCategory: unknown
+): {
+  ok: boolean;
+  category?: CategoryDefinition;
+  overrides?: CatalogOverrides;
+  error?: string;
+} {
+  const cleanId = sanitizeText(originalId, 80);
+  const category = sanitizeCategoryRecord(rawCategory, cleanId);
+  if (!cleanId || !category) {
+    return { ok: false, error: 'Valid category ID and name are required.' };
+  }
+  const current = loadState();
+  const prev = normalizeCatalogOverrides(current.catalogOverrides);
+  const nextUpdated = { ...prev.updatedCategories, [cleanId]: category };
+  const nextAdded = prev.addedCategories.map((c) => (c.id === cleanId ? category : c));
+  const next: CatalogOverrides = {
+    ...prev,
+    updatedAt: Date.now(),
+    addedCategories: nextAdded,
+    updatedCategories: nextUpdated,
+    deletedCategoryIds: prev.deletedCategoryIds.filter((id) => id !== cleanId),
+  };
+  saveState({ ...current, catalogOverrides: next });
+  return { ok: true, category, overrides: next };
+}
+
+export function deleteServerCatalogCategory(
+  categoryId: string,
+  linkedProductIds: string[] = []
+): {
+  ok: boolean;
+  overrides: CatalogOverrides;
+} {
+  const cleanId = sanitizeText(categoryId, 80);
+  const current = loadState();
+  const prev = normalizeCatalogOverrides(current.catalogOverrides);
+  if (!cleanId) return { ok: false, overrides: prev };
+  const nextUpdatedCats = { ...prev.updatedCategories };
+  delete nextUpdatedCats[cleanId];
+  const cleanLinked = linkedProductIds.map((id) => sanitizeText(id, 80)).filter(Boolean);
+  const linkedSet = new Set(cleanLinked);
+  const nextUpdatedProds = { ...prev.updatedProducts };
+  for (const pid of cleanLinked) {
+    delete nextUpdatedProds[pid];
+  }
+  const next: CatalogOverrides = {
+    ...prev,
+    updatedAt: Date.now(),
+    addedCategories: prev.addedCategories.filter((c) => c.id !== cleanId),
+    updatedCategories: nextUpdatedCats,
+    deletedCategoryIds: Array.from(new Set([...prev.deletedCategoryIds, cleanId])),
+    addedProducts: prev.addedProducts.filter((p) => !linkedSet.has(p.id)),
+    updatedProducts: nextUpdatedProds,
+    deletedProductIds: Array.from(new Set([...prev.deletedProductIds, ...cleanLinked])),
+  };
+  saveState({ ...current, catalogOverrides: next });
+  return { ok: true, overrides: next };
+}
+
+export function resetServerCatalogOverrides(): CatalogOverrides {
+  const current = loadState();
+  const empty = createEmptyCatalogOverrides();
+  saveState({ ...current, catalogOverrides: empty });
+  return empty;
+}
+

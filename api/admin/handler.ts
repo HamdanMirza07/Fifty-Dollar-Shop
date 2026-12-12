@@ -11,9 +11,16 @@ import {
   verifyAuthToken,
 } from '../../lib/security.ts';
 import {
+  addServerCatalogCategory,
+  addServerCatalogProduct,
+  deleteServerCatalogCategory,
+  deleteServerCatalogProduct,
   deleteServerOrder,
   getServerOrders,
   getServerStoreSettings,
+  resetServerCatalogOverrides,
+  updateServerCatalogCategory,
+  updateServerCatalogProduct,
   updateServerOrderStatus,
   updateServerStoreSettings,
 } from '../../lib/storeState.ts';
@@ -111,6 +118,49 @@ export default async function handler(req: ServerlessReq, res: ServerlessRes) {
     return;
   }
 
+  if (route === 'meta/verify' && method === 'POST') {
+    const ip = getClientIp(req);
+    if (!checkRateLimit(`meta-verify:${ip}`, 30, 5 * 60_000)) {
+      res.status(429).json({
+        ok: false,
+        connected: false,
+        error: 'Too many Meta verification requests. Please wait a minute.',
+      });
+      return;
+    }
+    const overrideId = typeof body.catalogId === 'string' ? body.catalogId : undefined;
+    const result = await verifyMetaCatalogConnection(overrideId);
+    res.status(200).json({ ok: result.connected, ...result });
+    return;
+  }
+
+  if (route === 'meta/sync' && method === 'POST') {
+    const ip = getClientIp(req);
+    if (!checkRateLimit(`meta-sync:${ip}`, 20, 5 * 60_000)) {
+      res.status(429).json({
+        ok: false,
+        syncedCount: 0,
+        catalogId: '',
+        message: 'Too many Meta sync requests. Please wait a minute and try again.',
+      });
+      return;
+    }
+    const catalogId = typeof body.catalogId === 'string' ? body.catalogId : undefined;
+    const domain = typeof body.domain === 'string' ? body.domain : undefined;
+    try {
+      const result = await syncLiveCatalogToMetaShop({ catalogId, domain });
+      res.status(result.ok ? 200 : 400).json(result);
+    } catch {
+      res.status(500).json({
+        ok: false,
+        syncedCount: 0,
+        catalogId: catalogId ?? '',
+        message: 'Unexpected error while syncing catalog to Meta Shop.',
+      });
+    }
+    return;
+  }
+
   // All routes below require valid Admin Bearer token
   if (!getAdminBearer(req)) {
     res.status(401).json({ ok: false, error: 'Admin authentication required.' });
@@ -150,25 +200,68 @@ export default async function handler(req: ServerlessReq, res: ServerlessRes) {
     return;
   }
 
-  if (route === 'meta/verify' && method === 'POST') {
-    const overrideId = typeof body.catalogId === 'string' ? body.catalogId : undefined;
-    const result = await verifyMetaCatalogConnection(overrideId);
-    res.status(200).json({ ok: true, ...result });
+  if (route === 'catalog/products' && method === 'POST') {
+    const result = addServerCatalogProduct(req.body);
+    if (!result.ok) {
+      res.status(400).json({ ok: false, error: result.error });
+      return;
+    }
+    res.status(201).json({ ok: true, product: result.product, overrides: result.overrides });
     return;
   }
 
-  if (route === 'meta/sync' && method === 'POST') {
-    try {
-      const result = await syncLiveCatalogToMetaShop();
-      res.status(result.ok ? 200 : 400).json(result);
-    } catch {
-      res.status(500).json({
-        ok: false,
-        syncedCount: 0,
-        catalogId: '',
-        message: 'Unexpected error while syncing catalog to Meta Shop.',
-      });
+  if (segments[0] === 'catalog' && segments[1] === 'products' && segments[2]) {
+    const id = decodeURIComponent(segments[2]);
+    if (method === 'PUT') {
+      const result = updateServerCatalogProduct(id, req.body);
+      if (!result.ok) {
+        res.status(400).json({ ok: false, error: result.error });
+        return;
+      }
+      res.status(200).json({ ok: true, product: result.product, overrides: result.overrides });
+      return;
     }
+    if (method === 'DELETE') {
+      const result = deleteServerCatalogProduct(id);
+      res.status(200).json({ ok: true, overrides: result.overrides });
+      return;
+    }
+  }
+
+  if (route === 'catalog/categories' && method === 'POST') {
+    const result = addServerCatalogCategory(req.body);
+    if (!result.ok) {
+      res.status(400).json({ ok: false, error: result.error });
+      return;
+    }
+    res.status(201).json({ ok: true, category: result.category, overrides: result.overrides });
+    return;
+  }
+
+  if (segments[0] === 'catalog' && segments[1] === 'categories' && segments[2]) {
+    const id = decodeURIComponent(segments[2]);
+    if (method === 'PUT') {
+      const result = updateServerCatalogCategory(id, req.body);
+      if (!result.ok) {
+        res.status(400).json({ ok: false, error: result.error });
+        return;
+      }
+      res.status(200).json({ ok: true, category: result.category, overrides: result.overrides });
+      return;
+    }
+    if (method === 'DELETE') {
+      const linked = Array.isArray(body.linkedProductIds)
+        ? body.linkedProductIds.map((x) => String(x))
+        : [];
+      const result = deleteServerCatalogCategory(id, linked);
+      res.status(200).json({ ok: true, overrides: result.overrides });
+      return;
+    }
+  }
+
+  if (route === 'catalog/reset' && method === 'POST') {
+    const overrides = resetServerCatalogOverrides();
+    res.status(200).json({ ok: true, overrides });
     return;
   }
 

@@ -1,5 +1,10 @@
 import type { CategoryDefinition, Product } from '../src/data/products.ts';
 import {
+  applyCatalogOverrides,
+  type CatalogOverrides,
+} from '../src/utils/catalogMerge.ts';
+import { getServerCatalogOverrides } from './storeState.ts';
+import {
   mapWooRawPayload,
   type WcCategoryRaw,
   type WcProductRaw,
@@ -198,6 +203,20 @@ export async function fetchLiveWooCatalog(
   };
   catalogCache = payload;
   return payload;
+}
+
+export async function getEffectiveCatalog(forceRefresh = false): Promise<
+  CachedCatalogPayload & { overrides: CatalogOverrides }
+> {
+  const base = await fetchLiveWooCatalog(forceRefresh);
+  const overrides = getServerCatalogOverrides();
+  const merged = applyCatalogOverrides(base.products, base.categories, overrides);
+  return {
+    ...base,
+    products: merged.products,
+    categories: merged.categories,
+    overrides,
+  };
 }
 
 export interface WooOrderCreateInput {

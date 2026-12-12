@@ -18,6 +18,13 @@ import {
   type WcCategoryRaw,
   type WcProductRaw,
 } from '../utils/wooMapper';
+import {
+  applyCatalogOverrides,
+  createEmptyCatalogOverrides,
+  hasCatalogOverrides,
+  normalizeCatalogOverrides,
+  type CatalogOverrides,
+} from '../utils/catalogMerge';
 
 export type StoreCurrencyCode = 'USD' | 'EUR' | 'GBP' | 'CAD' | 'AUD' | 'PKR';
 export type PaymentMethodOption = 'Stripe' | 'Cash on Delivery' | 'Bank Transfer';
@@ -122,6 +129,7 @@ export interface StoreOrder {
 
 const BLOGS_KEY = 'fds_studio_blogs_v1';
 const SETTINGS_KEY = 'fds_store_settings_v3';
+const CATALOG_OVERRIDES_KEY = 'fds_catalog_overrides_v1';
 
 const LEGACY_KEYS_TO_PURGE = [
   'fds_admin_password_v1',
@@ -217,6 +225,7 @@ interface WooCatalogResponse {
   error?: string;
   products?: Product[];
   categories?: CategoryDefinition[];
+  overrides?: CatalogOverrides;
 }
 
 interface StoreContextValue {
@@ -265,7 +274,10 @@ interface StoreContextValue {
     vertical?: string;
     error?: string;
   }>;
-  syncMetaCatalog: () => Promise<{
+  syncMetaCatalog: (
+    overrideCatalogId?: string,
+    overrideDomain?: string
+  ) => Promise<{
     ok: boolean;
     syncedCount: number;
     catalogId: string;
@@ -569,6 +581,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     setCatalogLoading(true);
     setCatalogError(null);
 
+    const localOverrides = normalizeCatalogOverrides(
+      readJsonStorage<CatalogOverrides>(CATALOG_OVERRIDES_KEY, createEmptyCatalogOverrides())
+    );
+
     try {
       const apiUrl = force
         ? '/api/woocommerce/catalog?refresh=1'
@@ -579,8 +595,28 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         if (contentType.includes('application/json')) {
           const data = (await response.json()) as WooCatalogResponse;
           if (response.ok && data.ok && Array.isArray(data.products) && data.products.length > 0) {
-            setProducts(data.products);
-            setCategories(Array.isArray(data.categories) ? data.categories : []);
+            const serverOverrides = normalizeCatalogOverrides(data.overrides);
+            const serverProds = data.products;
+            const serverCats = Array.isArray(data.categories) ? data.categories : [];
+
+            if (
+              hasCatalogOverrides(localOverrides) &&
+              localOverrides.updatedAt > serverOverrides.updatedAt
+            ) {
+              const merged = applyCatalogOverrides(serverProds, serverCats, localOverrides);
+              setProducts(merged.products);
+              setCategories(merged.categories);
+            } else {
+              if (serverOverrides.updatedAt > localOverrides.updatedAt) {
+                try {
+                  localStorage.setItem(CATALOG_OVERRIDES_KEY, JSON.stringify(serverOverrides));
+                } catch {
+                  // ignore quota errors
+                }
+              }
+              setProducts(serverProds);
+              setCategories(serverCats);
+            }
             setMissingCredentials(false);
             setCatalogError(null);
             setLastSyncedAt(data.fetchedAt ?? Date.now());
@@ -608,8 +644,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
               Array.isArray(phpData.rawCategories) ? phpData.rawCategories : [],
               phpData.rawProducts
             );
-            setProducts(mapped.products);
-            setCategories(mapped.categories);
+            const merged = applyCatalogOverrides(mapped.products, mapped.categories, localOverrides);
+            setProducts(merged.products);
+            setCategories(merged.categories);
             setMissingCredentials(false);
             setCatalogError(null);
             setLastSyncedAt(Date.now());
@@ -636,8 +673,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             : [];
         if (Array.isArray(rawProducts) && rawProducts.length > 0) {
           const mapped = mapWooRawPayload(rawCategories, rawProducts);
-          setProducts(mapped.products);
-          setCategories(mapped.categories);
+          const merged = applyCatalogOverrides(mapped.products, mapped.categories, localOverrides);
+          setProducts(merged.products);
+          setCategories(merged.categories);
           setMissingCredentials(false);
           setCatalogError(null);
           setLastSyncedAt(Date.now());
@@ -767,48 +805,183 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     [products]
   );
 
-  const addProduct = useCallback((product: Product) => {
-    setProducts((prev) => [product, ...prev]);
-  }, []);
-
-  const updateProduct = useCallback((productId: string, updated: Product) => {
-    setProducts((prev) => prev.map((p) => (p.id === productId ? updated : p)));
-  }, []);
-
-  const deleteProduct = useCallback((productId: string) => {
-    setProducts((prev) => prev.filter((p) => p.id !== productId));
-  }, []);
-
-  const addCategory = useCallback((category: CategoryDefinition) => {
-    setCategories((prev) => [...prev, category]);
-  }, []);
-
-  const updateCategory = useCallback(
-    (originalId: string, updated: CategoryDefinition) => {
-      setCategories((prev) =>
-        prev.map((c) => (c.id === originalId ? updated : c))
+  const mutateLocalCatalogOverrides = useCallback(
+    (updater: (prev: CatalogOverrides) => CatalogOverrides) => {
+      const current = normalizeCatalogOverrides(
+        readJsonStorage<CatalogOverrides>(CATALOG_OVERRIDES_KEY, createEmptyCatalogOverrides())
       );
-      if (originalId !== updated.id) {
-        setProducts((prev) =>
-          prev.map((p) =>
-            p.category === originalId ? { ...p, category: updated.id } : p
-          )
-        );
+      const next = updater(current);
+      try {
+        localStorage.setItem(CATALOG_OVERRIDES_KEY, JSON.stringify(next));
+      } catch {
+        // ignore quota errors
       }
+      return next;
     },
     []
   );
 
-  const deleteCategory = useCallback(
-    (categoryId: string, removeLinkedProducts = true) => {
-      setCategories((prev) => prev.filter((c) => c.id !== categoryId));
-      if (removeLinkedProducts) {
-        setProducts((prev) =>
-          prev.filter((p) => !productBelongsToCategory(p, categoryId))
-        );
+  const addProduct = useCallback(
+    (product: Product) => {
+      setProducts((prev) => [product, ...prev]);
+      mutateLocalCatalogOverrides((prev) => ({
+        ...prev,
+        updatedAt: Date.now(),
+        addedProducts: [product, ...prev.addedProducts.filter((p) => p.id !== product.id)],
+        deletedProductIds: prev.deletedProductIds.filter((id) => id !== product.id),
+      }));
+      if (adminToken) {
+        void fetch('/api/admin/catalog/products', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${adminToken}`,
+          },
+          body: JSON.stringify(product),
+        }).catch(() => {});
       }
     },
-    []
+    [adminToken, mutateLocalCatalogOverrides]
+  );
+
+  const updateProduct = useCallback(
+    (productId: string, updated: Product) => {
+      setProducts((prev) => prev.map((p) => (p.id === productId ? updated : p)));
+      mutateLocalCatalogOverrides((prev) => ({
+        ...prev,
+        updatedAt: Date.now(),
+        addedProducts: prev.addedProducts.map((p) => (p.id === productId ? updated : p)),
+        updatedProducts: { ...prev.updatedProducts, [productId]: updated },
+        deletedProductIds: prev.deletedProductIds.filter((id) => id !== productId),
+      }));
+      if (adminToken) {
+        void fetch(`/api/admin/catalog/products/${encodeURIComponent(productId)}`, {
+          method: 'PUT',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${adminToken}`,
+          },
+          body: JSON.stringify(updated),
+        }).catch(() => {});
+      }
+    },
+    [adminToken, mutateLocalCatalogOverrides]
+  );
+
+  const deleteProduct = useCallback(
+    (productId: string) => {
+      setProducts((prev) => prev.filter((p) => p.id !== productId));
+      mutateLocalCatalogOverrides((prev) => {
+        const nextUpdated = { ...prev.updatedProducts };
+        delete nextUpdated[productId];
+        return {
+          ...prev,
+          updatedAt: Date.now(),
+          addedProducts: prev.addedProducts.filter((p) => p.id !== productId),
+          updatedProducts: nextUpdated,
+          deletedProductIds: Array.from(new Set([...prev.deletedProductIds, productId])),
+        };
+      });
+      if (adminToken) {
+        void fetch(`/api/admin/catalog/products/${encodeURIComponent(productId)}`, {
+          method: 'DELETE',
+          headers: { Authorization: `Bearer ${adminToken}` },
+        }).catch(() => {});
+      }
+    },
+    [adminToken, mutateLocalCatalogOverrides]
+  );
+
+  const addCategory = useCallback(
+    (category: CategoryDefinition) => {
+      setCategories((prev) => [...prev, category]);
+      mutateLocalCatalogOverrides((prev) => ({
+        ...prev,
+        updatedAt: Date.now(),
+        addedCategories: [...prev.addedCategories.filter((c) => c.id !== category.id), category],
+        deletedCategoryIds: prev.deletedCategoryIds.filter((id) => id !== category.id),
+      }));
+      if (adminToken) {
+        void fetch('/api/admin/catalog/categories', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${adminToken}`,
+          },
+          body: JSON.stringify(category),
+        }).catch(() => {});
+      }
+    },
+    [adminToken, mutateLocalCatalogOverrides]
+  );
+
+  const updateCategory = useCallback(
+    (originalId: string, updated: CategoryDefinition) => {
+      setCategories((prev) => prev.map((c) => (c.id === originalId ? updated : c)));
+      if (originalId !== updated.id) {
+        setProducts((prev) =>
+          prev.map((p) => (p.category === originalId ? { ...p, category: updated.id } : p))
+        );
+      }
+      mutateLocalCatalogOverrides((prev) => ({
+        ...prev,
+        updatedAt: Date.now(),
+        addedCategories: prev.addedCategories.map((c) => (c.id === originalId ? updated : c)),
+        updatedCategories: { ...prev.updatedCategories, [originalId]: updated },
+        deletedCategoryIds: prev.deletedCategoryIds.filter((id) => id !== originalId),
+      }));
+      if (adminToken) {
+        void fetch(`/api/admin/catalog/categories/${encodeURIComponent(originalId)}`, {
+          method: 'PUT',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${adminToken}`,
+          },
+          body: JSON.stringify(updated),
+        }).catch(() => {});
+      }
+    },
+    [adminToken, mutateLocalCatalogOverrides]
+  );
+
+  const deleteCategory = useCallback(
+    (categoryId: string, removeLinkedProducts = true) => {
+      const linkedProductIds = removeLinkedProducts
+        ? products.filter((p) => productBelongsToCategory(p, categoryId)).map((p) => p.id)
+        : [];
+      setCategories((prev) => prev.filter((c) => c.id !== categoryId));
+      if (removeLinkedProducts) {
+        setProducts((prev) => prev.filter((p) => !productBelongsToCategory(p, categoryId)));
+      }
+      mutateLocalCatalogOverrides((prev) => {
+        const nextUpdatedCats = { ...prev.updatedCategories };
+        delete nextUpdatedCats[categoryId];
+        const linkedSet = new Set(linkedProductIds);
+        const nextUpdatedProds = { ...prev.updatedProducts };
+        for (const pid of linkedProductIds) delete nextUpdatedProds[pid];
+        return {
+          ...prev,
+          updatedAt: Date.now(),
+          addedCategories: prev.addedCategories.filter((c) => c.id !== categoryId),
+          updatedCategories: nextUpdatedCats,
+          deletedCategoryIds: Array.from(new Set([...prev.deletedCategoryIds, categoryId])),
+          addedProducts: prev.addedProducts.filter((p) => !linkedSet.has(p.id)),
+          updatedProducts: nextUpdatedProds,
+          deletedProductIds: Array.from(new Set([...prev.deletedProductIds, ...linkedProductIds])),
+        };
+      });
+      if (adminToken) {
+        void fetch(`/api/admin/catalog/categories/${encodeURIComponent(categoryId)}`, {
+          method: 'DELETE',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${adminToken}`,
+          },
+          body: JSON.stringify({ linkedProductIds }),
+        }).catch(() => {});
+      }
+    },
+    [adminToken, mutateLocalCatalogOverrides, products]
   );
 
   const updateStoreSettings = useCallback((patch: Partial<StoreSettings>) => {
@@ -907,108 +1080,115 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     }
   }, [adminToken]);
 
-  const verifyMetaConnection = useCallback(
-    async (overrideCatalogId?: string) => {
-      if (!adminToken) {
-        return { connected: false, error: 'Admin session required.' };
-      }
-      try {
-        const res = await fetch('/api/admin/meta/verify', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${adminToken}`,
-          },
-          body: JSON.stringify(
-            overrideCatalogId ? { catalogId: overrideCatalogId } : {}
-          ),
-        });
-        const data = await safeParseJson<{
-          connected?: boolean;
-          catalogId?: string;
-          catalogName?: string;
-          productCount?: number;
-          vertical?: string;
-          error?: string;
-        }>(res);
-        if (!data) {
-          return {
-            connected: false,
-            error: `Meta verification route returned HTTP ${res.status}.`,
-          };
-        }
-        return {
-          connected: Boolean(data.connected),
-          catalogId: data.catalogId,
-          catalogName: data.catalogName,
-          productCount: data.productCount,
-          vertical: data.vertical,
-          error: data.error,
-        };
-      } catch {
-        return { connected: false, error: 'Network error contacting Meta verification route.' };
-      }
-    },
-    [adminToken]
-  );
-
-  const syncMetaCatalog = useCallback(async () => {
-    if (!adminToken) {
-      return {
-        ok: false,
-        syncedCount: 0,
-        catalogId: storeSettings.metaShop.catalogId,
-        message: 'Admin session required.',
-      };
-    }
+  const verifyMetaConnection = useCallback(async (overrideCatalogId?: string) => {
     try {
-      const res = await fetch('/api/admin/meta/sync', {
+      const res = await fetch('/api/meta/verify', {
         method: 'POST',
-        headers: { Authorization: `Bearer ${adminToken}` },
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(
+          overrideCatalogId ? { catalogId: overrideCatalogId } : {}
+        ),
       });
       const data = await safeParseJson<{
-        ok?: boolean;
-        syncedCount?: number;
+        connected?: boolean;
         catalogId?: string;
-        message?: string;
-        validationErrors?: string[];
+        catalogName?: string;
+        productCount?: number;
+        vertical?: string;
+        error?: string;
       }>(res);
       if (!data) {
         return {
-          ok: false,
-          syncedCount: 0,
-          catalogId: storeSettings.metaShop.catalogId,
-          message: `Meta sync endpoint returned HTTP ${res.status}.`,
+          connected: false,
+          error: `Meta verification route returned HTTP ${res.status}.`,
         };
       }
-      if (data.ok) {
-        setStoreSettings((prev) => ({
-          ...prev,
-          metaShop: {
-            ...prev.metaShop,
-            lastSyncedAt: new Date().toISOString(),
-            lastSyncedCount: data.syncedCount ?? prev.metaShop.lastSyncedCount,
-            lastSyncMessage: data.message ?? prev.metaShop.lastSyncMessage,
-            syncedProductIds: products.map((p) => p.id),
-          },
-        }));
+      if (data.connected) {
+        setGatewayStatus((prev) => ({ ...prev, metaConfigured: true }));
       }
       return {
-        ok: Boolean(data.ok),
-        syncedCount: data.syncedCount ?? 0,
-        catalogId: data.catalogId ?? storeSettings.metaShop.catalogId,
-        message: data.message ?? 'Meta Shop sync finished.',
-        validationErrors: data.validationErrors,
+        connected: Boolean(data.connected),
+        catalogId: data.catalogId,
+        catalogName: data.catalogName,
+        productCount: data.productCount,
+        vertical: data.vertical,
+        error: data.error,
       };
     } catch {
-      return {
-        ok: false,
-        syncedCount: 0,
-        catalogId: storeSettings.metaShop.catalogId,
-        message: 'Network error reaching Meta Shop sync server.',
-      };
+      return { connected: false, error: 'Network error contacting Meta verification route.' };
     }
-  }, [adminToken, storeSettings.metaShop.catalogId]);
+  }, []);
+
+  const syncMetaCatalog = useCallback(
+    async (overrideCatalogId?: string, overrideDomain?: string) => {
+      const targetCatalogId = overrideCatalogId ?? storeSettings.metaShop.catalogId;
+      const targetDomain = overrideDomain ?? storeSettings.metaShop.domain;
+      try {
+        const res = await fetch('/api/meta/sync', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            catalogId: targetCatalogId,
+            domain: targetDomain,
+          }),
+        });
+        const data = await safeParseJson<{
+          ok?: boolean;
+          syncedCount?: number;
+          catalogId?: string;
+          lastSyncedAt?: string;
+          syncedProductIds?: string[];
+          message?: string;
+          error?: string;
+          validationErrors?: string[];
+        }>(res);
+        if (!data) {
+          return {
+            ok: false,
+            syncedCount: 0,
+            catalogId: targetCatalogId,
+            message: `Meta sync endpoint returned HTTP ${res.status}.`,
+          };
+        }
+        const resolvedMessage =
+          data.message ?? data.error ?? 'Unable to sync catalog with Meta Shop.';
+        if (data.ok) {
+          setGatewayStatus((prev) => ({ ...prev, metaConfigured: true }));
+          setStoreSettings((prev) => ({
+            ...prev,
+            metaShop: {
+              ...prev.metaShop,
+              catalogId: data.catalogId ?? targetCatalogId,
+              domain: targetDomain,
+              lastSyncedAt: data.lastSyncedAt ?? new Date().toISOString(),
+              lastSyncedCount: data.syncedCount ?? prev.metaShop.lastSyncedCount,
+              lastSyncMessage: resolvedMessage,
+              syncedProductIds: data.syncedProductIds ?? products.map((p) => p.id),
+            },
+          }));
+        }
+        return {
+          ok: Boolean(data.ok),
+          syncedCount: data.syncedCount ?? 0,
+          catalogId: data.catalogId ?? targetCatalogId,
+          message: resolvedMessage,
+          validationErrors: data.validationErrors,
+        };
+      } catch {
+        return {
+          ok: false,
+          syncedCount: 0,
+          catalogId: targetCatalogId,
+          message: 'Network error reaching Meta Shop sync server.',
+        };
+      }
+    },
+    [products, storeSettings.metaShop.catalogId, storeSettings.metaShop.domain]
+  );
 
   const updateOrderStatus = useCallback(
     async (orderNumber: string, status: OrderStatus) => {
@@ -1178,10 +1358,26 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const resetCatalogToDefaults = useCallback(() => {
-    void refreshCatalog(true);
+    try {
+      localStorage.removeItem(CATALOG_OVERRIDES_KEY);
+    } catch {
+      // ignore storage access errors
+    }
+    if (adminToken) {
+      void fetch('/api/admin/catalog/reset', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${adminToken}` },
+      })
+        .catch(() => {})
+        .finally(() => {
+          void refreshCatalog(true);
+        });
+    } else {
+      void refreshCatalog(true);
+    }
     setStoreSettings(DEFAULT_STORE_SETTINGS);
     setBlogs(SEED_BLOGS);
-  }, [refreshCatalog]);
+  }, [adminToken, refreshCatalog]);
 
   const value: StoreContextValue = {
     products,

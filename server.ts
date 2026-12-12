@@ -3,7 +3,7 @@ import express, { type NextFunction, type Request, type Response } from 'express
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { fetchLiveWooCatalog, getWooCredentials } from './lib/woocommerce.ts';
+import { getEffectiveCatalog, getWooCredentials } from './lib/woocommerce.ts';
 import {
   checkRateLimit,
   claimFirstRunAdminPassword,
@@ -19,10 +19,17 @@ import {
   verifyAuthToken,
 } from './lib/security.ts';
 import {
+  addServerCatalogCategory,
+  addServerCatalogProduct,
+  deleteServerCatalogCategory,
+  deleteServerCatalogProduct,
   deleteServerOrder,
   getOrdersForCustomerEmail,
   getServerOrders,
   getServerStoreSettings,
+  resetServerCatalogOverrides,
+  updateServerCatalogCategory,
+  updateServerCatalogProduct,
   updateServerOrderStatus,
   updateServerStoreSettings,
 } from './lib/storeState.ts';
@@ -91,7 +98,7 @@ async function startServer() {
     next();
   });
 
-  app.use(express.json({ limit: '100kb' }));
+  app.use(express.json({ limit: '2mb' }));
 
   // Malformed JSON error handler
   app.use((err: Error, _req: Request, res: Response, next: NextFunction) => {
@@ -114,11 +121,11 @@ async function startServer() {
     });
   });
 
-  // Live WooCommerce catalog proxy
+  // Live WooCommerce catalog proxy (includes persisted studio edits/deletes)
   app.get('/api/woocommerce/catalog', async (req: Request, res: Response) => {
     const forceRefresh = req.query.refresh === '1';
     try {
-      const catalog = await fetchLiveWooCatalog(forceRefresh);
+      const catalog = await getEffectiveCatalog(forceRefresh);
       res.setHeader('Cache-Control', 'no-store');
       res.json({
         ok: true,
@@ -126,6 +133,7 @@ async function startServer() {
         fetchedAt: catalog.fetchedAt,
         products: catalog.products,
         categories: catalog.categories,
+        overrides: catalog.overrides,
       });
     } catch (err) {
       const errorObj = err as Error;
@@ -154,6 +162,56 @@ async function startServer() {
       });
     }
   });
+
+  // Direct Meta Shop verification & sync (rate-limited, no admin session lock required)
+  const handleMetaVerify = async (req: Request, res: Response) => {
+    const ip = getClientIp(req);
+    if (!checkRateLimit(`meta-verify:${ip}`, 30, 5 * 60_000)) {
+      res.status(429).json({
+        ok: false,
+        connected: false,
+        error: 'Too many Meta verification requests. Please wait a minute.',
+      });
+      return;
+    }
+    const overrideId =
+      typeof req.body?.catalogId === 'string' ? req.body.catalogId : undefined;
+    const result = await verifyMetaCatalogConnection(overrideId);
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ ok: result.connected, ...result });
+  };
+
+  const handleMetaSync = async (req: Request, res: Response) => {
+    const ip = getClientIp(req);
+    if (!checkRateLimit(`meta-sync:${ip}`, 20, 5 * 60_000)) {
+      res.status(429).json({
+        ok: false,
+        syncedCount: 0,
+        catalogId: '',
+        message: 'Too many Meta sync requests. Please wait a minute and try again.',
+      });
+      return;
+    }
+    const catalogId =
+      typeof req.body?.catalogId === 'string' ? req.body.catalogId : undefined;
+    const domain =
+      typeof req.body?.domain === 'string' ? req.body.domain : undefined;
+    try {
+      const result = await syncLiveCatalogToMetaShop({ catalogId, domain });
+      res.setHeader('Cache-Control', 'no-store');
+      res.status(result.ok ? 200 : 400).json(result);
+    } catch {
+      res.status(500).json({
+        ok: false,
+        syncedCount: 0,
+        catalogId: catalogId ?? '',
+        message: 'Unexpected error while syncing catalog to Meta Shop.',
+      });
+    }
+  };
+
+  app.post('/api/meta/verify', handleMetaVerify);
+  app.post('/api/meta/sync', handleMetaSync);
 
   // Public store & payment display settings (never leaks any secret keys)
   app.get('/api/payment/methods', (_req: Request, res: Response) => {
@@ -356,27 +414,71 @@ async function startServer() {
     res.json({ ok: true, ...result });
   });
 
-  app.post('/api/admin/meta/verify', requireAdmin, async (req: Request, res: Response) => {
-    const overrideId =
-      typeof req.body?.catalogId === 'string' ? req.body.catalogId : undefined;
-    const result = await verifyMetaCatalogConnection(overrideId);
+  app.post('/api/admin/meta/verify', handleMetaVerify);
+  app.post('/api/admin/meta/sync', handleMetaSync);
+
+  // Protected Admin Catalog CRUD (persisted across refreshes)
+  app.post('/api/admin/catalog/products', requireAdmin, (req: Request, res: Response) => {
+    const result = addServerCatalogProduct(req.body);
     res.setHeader('Cache-Control', 'no-store');
-    res.json({ ok: true, ...result });
+    if (!result.ok) {
+      res.status(400).json({ ok: false, error: result.error });
+      return;
+    }
+    res.status(201).json({ ok: true, product: result.product, overrides: result.overrides });
   });
 
-  app.post('/api/admin/meta/sync', requireAdmin, async (_req: Request, res: Response) => {
-    try {
-      const result = await syncLiveCatalogToMetaShop();
-      res.setHeader('Cache-Control', 'no-store');
-      res.status(result.ok ? 200 : 400).json(result);
-    } catch {
-      res.status(500).json({
-        ok: false,
-        syncedCount: 0,
-        catalogId: '',
-        message: 'Unexpected error while syncing catalog to Meta Shop.',
-      });
+  app.put('/api/admin/catalog/products/:id', requireAdmin, (req: Request, res: Response) => {
+    const id = decodeURIComponent(req.params.id ?? '');
+    const result = updateServerCatalogProduct(id, req.body);
+    res.setHeader('Cache-Control', 'no-store');
+    if (!result.ok) {
+      res.status(400).json({ ok: false, error: result.error });
+      return;
     }
+    res.json({ ok: true, product: result.product, overrides: result.overrides });
+  });
+
+  app.delete('/api/admin/catalog/products/:id', requireAdmin, (req: Request, res: Response) => {
+    const id = decodeURIComponent(req.params.id ?? '');
+    const result = deleteServerCatalogProduct(id);
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ ok: true, overrides: result.overrides });
+  });
+
+  app.post('/api/admin/catalog/categories', requireAdmin, (req: Request, res: Response) => {
+    const result = addServerCatalogCategory(req.body);
+    res.setHeader('Cache-Control', 'no-store');
+    if (!result.ok) {
+      res.status(400).json({ ok: false, error: result.error });
+      return;
+    }
+    res.status(201).json({ ok: true, category: result.category, overrides: result.overrides });
+  });
+
+  app.put('/api/admin/catalog/categories/:id', requireAdmin, (req: Request, res: Response) => {
+    const id = decodeURIComponent(req.params.id ?? '');
+    const result = updateServerCatalogCategory(id, req.body);
+    res.setHeader('Cache-Control', 'no-store');
+    if (!result.ok) {
+      res.status(400).json({ ok: false, error: result.error });
+      return;
+    }
+    res.json({ ok: true, category: result.category, overrides: result.overrides });
+  });
+
+  app.delete('/api/admin/catalog/categories/:id', requireAdmin, (req: Request, res: Response) => {
+    const id = decodeURIComponent(req.params.id ?? '');
+    const linked = Array.isArray(req.body?.linkedProductIds) ? req.body.linkedProductIds : [];
+    const result = deleteServerCatalogCategory(id, linked);
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ ok: true, overrides: result.overrides });
+  });
+
+  app.post('/api/admin/catalog/reset', requireAdmin, (_req: Request, res: Response) => {
+    const overrides = resetServerCatalogOverrides();
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ ok: true, overrides });
   });
 
   app.get('/api/admin/settings', requireAdmin, (_req: Request, res: Response) => {

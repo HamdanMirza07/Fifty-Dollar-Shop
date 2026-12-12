@@ -1,4 +1,4 @@
-import { fetchLiveWooCatalog } from './woocommerce.ts';
+import { getEffectiveCatalog } from './woocommerce.ts';
 import {
   getServerStoreSettings,
   updateServerStoreSettings,
@@ -85,13 +85,36 @@ export async function verifyMetaCatalogConnection(overrideCatalogId?: string): P
     };
 
     if (!response.ok || data?.error) {
+      const baseErr = sanitizeText(
+        data?.error?.message ?? `Meta Graph API returned HTTP ${response.status}.`,
+        220
+      );
+      const businessId = assertNumericId(settings.metaShop.businessId);
+      let hint = '';
+      if (businessId && /does not exist|missing permissions|Unsupported/i.test(baseErr)) {
+        try {
+          const bizRes = await fetch(
+            `https://graph.facebook.com/v21.0/${businessId}/owned_product_catalogs?fields=id,name`,
+            { headers: { Authorization: `Bearer ${token}` } }
+          );
+          const bizData = (await bizRes.json()) as {
+            data?: Array<{ id?: string; name?: string }>;
+          };
+          if (bizRes.ok && Array.isArray(bizData.data) && bizData.data.length > 0) {
+            const list = bizData.data
+              .slice(0, 5)
+              .map((c) => `${c.name ?? 'Catalog'} (${c.id})`)
+              .join(', ');
+            hint = ` Accessible catalogs for this token: ${list}.`;
+          }
+        } catch {
+          // ignore secondary lookup error
+        }
+      }
       return {
         connected: false,
         catalogId,
-        error: sanitizeText(
-          data?.error?.message ?? `Meta Graph API returned HTTP ${response.status}.`,
-          220
-        ),
+        error: sanitizeText(`${baseErr}${hint}`, 320),
       };
     }
 
@@ -111,16 +134,34 @@ export async function verifyMetaCatalogConnection(overrideCatalogId?: string): P
   }
 }
 
-export async function syncLiveCatalogToMetaShop(): Promise<{
+export async function syncLiveCatalogToMetaShop(options?: {
+  catalogId?: string;
+  domain?: string;
+}): Promise<{
   ok: boolean;
   syncedCount: number;
   catalogId: string;
+  lastSyncedAt?: string;
+  syncedProductIds?: string[];
   message: string;
   handles?: string[];
   validationErrors?: string[];
 }> {
   const settings = getServerStoreSettings();
-  const meta = settings.metaShop;
+  const requestedCatalogId =
+    typeof options?.catalogId === 'string' && options.catalogId.trim()
+      ? options.catalogId
+      : settings.metaShop.catalogId;
+  const requestedDomain =
+    typeof options?.domain === 'string' && options.domain.trim()
+      ? options.domain
+      : settings.metaShop.domain;
+  const normalizedDomain = buildCanonicalDomainUrl(requestedDomain).replace(/^https?:\/\//i, '');
+  const meta = {
+    ...settings.metaShop,
+    catalogId: assertNumericId(requestedCatalogId) ?? settings.metaShop.catalogId,
+    domain: normalizedDomain,
+  };
   const catalogId = assertNumericId(meta.catalogId);
 
   if (!catalogId) {
@@ -143,7 +184,7 @@ export async function syncLiveCatalogToMetaShop(): Promise<{
     };
   }
 
-  const catalog = await fetchLiveWooCatalog(true);
+  const catalog = await getEffectiveCatalog(true);
   if (!catalog.products || catalog.products.length === 0) {
     return {
       ok: false,
@@ -172,6 +213,8 @@ export async function syncLiveCatalogToMetaShop(): Promise<{
         .map((img: string) => resolvePublicImageUrl(img, baseOrigin))
         .filter((img: string) => img !== imageLink);
 
+      const itemPrice = `${Number(p.price || 50).toFixed(2)} USD`;
+
       return {
         method: 'UPDATE',
         retailer_id: sanitizeText(p.sku || p.id, 100),
@@ -181,14 +224,14 @@ export async function syncLiveCatalogToMetaShop(): Promise<{
           description,
           availability: 'in stock',
           condition: 'new',
-          price: '50.00 USD',
+          price: itemPrice,
           link: `${baseOrigin}/product/${encodeURIComponent(p.slug)}`,
           image_link: imageLink,
           ...(extraImages.length > 0 ? { additional_image_link: extraImages } : {}),
           brand: brandName,
           product_type: sanitizeText(p.category, 100),
           custom_label_0: sanitizeText(p.category, 100),
-          custom_label_1: '$50 Flat',
+          custom_label_1: `$${Number(p.price || 50).toFixed(0)} Flat`,
         },
       };
     });
@@ -258,9 +301,10 @@ export async function syncLiveCatalogToMetaShop(): Promise<{
   }
 
   const nowIso = new Date().toISOString();
+  const syncedIds = catalog.products.map((p) => p.id);
   const statusMsg =
     validationErrors.length > 0
-      ? `Uploaded ${totalProcessed} products with ${validationErrors.length} catalog warnings.`
+      ? `Synced ${totalProcessed} products to Meta Catalog ${catalogId} (${validationErrors.length} catalog warnings).`
       : `Synced ${totalProcessed} live products to Meta Catalog ${catalogId}.`;
 
   updateServerStoreSettings({
@@ -269,6 +313,7 @@ export async function syncLiveCatalogToMetaShop(): Promise<{
       lastSyncedAt: nowIso,
       lastSyncedCount: totalProcessed,
       lastSyncMessage: statusMsg,
+      syncedProductIds: syncedIds,
     },
   });
 
@@ -276,6 +321,8 @@ export async function syncLiveCatalogToMetaShop(): Promise<{
     ok: true,
     syncedCount: totalProcessed,
     catalogId,
+    lastSyncedAt: nowIso,
+    syncedProductIds: syncedIds,
     message: statusMsg,
     handles,
     validationErrors: validationErrors.slice(0, 10),
@@ -287,7 +334,7 @@ export async function buildMetaProductXmlFeed(): Promise<string> {
   const meta = settings.metaShop;
   const baseOrigin = buildCanonicalDomainUrl(meta.domain);
   const brandName = settings.storeName || 'Fifty Dollar Shop';
-  const catalog = await fetchLiveWooCatalog(false);
+  const catalog = await getEffectiveCatalog(false);
 
   const itemsXml = catalog.products
     .map((p) => {
@@ -320,7 +367,7 @@ export async function buildMetaProductXmlFeed(): Promise<string> {
 ${extraXml ? `${extraXml}\n` : ''}      <g:brand>${escapeXml(brandName)}</g:brand>
       <g:condition>new</g:condition>
       <g:availability>${availability}</g:availability>
-      <g:price>50.00 USD</g:price>
+      <g:price>${Number(p.price || 50).toFixed(2)} USD</g:price>
       <g:product_type>${category}</g:product_type>
       <g:custom_label_0>${category}</g:custom_label_0>
     </item>`;
