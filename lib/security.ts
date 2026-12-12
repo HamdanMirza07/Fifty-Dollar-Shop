@@ -260,7 +260,7 @@ export function claimFirstRunAdminPassword(password: string): {
   if (password.length < 8 || password.length > 128) {
     return {
       ok: false,
-      error: 'Password must be between 8 and 128 characters.',
+      error: 'Admin key must be between 8 and 128 characters.',
     };
   }
   writeAdminCred({
@@ -290,16 +290,16 @@ export function updateClaimedAdminPassword(
     return {
       ok: false,
       error:
-        'Master password is managed by server environment Secret (ADMIN_PASSWORD). Update it in your Secrets settings.',
+        'Admin login key is managed by server environment Secret (ADMIN_PASSWORD). Update it in your Secrets settings.',
     };
   }
   if (!verifyAdminLoginPassword(currentPassword)) {
-    return { ok: false, error: 'Current password does not match.' };
+    return { ok: false, error: 'Current key does not match.' };
   }
   if (newPassword.length < 8 || newPassword.length > 128) {
     return {
       ok: false,
-      error: 'New password must be between 8 and 128 characters.',
+      error: 'New key must be between 8 and 128 characters.',
     };
   }
   writeAdminCred({

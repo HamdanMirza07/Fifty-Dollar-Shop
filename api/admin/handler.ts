@@ -103,7 +103,7 @@ export default async function handler(req: ServerlessReq, res: ServerlessRes) {
     }
     const password = typeof body.password === 'string' ? body.password : '';
     if (!verifyAdminLoginPassword(password)) {
-      res.status(401).json({ ok: false, error: 'Incorrect administrator password.' });
+      res.status(401).json({ ok: false, error: 'Incorrect administrator secret key.' });
       return;
     }
     const token = signAuthToken('studio-admin', 'admin');

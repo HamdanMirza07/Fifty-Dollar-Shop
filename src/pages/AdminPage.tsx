@@ -14,7 +14,6 @@ import {
   FileSpreadsheet,
   Globe,
   ImagePlus,
-  KeyRound,
   Lock,
   Package,
   Plus,
@@ -262,16 +261,16 @@ export function AdminPage() {
     try {
       if (adminNeedsSetup) {
         if (passwordInput.length < 8) {
-          setLoginError('Master password must be at least 8 characters.');
+          setLoginError('Admin secret key must be at least 8 characters.');
           return;
         }
         if (passwordInput !== confirmSetupPassword) {
-          setLoginError('Passwords do not match.');
+          setLoginError('Secret keys do not match.');
           return;
         }
         const claimRes = await claimAdminPassword(passwordInput);
         if (!claimRes.ok) {
-          setLoginError(claimRes.error ?? 'Failed to initialize admin password.');
+          setLoginError(claimRes.error ?? 'Failed to initialize admin secret key.');
           return;
         }
         setPasswordInput('');
@@ -281,7 +280,7 @@ export function AdminPage() {
 
       const res = await loginAdmin(passwordInput);
       if (!res.ok) {
-        setLoginError(res.error ?? 'Incorrect administrator password.');
+        setLoginError(res.error ?? 'Incorrect administrator secret key.');
       } else {
         setPasswordInput('');
       }
@@ -629,12 +628,12 @@ export function AdminPage() {
               </span>
               <div>
                 <h1 className="font-display text-xl font-bold text-slate-950">
-                  {adminNeedsSetup ? 'Initialize Admin Access' : 'Admin Control Center'}
+                  {adminNeedsSetup ? 'Initialize Admin Secret Key' : 'Admin Login'}
                 </h1>
                 <p className="text-xs text-slate-500">
                   {adminNeedsSetup
-                    ? 'Set a strong master password to lock this admin console'
-                    : 'Server-verified studio control & payment management'}
+                    ? 'Set a secret key to protect your store admin dashboard'
+                    : 'Enter your server Secret key to open the dashboard'}
                 </p>
               </div>
             </div>
@@ -643,7 +642,7 @@ export function AdminPage() {
               <div className="mt-6 rounded-xl border border-blue-200 bg-blue-50/70 p-4 text-xs text-slate-800">
                 <p className="font-bold text-[#0047B3]">First-Time Security Setup</p>
                 <p className="mt-1 leading-relaxed text-slate-600">
-                  No hardcoded password exists. Create a unique master password (minimum 8 characters) to claim admin control, or set <code className="font-mono font-semibold">ADMIN_PASSWORD</code> in environment Secrets.
+                  Create an admin secret key (minimum 8 characters), or configure <code className="font-mono font-semibold">ADMIN_PASSWORD</code> in Server Secrets.
                 </p>
               </div>
             )}
@@ -657,7 +656,9 @@ export function AdminPage() {
 
               <div>
                 <label className="block text-xs font-semibold text-slate-700">
-                  {adminNeedsSetup ? 'Create Master Password * (Min 8 chars)' : 'Master Admin Password *'}
+                  {adminNeedsSetup
+                    ? 'Create Admin Secret Key * (Min 8 chars)'
+                    : 'Admin Secret Key *'}
                 </label>
                 <input
                   type="password"
@@ -665,7 +666,11 @@ export function AdminPage() {
                   minLength={adminNeedsSetup ? 8 : undefined}
                   value={passwordInput}
                   onChange={(e) => setPasswordInput(e.target.value)}
-                  placeholder="Enter master password"
+                  placeholder={
+                    adminNeedsSetup
+                      ? 'Enter admin secret key'
+                      : 'Enter secret key'
+                  }
                   className="mt-1.5 min-h-[44px] w-full rounded-xl border border-slate-300 px-4 text-sm text-slate-950 focus:border-[#0047B3] focus:outline-none"
                 />
               </div>
@@ -673,7 +678,7 @@ export function AdminPage() {
               {adminNeedsSetup && (
                 <div>
                   <label className="block text-xs font-semibold text-slate-700">
-                    Confirm Master Password *
+                    Confirm Admin Secret Key *
                   </label>
                   <input
                     type="password"
@@ -681,7 +686,7 @@ export function AdminPage() {
                     minLength={8}
                     value={confirmSetupPassword}
                     onChange={(e) => setConfirmSetupPassword(e.target.value)}
-                    placeholder="Re-enter master password"
+                    placeholder="Re-enter admin secret key"
                     className="mt-1.5 min-h-[44px] w-full rounded-xl border border-slate-300 px-4 text-sm text-slate-950 focus:border-[#0047B3] focus:outline-none"
                   />
                 </div>
@@ -697,9 +702,15 @@ export function AdminPage() {
                   : authSubmitting
                     ? 'Verifying...'
                     : adminNeedsSetup
-                      ? 'Save Master Password & Enter'
-                      : 'Authenticate Studio Admin'}
+                      ? 'Save Secret Key & Enter'
+                      : 'Login to Admin'}
               </button>
+
+              {!adminNeedsSetup && adminEnvPasswordActive && (
+                <p className="text-center text-[11px] text-slate-500">
+                  Verified server-side against your <code className="font-mono font-semibold text-slate-700">ADMIN_PASSWORD</code> Secret.
+                </p>
+              )}
             </form>
 
             <div className="mt-6 border-t border-slate-100 pt-5 text-center">
@@ -2734,68 +2745,71 @@ export function AdminPage() {
                 </div>
 
                 <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-                  <div className="rounded-3xl border border-slate-200/90 bg-white p-6 shadow-xs sm:p-8">
-                    <h3 className="flex items-center gap-2 font-display text-base font-bold text-slate-950">
-                      <KeyRound className="h-4 w-4 text-[#0047B3]" />
-                      <span>Change Admin Password</span>
-                    </h3>
+                  <div className="space-y-6">
+                    {/* Admin Login Key Card */}
+                    <div className="rounded-3xl border border-slate-200/90 bg-white p-6 shadow-xs sm:p-8">
+                      <h3 className="flex items-center gap-2 font-display text-base font-bold text-slate-950">
+                        <Lock className="h-4 w-4 text-[#0047B3]" />
+                        <span>Admin Login Secret Key</span>
+                      </h3>
 
-                    {adminEnvPasswordActive ? (
-                      <div className="mt-4 rounded-xl border border-blue-200 bg-blue-50/70 p-4 text-xs text-slate-700 leading-relaxed">
-                        Your master admin password is currently controlled by the server environment Secret <code className="font-mono font-semibold text-[#0047B3]">ADMIN_PASSWORD</code>. Update that Secret directly in your hosting Secrets panel to rotate your password.
-                      </div>
-                    ) : (
-                      <form onSubmit={handlePasswordChange} className="mt-4 space-y-4">
-                        {passMsg && (
-                          <div
-                            role="alert"
-                            className={`rounded-xl p-3 text-xs font-medium ${
-                              passMsg.ok
-                                ? 'border border-emerald-200 bg-emerald-50 text-emerald-800'
-                                : 'border border-red-200 bg-red-50 text-red-700'
-                            }`}
-                          >
-                            {passMsg.text}
+                      {adminEnvPasswordActive ? (
+                        <div className="mt-4 rounded-xl border border-blue-200 bg-blue-50/70 p-4 text-xs text-slate-700 leading-relaxed">
+                          Your admin login key is managed directly by the server Secret <code className="font-mono font-semibold text-[#0047B3]">ADMIN_PASSWORD</code>. To change your admin login key, update <code className="font-mono font-semibold text-[#0047B3]">ADMIN_PASSWORD</code> in Server Secrets.
+                        </div>
+                      ) : (
+                        <form onSubmit={handlePasswordChange} className="mt-4 space-y-4">
+                          {passMsg && (
+                            <div
+                              role="alert"
+                              className={`rounded-xl p-3 text-xs font-medium ${
+                                passMsg.ok
+                                  ? 'border border-emerald-200 bg-emerald-50 text-emerald-800'
+                                  : 'border border-red-200 bg-red-50 text-red-700'
+                              }`}
+                            >
+                              {passMsg.text}
+                            </div>
+                          )}
+
+                          <div>
+                            <label className="block text-xs font-semibold text-slate-700">
+                              Current Secret Key *
+                            </label>
+                            <input
+                              type="password"
+                              required
+                              value={currentPass}
+                              onChange={(e) => setCurrentPass(e.target.value)}
+                              placeholder="Current admin secret key"
+                              className="mt-1.5 min-h-[42px] w-full rounded-xl border border-slate-300 px-3.5 text-sm text-slate-900 focus:border-[#0047B3] focus:outline-none"
+                            />
                           </div>
-                        )}
 
-                        <div>
-                          <label className="block text-xs font-semibold text-slate-700">
-                            Current Password *
-                          </label>
-                          <input
-                            type="password"
-                            required
-                            value={currentPass}
-                            onChange={(e) => setCurrentPass(e.target.value)}
-                            placeholder="Current admin password"
-                            className="mt-1.5 min-h-[42px] w-full rounded-xl border border-slate-300 px-3.5 text-sm text-slate-900 focus:border-[#0047B3] focus:outline-none"
-                          />
-                        </div>
+                          <div>
+                            <label className="block text-xs font-semibold text-slate-700">
+                              New Secret Key * (Min 8 chars)
+                            </label>
+                            <input
+                              type="password"
+                              required
+                              minLength={8}
+                              value={newPass}
+                              onChange={(e) => setNewPass(e.target.value)}
+                              placeholder="New strong admin secret key"
+                              className="mt-1.5 min-h-[42px] w-full rounded-xl border border-slate-300 px-3.5 text-sm text-slate-900 focus:border-[#0047B3] focus:outline-none"
+                            />
+                          </div>
 
-                        <div>
-                          <label className="block text-xs font-semibold text-slate-700">
-                            New Password * (Min 8 chars)
-                          </label>
-                          <input
-                            type="password"
-                            required
-                            minLength={8}
-                            value={newPass}
-                            onChange={(e) => setNewPass(e.target.value)}
-                            placeholder="New strong admin password"
-                            className="mt-1.5 min-h-[42px] w-full rounded-xl border border-slate-300 px-3.5 text-sm text-slate-900 focus:border-[#0047B3] focus:outline-none"
-                          />
-                        </div>
-
-                        <button
-                          type="submit"
-                          className="min-h-[42px] w-full rounded-xl bg-[#021B4D] text-xs font-bold uppercase tracking-wider text-white transition-colors hover:bg-[#00358A]"
-                        >
-                          Update Master Password
-                        </button>
-                      </form>
-                    )}
+                          <button
+                            type="submit"
+                            className="min-h-[42px] w-full rounded-xl bg-[#021B4D] text-xs font-bold uppercase tracking-wider text-white transition-colors hover:bg-[#00358A]"
+                          >
+                            Update Admin Secret Key
+                          </button>
+                        </form>
+                      )}
+                    </div>
                   </div>
 
                   <div className="space-y-6">
@@ -2805,6 +2819,12 @@ export function AdminPage() {
                         <span>Active Website Protections</span>
                       </h3>
                       <ul className="mt-3 space-y-2 text-xs text-slate-600">
+                        <li className="flex items-center justify-between">
+                          <span>Admin Login Key (ADMIN_PASSWORD)</span>
+                          <span className="font-mono font-bold text-slate-900">
+                            {securityStatus?.adminEnvConfigured ? 'Set in Secrets' : 'First-Run Key Active'}
+                          </span>
+                        </li>
                         <li className="flex items-center justify-between">
                           <span>WooCommerce Credentials Secret</span>
                           <span className="font-mono font-bold text-slate-900">

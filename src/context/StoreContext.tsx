@@ -549,12 +549,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     void refreshSecurityStatus();
     void (async () => {
       try {
-        const res = await fetch('/api/admin/settings', {
+        const settingsRes = await fetch('/api/admin/settings', {
           headers: { Authorization: `Bearer ${adminToken}` },
           cache: 'no-store',
         });
-        if (res.ok) {
-          const data = (await res.json()) as { ok?: boolean; settings?: Partial<StoreSettings> };
+        if (settingsRes.ok) {
+          const data = (await settingsRes.json()) as { ok?: boolean; settings?: Partial<StoreSettings> };
           if (data.ok && data.settings) {
             setStoreSettings((prev) => mergeSettingsSafely(prev, data.settings));
           }

@@ -316,7 +316,7 @@ async function startServer() {
     }
     const password = typeof req.body?.password === 'string' ? req.body.password : '';
     if (!verifyAdminLoginPassword(password)) {
-      res.status(401).json({ ok: false, error: 'Incorrect administrator password.' });
+      res.status(401).json({ ok: false, error: 'Incorrect administrator secret key.' });
       return;
     }
     const token = signAuthToken('studio-admin', 'admin');
