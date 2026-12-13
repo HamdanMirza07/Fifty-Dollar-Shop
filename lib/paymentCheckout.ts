@@ -1,6 +1,6 @@
 import crypto from 'crypto';
 import { WOO_FLAT_PRICE_USD } from '../src/utils/wooMapper.ts';
-import { fetchLiveWooCatalog, createWooOrder } from './woocommerce.ts';
+import { getEffectiveCatalog, createWooOrder } from './woocommerce.ts';
 import {
   addServerOrder,
   getServerStoreSettings,
@@ -259,7 +259,7 @@ export async function processServerCheckout(
     };
   }
 
-  const catalog = await fetchLiveWooCatalog(false);
+  const catalog = await getEffectiveCatalog(false);
   const catalogById = new Map(catalog.products.map((p) => [p.id, p]));
 
   const verifiedItems: ServerOrderItem[] = [];

@@ -167,8 +167,8 @@ export const DEFAULT_SOCIAL_LINKS: SocialLinksMap = {
 };
 
 export const DEFAULT_META_SHOP_CONFIG: MetaShopConfig = {
-  catalogId: '1751592613818',
-  commerceAccountId: '4141932032773226',
+  catalogId: '1491568992905857',
+  commerceAccountId: '4525029731096349',
   businessId: '1835760214231245',
   pageId: '1396885723515497',
   domain: 'fiftydollarshop.com',

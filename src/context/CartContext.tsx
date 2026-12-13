@@ -81,6 +81,9 @@ interface CartContextValue {
   ) => void;
   updateQuantity: (productId: string, variantId: string, quantity: number) => void;
   removeItem: (productId: string, variantId: string) => void;
+  setCartItemsBulk: (
+    entries: Array<{ product: Product; quantity: number; variantId?: string }>
+  ) => void;
   clearCart: () => void;
   totalCount: number;
   subtotal: number;
@@ -405,6 +408,37 @@ export function CartProvider({ children }: { children: ReactNode }) {
     );
   }, []);
 
+  const setCartItemsBulk = useCallback(
+    (entries: Array<{ product: Product; quantity: number; variantId?: string }>) => {
+      const nextItems: CartItem[] = entries.map(({ product, quantity, variantId }) => {
+        const variant =
+          (variantId ? product.variants.find((v) => v.id === variantId) : undefined) ??
+          product.variants[0] ?? {
+            id: 'standard',
+            name: 'Studio Standard',
+            swatchHex: '#0047B3',
+            editionNote: 'Standard finish',
+          };
+        return {
+          productId: product.id,
+          slug: product.slug,
+          sku: product.sku,
+          name: product.name,
+          category: product.category,
+          price: product.price,
+          compareAtPrice: product.compareAtPrice,
+          image: product.image,
+          variantId: variant.id,
+          variantName: variant.name,
+          quantity: Math.min(20, Math.max(1, Math.floor(quantity) || 1)),
+        };
+      });
+      setLastOrder(null);
+      setItems(nextItems);
+    },
+    []
+  );
+
   const clearCart = useCallback(() => setItems([]), []);
 
   const toggleSaved = useCallback(
@@ -455,6 +489,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
     addToCart,
     updateQuantity,
     removeItem,
+    setCartItemsBulk,
     clearCart,
     totalCount: metrics.totalCount,
     subtotal: metrics.subtotal,

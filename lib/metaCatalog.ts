@@ -69,20 +69,35 @@ export async function verifyMetaCatalogConnection(overrideCatalogId?: string): P
   }
 
   try {
-    const endpoint = `https://graph.facebook.com/v21.0/${catalogId}?fields=id,name,product_count,vertical`;
-    const response = await fetch(endpoint, {
-      method: 'GET',
-      headers: {
-        Authorization: `Bearer ${token}`,
-      },
-    });
-    const data = (await response.json()) as {
+    let response = await fetch(
+      `https://graph.facebook.com/v21.0/${catalogId}?fields=id,name,product_count`,
+      {
+        method: 'GET',
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      }
+    );
+    let data = (await response.json()) as {
       id?: string;
       name?: string;
       product_count?: number;
       vertical?: string;
       error?: { message?: string; code?: number };
     };
+
+    if ((!response.ok || data?.error) && /Unsupported get request/i.test(data?.error?.message ?? '')) {
+      response = await fetch(
+        `https://graph.facebook.com/v21.0/${catalogId}?fields=id,name`,
+        {
+          method: 'GET',
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        }
+      );
+      data = (await response.json()) as typeof data;
+    }
 
     if (!response.ok || data?.error) {
       const baseErr = sanitizeText(
@@ -196,13 +211,95 @@ export async function syncLiveCatalogToMetaShop(options?: {
 
   const baseOrigin = buildCanonicalDomainUrl(meta.domain);
   const brandName = settings.storeName || 'Fifty Dollar Shop';
+
+  // Deduplicate strictly so every product has a unique canonical retailer_id (no duplicates)
+  const seenRetailerIds = new Set<string>();
+  const seenProductIds = new Set<string>();
+  const seenSlugs = new Set<string>();
+  const uniqueProducts: typeof catalog.products = [];
+
+  for (const p of catalog.products) {
+    const canonicalRetailerId = sanitizeText(p.sku || p.id, 100);
+    const normRetailer = canonicalRetailerId.toLowerCase();
+    const normId = p.id.toLowerCase();
+    const normSlug = p.slug.toLowerCase();
+    if (
+      !canonicalRetailerId ||
+      seenRetailerIds.has(normRetailer) ||
+      seenProductIds.has(normId) ||
+      seenSlugs.has(normSlug)
+    ) {
+      continue;
+    }
+    seenRetailerIds.add(normRetailer);
+    seenProductIds.add(normId);
+    seenSlugs.add(normSlug);
+    uniqueProducts.push(p);
+  }
+
+  // Detect any legacy/duplicate Meta catalog items matching our products under another retailer_id
+  const duplicateRetailerIdsToRemove: string[] = [];
+  try {
+    const existingRes = await fetch(
+      `https://graph.facebook.com/v21.0/${catalogId}/products?fields=id,retailer_id,name&limit=250`,
+      { headers: { Authorization: `Bearer ${token}` } }
+    );
+    if (existingRes.ok) {
+      const existingData = (await existingRes.json()) as {
+        data?: Array<{ id?: string; retailer_id?: string; name?: string }>;
+      };
+      const canonicalNames = new Set(uniqueProducts.map((p) => p.name.trim().toLowerCase()));
+      const legacyIdAliases = new Set(
+        uniqueProducts.flatMap((p) =>
+          [p.id, p.wooId ? String(p.wooId) : '', p.wooId ? `wc-${p.wooId}` : '']
+            .map((v) => v.trim().toLowerCase())
+            .filter(Boolean)
+        )
+      );
+      for (const item of existingData.data ?? []) {
+        const rid = sanitizeText(item.retailer_id ?? '', 100);
+        if (!rid) continue;
+        const normRid = rid.toLowerCase();
+        const normName = (item.name ?? '').trim().toLowerCase();
+        if (!seenRetailerIds.has(normRid) && (legacyIdAliases.has(normRid) || canonicalNames.has(normName))) {
+          duplicateRetailerIdsToRemove.push(rid);
+        }
+      }
+    }
+  } catch {
+    // Non-fatal: continue with upsert batch
+  }
+
   const batchSize = 50;
   const handles: string[] = [];
   const validationErrors: string[] = [];
   let totalProcessed = 0;
 
-  for (let i = 0; i < catalog.products.length; i += batchSize) {
-    const chunk = catalog.products.slice(i, i + batchSize);
+  // Remove stale duplicate retailer_ids first if any exist in the Meta Catalog
+  for (let i = 0; i < duplicateRetailerIdsToRemove.length; i += batchSize) {
+    const dupChunk = duplicateRetailerIdsToRemove.slice(i, i + batchSize);
+    try {
+      await fetch(`https://graph.facebook.com/v21.0/${catalogId}/items_batch`, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          item_type: 'PRODUCT_ITEM',
+          requests: dupChunk.map((retailerId) => ({
+            method: 'DELETE',
+            retailer_id: retailerId,
+          })),
+        }),
+      });
+    } catch {
+      // Ignore cleanup error
+    }
+  }
+
+  for (let i = 0; i < uniqueProducts.length; i += batchSize) {
+    const chunk = uniqueProducts.slice(i, i + batchSize);
     const requests = chunk.map((p) => {
       const description =
         sanitizeText(p.description || p.tagline || p.name, 4500) || p.name;
@@ -213,13 +310,15 @@ export async function syncLiveCatalogToMetaShop(options?: {
         .map((img: string) => resolvePublicImageUrl(img, baseOrigin))
         .filter((img: string) => img !== imageLink);
 
-      const itemPrice = `${Number(p.price || 50).toFixed(2)} USD`;
+      const canonicalPrice = Number(p.price) > 0 ? Number(p.price) : 50;
+      const itemPrice = `${canonicalPrice.toFixed(2)} USD`;
+      const retailerId = sanitizeText(p.sku || p.id, 100);
 
       return {
         method: 'UPDATE',
-        retailer_id: sanitizeText(p.sku || p.id, 100),
+        retailer_id: retailerId,
         data: {
-          id: sanitizeText(p.sku || p.id, 100),
+          id: retailerId,
           title: sanitizeText(p.name, 150),
           description,
           availability: 'in stock',
@@ -231,7 +330,7 @@ export async function syncLiveCatalogToMetaShop(options?: {
           brand: brandName,
           product_type: sanitizeText(p.category, 100),
           custom_label_0: sanitizeText(p.category, 100),
-          custom_label_1: `$${Number(p.price || 50).toFixed(0)} Flat`,
+          custom_label_1: `$${canonicalPrice.toFixed(0)} Flat`,
         },
       };
     });
@@ -301,11 +400,11 @@ export async function syncLiveCatalogToMetaShop(options?: {
   }
 
   const nowIso = new Date().toISOString();
-  const syncedIds = catalog.products.map((p) => p.id);
+  const syncedIds = uniqueProducts.map((p) => p.id);
   const statusMsg =
     validationErrors.length > 0
-      ? `Synced ${totalProcessed} products to Meta Catalog ${catalogId} (${validationErrors.length} catalog warnings).`
-      : `Synced ${totalProcessed} live products to Meta Catalog ${catalogId}.`;
+      ? `Synced ${totalProcessed} unique products ($50.00 USD) to Meta Catalog ${catalogId} (${validationErrors.length} catalog warnings).`
+      : `Synced ${totalProcessed} unique products ($50.00 USD) to Meta Catalog ${catalogId}.`;
 
   updateServerStoreSettings({
     metaShop: {
@@ -336,7 +435,15 @@ export async function buildMetaProductXmlFeed(): Promise<string> {
   const brandName = settings.storeName || 'Fifty Dollar Shop';
   const catalog = await getEffectiveCatalog(false);
 
-  const itemsXml = catalog.products
+  const seenFeedIds = new Set<string>();
+  const uniqueFeedProducts = catalog.products.filter((p) => {
+    const rid = sanitizeText(p.sku || p.id, 100).toLowerCase();
+    if (!rid || seenFeedIds.has(rid)) return false;
+    seenFeedIds.add(rid);
+    return true;
+  });
+
+  const itemsXml = uniqueFeedProducts
     .map((p) => {
       const id = escapeXml(sanitizeText(p.sku || p.id, 100));
       const title = escapeXml(sanitizeText(p.name, 150));

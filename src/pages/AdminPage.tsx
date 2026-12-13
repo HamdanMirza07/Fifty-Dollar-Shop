@@ -163,6 +163,7 @@ export function AdminPage() {
     errors?: string[];
   } | null>(null);
   const [feedCopied, setFeedCopied] = useState(false);
+  const [checkoutUrlCopied, setCheckoutUrlCopied] = useState(false);
   const [activeTab, setActiveTab] = useState<AdminTab>(() => {
     const paramTab = searchParams.get('tab');
     if (
@@ -2610,6 +2611,47 @@ export function AdminPage() {
                           <span>Preview XML</span>
                           <ExternalLink className="h-3.5 w-3.5" />
                         </a>
+                      </div>
+                    </div>
+
+                    {/* Meta Commerce Checkout URL */}
+                    <div className="rounded-2xl border border-slate-200 bg-[#F8FAFD] p-4">
+                      <span className="block text-xs font-bold text-slate-900">
+                        Meta Shop Checkout URL (Reads Meta&rsquo;s <code className="font-mono text-[#0047B3]">?products=ID:QTY</code> Format)
+                      </span>
+                      <p className="mt-0.5 text-[11px] text-slate-500">
+                        Paste this URL in Meta Commerce Manager → Settings → Checkout Method → Check out on another website:
+                      </p>
+                      <div className="mt-2.5 flex flex-wrap items-center gap-2">
+                        <code className="flex-1 rounded-xl border border-slate-200 bg-white px-3 py-2 font-mono text-xs text-[#0047B3]">
+                          https://{storeSettings.metaShop.domain}/checkout?products=&#123;products&#125;
+                        </code>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const url = `https://${storeSettings.metaShop.domain}/checkout?products={products}`;
+                            void navigator.clipboard?.writeText(url);
+                            setCheckoutUrlCopied(true);
+                            window.setTimeout(() => setCheckoutUrlCopied(false), 1800);
+                          }}
+                          className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:border-[#0047B3] hover:text-[#0047B3]"
+                        >
+                          {checkoutUrlCopied ? (
+                            <Check className="h-3.5 w-3.5 text-emerald-600" />
+                          ) : (
+                            <Copy className="h-3.5 w-3.5" />
+                          )}
+                          <span>{checkoutUrlCopied ? 'Copied' : 'Copy URL'}</span>
+                        </button>
+                        <Link
+                          to={`/checkout?products=${encodeURIComponent(
+                            `${products[0]?.sku || products[0]?.id || 'SUJEWES00325'}:1`
+                          )}`}
+                          className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-[#0047B3] hover:border-[#0047B3]"
+                        >
+                          <span>Test Checkout URL</span>
+                          <ExternalLink className="h-3.5 w-3.5" />
+                        </Link>
                       </div>
                     </div>
 

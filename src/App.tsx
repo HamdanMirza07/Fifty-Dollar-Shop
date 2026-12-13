@@ -21,6 +21,7 @@ import { ShippingReturnsPage } from './pages/ShippingReturnsPage';
 import { AdminPage } from './pages/AdminPage';
 import { BlogsPage } from './pages/BlogsPage';
 import { BlogDetailPage } from './pages/BlogDetailPage';
+import { CheckoutPage } from './pages/CheckoutPage';
 
 function ScrollToTop() {
   const { pathname } = useLocation();
@@ -59,6 +60,7 @@ function AppShell() {
             <Route path="/shipping" element={<Navigate to="/shipping-and-returns" replace />} />
             <Route path="/returns" element={<Navigate to="/shipping-and-returns" replace />} />
             <Route path="/admin" element={<AdminPage />} />
+            <Route path="/checkout" element={<CheckoutPage />} />
             <Route path="/showcase" element={<Navigate to="/" replace />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
