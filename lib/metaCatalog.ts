@@ -64,7 +64,8 @@ export async function verifyMetaCatalogConnection(overrideCatalogId?: string): P
     return {
       connected: false,
       catalogId,
-      error: 'META_ACCESS_TOKEN is not configured in server Secrets.',
+      error:
+        'META_ACCESS_TOKEN is not configured on this server. Add META_ACCESS_TOKEN in Vercel → Project Settings → Environment Variables (and Redeploy) or in AI Studio Secrets.',
     };
   }
 
@@ -195,7 +196,7 @@ export async function syncLiveCatalogToMetaShop(options?: {
       syncedCount: 0,
       catalogId,
       message:
-        'META_ACCESS_TOKEN is missing from Secrets. Add META_ACCESS_TOKEN in AI Studio / Hosting Secrets, or connect the scheduled Feed URL in Meta Commerce Manager.',
+        'META_ACCESS_TOKEN is missing on this server. Add META_ACCESS_TOKEN in Vercel → Project Settings → Environment Variables (Production) and Redeploy, or add it in AI Studio Secrets.',
     };
   }
 

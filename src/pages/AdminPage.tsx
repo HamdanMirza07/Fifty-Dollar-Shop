@@ -2224,7 +2224,7 @@ export function AdminPage() {
                         <p className="mt-0.5 text-xs text-slate-500">
                           {gatewayStatus.metaConfigured
                             ? 'META_ACCESS_TOKEN is securely active in server Secrets.'
-                            : 'Add META_ACCESS_TOKEN in server Secrets to enable direct one-click Catalog API sync. No access token is ever stored in browser code.'}
+                            : 'Add META_ACCESS_TOKEN in AI Studio Secrets (for studio preview) and in Vercel → Project Settings → Environment Variables + Redeploy (for your live domain). No token is ever stored in browser code.'}
                         </p>
                       </div>
                     </div>
