@@ -3,6 +3,8 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { motion, AnimatePresence } from 'motion/react';
 import {
   ArrowRight,
+  Bell,
+  BellRing,
   BookOpen,
   Building2,
   Check,
@@ -17,6 +19,7 @@ import {
   Lock,
   Package,
   Plus,
+  Printer,
   RefreshCw,
   Settings,
   Share2,
@@ -27,19 +30,23 @@ import {
   Store,
   Trash2,
   Upload,
-  Wallet,
+  Volume2,
+  VolumeX,
+  X,
 } from 'lucide-react';
 import {
   useStore,
   productBelongsToCategory,
   type PaymentMethodOption,
   type SocialPlatformId,
+  type StoreOrder,
   type StoreSettings,
   type OrderStatus,
 } from '../context/StoreContext';
 import { useCart } from '../context/CartContext';
 import { SeoHead } from '../components/SeoHead';
 import { ProductImage } from '../components/ProductImage';
+import { OrderSlip } from '../components/OrderSlip';
 import { PageTransition, STUDIO_EASE } from '../components/MotionPrimitives';
 import type { Product, CategoryDefinition } from '../data/products';
 import { sanitizeSafeClientUrl } from '../utils/wooMapper';
@@ -60,6 +67,36 @@ type AdminTab =
   | 'meta'
   | 'settings'
   | 'security';
+
+function playNewOrderChime(): void {
+  try {
+    const AudioCtx =
+      window.AudioContext ||
+      (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!AudioCtx) return;
+    const ctx = new AudioCtx();
+    const now = ctx.currentTime;
+    const notes = [587.33, 880];
+    notes.forEach((freq, idx) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, now + idx * 0.14);
+      gain.gain.setValueAtTime(0.001, now + idx * 0.14);
+      gain.gain.exponentialRampToValueAtTime(0.16, now + idx * 0.14 + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.14 + 0.34);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now + idx * 0.14);
+      osc.stop(now + idx * 0.14 + 0.36);
+    });
+    window.setTimeout(() => {
+      void ctx.close().catch(() => {});
+    }, 900);
+  } catch {
+    // Ignore audio context blocks
+  }
+}
 
 async function readImageAsCompactDataUrl(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -123,6 +160,10 @@ export function AdminPage() {
     verifyStripeConnection,
     verifyMetaConnection,
     syncMetaCatalog,
+    unseenOrders,
+    latestNewOrderAlert,
+    dismissNewOrderAlert,
+    markOrdersSeen,
     refreshOrders,
     updateOrderStatus,
     deleteOrder,
@@ -197,6 +238,52 @@ export function AdminPage() {
       setActiveTab(paramTab);
     }
   }, [searchParams]);
+
+  // Live Order Notification Controls
+  const [soundEnabled, setSoundEnabled] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('fds_admin_sound_v1') !== 'false';
+    } catch {
+      return true;
+    }
+  });
+  const [desktopNotifyStatus, setDesktopNotifyStatus] = useState<
+    'granted' | 'denied' | 'default' | 'unsupported'
+  >(() => (typeof Notification !== 'undefined' ? Notification.permission : 'unsupported'));
+  const [selectedAdminSlipOrder, setSelectedAdminSlipOrder] = useState<StoreOrder | null>(null);
+
+  const unseenOrderNumbers = useMemo(
+    () => new Set(unseenOrders.map((o) => o.orderNumber)),
+    [unseenOrders]
+  );
+
+  useEffect(() => {
+    if (!latestNewOrderAlert) return;
+    if (soundEnabled) {
+      playNewOrderChime();
+    }
+    if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+      try {
+        const payLabel =
+          latestNewOrderAlert.paymentMethod === 'Bank Transfer'
+            ? 'Wise / NayaPay'
+            : latestNewOrderAlert.paymentMethod;
+        new Notification(`New Order #${latestNewOrderAlert.orderNumber}`, {
+          body: `${latestNewOrderAlert.customerName} · ${formatPrice(latestNewOrderAlert.total)} (${payLabel})`,
+        });
+      } catch {
+        // Ignore notification errors in restricted contexts
+      }
+    }
+  }, [latestNewOrderAlert, soundEnabled, formatPrice]);
+
+  useEffect(() => {
+    if (!isAdminAuthenticated) return;
+    document.title =
+      unseenOrders.length > 0
+        ? `(${unseenOrders.length} New Order${unseenOrders.length > 1 ? 's' : ''}) Admin Control Center – ${storeSettings.storeName}`
+        : `Admin Control Center – ${storeSettings.storeName}`;
+  }, [isAdminAuthenticated, unseenOrders.length, storeSettings.storeName]);
 
   // Product Modal / Form State
   const [productModalOpen, setProductModalOpen] = useState(false);
@@ -812,7 +899,59 @@ export function AdminPage() {
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-3">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <button
+                type="button"
+                onClick={() => {
+                  const next = !soundEnabled;
+                  setSoundEnabled(next);
+                  try {
+                    localStorage.setItem('fds_admin_sound_v1', String(next));
+                  } catch {
+                    // ignore
+                  }
+                  if (next) playNewOrderChime();
+                }}
+                title={soundEnabled ? 'Mute new order sound alert' : 'Enable new order sound alert'}
+                className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-semibold transition-colors ${
+                  soundEnabled
+                    ? 'border-emerald-300/40 bg-emerald-500/15 text-emerald-100 hover:bg-emerald-500/25'
+                    : 'border-white/20 bg-white/10 text-blue-100 hover:bg-white/20'
+                }`}
+              >
+                {soundEnabled ? <Volume2 className="h-3.5 w-3.5" /> : <VolumeX className="h-3.5 w-3.5" />}
+                <span>{soundEnabled ? 'Sound On' : 'Sound Off'}</span>
+              </button>
+
+              {desktopNotifyStatus !== 'unsupported' && (
+                <button
+                  type="button"
+                  onClick={async () => {
+                    if (typeof Notification === 'undefined') return;
+                    try {
+                      const perm = await Notification.requestPermission();
+                      setDesktopNotifyStatus(perm);
+                    } catch {
+                      // ignore
+                    }
+                  }}
+                  className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-semibold transition-colors ${
+                    desktopNotifyStatus === 'granted'
+                      ? 'border-emerald-300/40 bg-emerald-500/15 text-emerald-100'
+                      : 'border-white/25 bg-white/10 text-white hover:bg-white/20'
+                  }`}
+                >
+                  <Bell className="h-3.5 w-3.5" />
+                  <span>
+                    {desktopNotifyStatus === 'granted'
+                      ? 'Alerts Active'
+                      : desktopNotifyStatus === 'denied'
+                        ? 'Alerts Blocked'
+                        : 'Enable Desktop Alerts'}
+                  </span>
+                </button>
+              )}
+
               <Link
                 to="/"
                 className="inline-flex min-h-[40px] items-center gap-2 rounded-xl border border-white/25 bg-white/10 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-white/20"
@@ -830,6 +969,91 @@ export function AdminPage() {
               </button>
             </div>
           </div>
+
+          {/* Live New Order Alert Banner (visible across every Admin tab) */}
+          {(latestNewOrderAlert || unseenOrders.length > 0) && (
+            <div
+              role="status"
+              className="mt-6 flex flex-col justify-between gap-4 rounded-2xl border-2 border-[#FFC20E] bg-gradient-to-r from-[#FFFBEB] via-white to-[#EEF4FF] p-5 shadow-md sm:flex-row sm:items-center"
+            >
+              <div className="flex items-start gap-3.5">
+                <span className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#021B4D] text-[#FFC20E]">
+                  <BellRing className="h-5 w-5 animate-bounce" />
+                  <span className="absolute -right-1 -top-1 flex h-3 w-3">
+                    <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
+                    <span className="relative inline-flex h-3 w-3 rounded-full bg-emerald-500" />
+                  </span>
+                </span>
+                <div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="rounded-md bg-[#0047B3] px-2 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider text-white">
+                      {unseenOrders.length > 1
+                        ? `${unseenOrders.length} New Orders`
+                        : 'New Order Received'}
+                    </span>
+                    <span className="font-mono text-xs font-bold text-[#021B4D]">
+                      #{(latestNewOrderAlert ?? unseenOrders[0])?.orderNumber}
+                    </span>
+                  </div>
+                  <p className="mt-1 text-sm font-bold text-slate-950">
+                    {(latestNewOrderAlert ?? unseenOrders[0])?.customerName} placed an order for{' '}
+                    <span className="font-mono text-[#0047B3]">
+                      {formatPrice((latestNewOrderAlert ?? unseenOrders[0])?.total ?? 0)}
+                    </span>{' '}
+                    (
+                    {(latestNewOrderAlert ?? unseenOrders[0])?.paymentMethod === 'Bank Transfer'
+                      ? 'Wise / NayaPay'
+                      : (latestNewOrderAlert ?? unseenOrders[0])?.paymentMethod}
+                    )
+                  </p>
+                  <p className="mt-0.5 text-xs text-slate-600">
+                    {(latestNewOrderAlert ?? unseenOrders[0])?.items.length ?? 0} item line(s) ·{' '}
+                    {(latestNewOrderAlert ?? unseenOrders[0])?.addressSummary}
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2.5">
+                {(latestNewOrderAlert ?? unseenOrders[0]) && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const target = latestNewOrderAlert ?? unseenOrders[0];
+                      setActiveTab('orders');
+                      if (target) setSelectedAdminSlipOrder(target);
+                      void markOrdersSeen();
+                    }}
+                    className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl bg-[#0047B3] px-4 py-2 text-xs font-bold text-white shadow-xs transition-colors hover:bg-[#021B4D]"
+                  >
+                    <Printer className="h-3.5 w-3.5" />
+                    <span>View Order &amp; Slip</span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActiveTab('orders');
+                    void markOrdersSeen();
+                  }}
+                  className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-bold text-slate-800 hover:border-[#0047B3] hover:text-[#0047B3]"
+                >
+                  <span>Go to Orders</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    dismissNewOrderAlert();
+                    void markOrdersSeen();
+                  }}
+                  aria-label="Mark new orders as seen"
+                  className="inline-flex min-h-[38px] items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100"
+                >
+                  <Check className="h-3.5 w-3.5" />
+                  <span>Mark Seen</span>
+                </button>
+              </div>
+            </div>
+          )}
 
           {/* Quick Metrics Bar */}
           <div className="mt-8 grid grid-cols-2 gap-4 sm:grid-cols-4 lg:gap-6">
@@ -850,9 +1074,16 @@ export function AdminPage() {
               </span>
             </div>
             <div className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-2xs">
-              <span className="block font-mono text-xs uppercase tracking-wider text-slate-400">
-                Fulfillment Orders
-              </span>
+              <div className="flex items-center justify-between gap-2">
+                <span className="block font-mono text-xs uppercase tracking-wider text-slate-400">
+                  Fulfillment Orders
+                </span>
+                {unseenOrders.length > 0 && (
+                  <span className="rounded-full bg-amber-100 px-2 py-0.5 font-mono text-[10px] font-bold text-amber-900">
+                    {unseenOrders.length} NEW
+                  </span>
+                )}
+              </div>
               <span className="mt-1 font-mono text-2xl font-bold text-[#0047B3] tabular-nums">
                 {orders.length}
               </span>
@@ -882,6 +1113,7 @@ export function AdminPage() {
             ].map((tab) => {
               const Icon = tab.icon;
               const active = activeTab === tab.id;
+              const hasNewOrdersBadge = tab.id === 'orders' && unseenOrders.length > 0;
               return (
                 <button
                   key={tab.id}
@@ -889,6 +1121,9 @@ export function AdminPage() {
                   onClick={() => {
                     setSettingsMsg(null);
                     setActiveTab(tab.id);
+                    if (tab.id === 'orders' && unseenOrders.length > 0) {
+                      void markOrdersSeen();
+                    }
                   }}
                   className={`inline-flex min-h-[42px] items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition-colors ${
                     active
@@ -898,6 +1133,11 @@ export function AdminPage() {
                 >
                   <Icon className="h-4 w-4" />
                   <span>{tab.label}</span>
+                  {hasNewOrdersBadge && (
+                    <span className="inline-flex items-center rounded-full bg-[#FFC20E] px-1.5 py-0.5 font-mono text-[10px] font-extrabold text-[#021B4D]">
+                      {unseenOrders.length} NEW
+                    </span>
+                  )}
                 </button>
               );
             })}
@@ -1520,17 +1760,29 @@ export function AdminPage() {
                       Fulfillment Orders &amp; Verified Receipts
                     </h2>
                     <p className="text-xs text-slate-500">
-                      Server-verified customer orders ($50 flat guaranteed per unit). Only accessible when signed in as Admin.
+                      Live server-verified customer orders ($50 flat guaranteed per unit). Auto-refreshes every 5 seconds.
                     </p>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => void refreshOrders()}
-                    className="inline-flex min-h-[38px] items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-bold text-[#0047B3] hover:border-[#0047B3]"
-                  >
-                    <RefreshCw className="h-3.5 w-3.5" />
-                    <span>Refresh Orders</span>
-                  </button>
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    {unseenOrders.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => void markOrdersSeen()}
+                        className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl bg-amber-100 px-4 py-2 text-xs font-bold text-amber-950 hover:bg-amber-200"
+                      >
+                        <Check className="h-3.5 w-3.5" />
+                        <span>Mark All Seen ({unseenOrders.length})</span>
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => void refreshOrders()}
+                      className="inline-flex min-h-[38px] items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-bold text-[#0047B3] hover:border-[#0047B3]"
+                    >
+                      <RefreshCw className="h-3.5 w-3.5" />
+                      <span>Refresh Orders</span>
+                    </button>
+                  </div>
                 </div>
 
                 {orders.length === 0 ? (
@@ -1540,106 +1792,129 @@ export function AdminPage() {
                       No orders recorded yet
                     </h3>
                     <p className="mt-1 text-xs text-slate-500">
-                      Orders verified through secure checkout will appear here automatically.
+                      Orders verified through secure checkout will appear here automatically with live alerts.
                     </p>
                   </div>
                 ) : (
                   <div className="space-y-4">
-                    {orders.map((o) => (
-                      <div
-                        key={o.orderNumber}
-                        className="rounded-2xl border border-slate-200/90 bg-white p-6 shadow-xs"
-                      >
-                        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-100 pb-4">
-                          <div>
-                            <div className="flex flex-wrap items-center gap-2">
-                              <span className="font-display text-base font-bold text-slate-950">
-                                Order #{o.orderNumber}
-                              </span>
-                              <span
-                                className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider ${
-                                  o.status === 'Delivered'
-                                    ? 'bg-emerald-100 text-emerald-800'
-                                    : o.status === 'Dispatched'
-                                      ? 'bg-blue-100 text-[#0047B3]'
-                                      : 'bg-amber-100 text-amber-800'
-                                }`}
-                              >
-                                {o.status}
-                              </span>
-                              {o.paymentStatus && (
-                                <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[10px] font-semibold text-slate-700">
-                                  {o.paymentStatus}
+                    {orders.map((o) => {
+                      const isUnseen = unseenOrderNumbers.has(o.orderNumber);
+                      return (
+                        <div
+                          key={o.orderNumber}
+                          className={`rounded-2xl border bg-white p-6 shadow-xs ${
+                            isUnseen
+                              ? 'border-[#0047B3] ring-2 ring-[#0047B3]/15'
+                              : 'border-slate-200/90'
+                          }`}
+                        >
+                          <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-100 pb-4">
+                            <div>
+                              <div className="flex flex-wrap items-center gap-2">
+                                {isUnseen && (
+                                  <span className="rounded-full bg-[#FFC20E] px-2.5 py-0.5 font-mono text-[10px] font-extrabold uppercase tracking-wider text-[#021B4D]">
+                                    NEW ORDER
+                                  </span>
+                                )}
+                                <span className="font-display text-base font-bold text-slate-950">
+                                  Order #{o.orderNumber}
                                 </span>
-                              )}
+                                <span
+                                  className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider ${
+                                    o.status === 'Delivered'
+                                      ? 'bg-emerald-100 text-emerald-800'
+                                      : o.status === 'Dispatched'
+                                        ? 'bg-blue-100 text-[#0047B3]'
+                                        : 'bg-amber-100 text-amber-800'
+                                  }`}
+                                >
+                                  {o.status}
+                                </span>
+                                {o.paymentStatus && (
+                                  <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[10px] font-semibold text-slate-700">
+                                    {o.paymentStatus}
+                                  </span>
+                                )}
+                              </div>
+                              <p className="mt-0.5 text-xs text-slate-500">
+                                Placed on {o.placedAt} by <strong className="text-slate-900">{o.customerName}</strong> ({o.email}
+                                {o.phone ? ` · ${o.phone}` : ''})
+                              </p>
                             </div>
-                            <p className="mt-0.5 text-xs text-slate-500">
-                              Placed on {o.placedAt} by <strong className="text-slate-900">{o.customerName}</strong> ({o.email})
-                            </p>
+
+                            <div className="flex flex-wrap items-center gap-2.5">
+                              <button
+                                type="button"
+                                onClick={() => setSelectedAdminSlipOrder(o)}
+                                className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl border border-[#0047B3]/30 bg-[#EEF4FF] px-3 py-1.5 text-xs font-bold text-[#0047B3] transition-colors hover:bg-[#0047B3] hover:text-white"
+                              >
+                                <Printer className="h-3.5 w-3.5" />
+                                <span>View / Print Slip</span>
+                              </button>
+                              <select
+                                value={o.status}
+                                onChange={(e) => void updateOrderStatus(o.orderNumber, e.target.value as OrderStatus)}
+                                aria-label={`Update order status for ${o.orderNumber}`}
+                                className="rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-800 focus:border-[#0047B3] focus:outline-none"
+                              >
+                                <option value="Processing">Processing</option>
+                                <option value="Dispatched">Dispatched</option>
+                                <option value="Delivered">Delivered</option>
+                              </select>
+                              <button
+                                type="button"
+                                onClick={() => void deleteOrder(o.orderNumber)}
+                                aria-label={`Delete order ${o.orderNumber}`}
+                                className="flex h-9 w-9 items-center justify-center rounded-xl border border-red-200 text-red-600 hover:bg-red-50"
+                              >
+                                <Trash2 className="h-4 w-4" />
+                              </button>
+                            </div>
                           </div>
 
-                          <div className="flex items-center gap-3">
-                            <select
-                              value={o.status}
-                              onChange={(e) => void updateOrderStatus(o.orderNumber, e.target.value as OrderStatus)}
-                              aria-label={`Update order status for ${o.orderNumber}`}
-                              className="rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-800 focus:border-[#0047B3] focus:outline-none"
-                            >
-                              <option value="Processing">Processing</option>
-                              <option value="Dispatched">Dispatched</option>
-                              <option value="Delivered">Delivered</option>
-                            </select>
-                            <button
-                              type="button"
-                              onClick={() => void deleteOrder(o.orderNumber)}
-                              aria-label={`Delete order ${o.orderNumber}`}
-                              className="flex h-9 w-9 items-center justify-center rounded-xl border border-red-200 text-red-600 hover:bg-red-50"
-                            >
-                              <Trash2 className="h-4 w-4" />
-                            </button>
+                          <div className="mt-4 grid grid-cols-1 gap-6 md:grid-cols-2">
+                            <div>
+                              <p className="text-xs font-semibold text-slate-700">Items Ordered:</p>
+                              <ul className="mt-2 space-y-1.5 text-xs text-slate-600">
+                                {o.items.map((item, idx) => (
+                                  <li key={idx} className="flex justify-between">
+                                    <span>
+                                      {item.quantity}× {item.name} <span className="text-slate-400">({item.variantName})</span>
+                                    </span>
+                                    <span className="font-mono font-medium tabular-nums">
+                                      {formatPrice(item.price * item.quantity)}
+                                    </span>
+                                  </li>
+                                ))}
+                              </ul>
+                            </div>
+
+                            <div className="space-y-1.5 border-t border-slate-100 pt-3 text-xs md:border-t-0 md:pt-0">
+                              <div className="flex justify-between text-slate-600">
+                                <span>Shipping Method</span>
+                                <span className="font-semibold text-slate-900">
+                                  {o.shippingFee === 0 ? 'FREE Express' : formatPrice(o.shippingFee)}
+                                </span>
+                              </div>
+                              <div className="flex justify-between text-slate-600">
+                                <span>Payment Method</span>
+                                <span className="font-semibold text-slate-900">
+                                  {o.paymentMethod === 'Bank Transfer' ? 'Wise / NayaPay' : o.paymentMethod}
+                                </span>
+                              </div>
+                              <div className="flex justify-between text-slate-600">
+                                <span>Shipping Address</span>
+                                <span className="max-w-[200px] truncate text-right text-slate-900">{o.addressSummary}</span>
+                              </div>
+                              <div className="flex justify-between border-t border-slate-100 pt-2 font-display text-sm font-bold text-slate-950">
+                                <span>Verified Total</span>
+                                <span className="font-mono tabular-nums">{formatPrice(o.total)}</span>
+                              </div>
+                            </div>
                           </div>
                         </div>
-
-                        <div className="mt-4 grid grid-cols-1 gap-6 md:grid-cols-2">
-                          <div>
-                            <p className="text-xs font-semibold text-slate-700">Items Ordered:</p>
-                            <ul className="mt-2 space-y-1.5 text-xs text-slate-600">
-                              {o.items.map((item, idx) => (
-                                <li key={idx} className="flex justify-between">
-                                  <span>
-                                    {item.quantity}× {item.name} <span className="text-slate-400">({item.variantName})</span>
-                                  </span>
-                                  <span className="font-mono font-medium tabular-nums">
-                                    {formatPrice(item.price * item.quantity)}
-                                  </span>
-                                </li>
-                              ))}
-                            </ul>
-                          </div>
-
-                          <div className="space-y-1.5 border-t border-slate-100 pt-3 text-xs md:border-t-0 md:pt-0">
-                            <div className="flex justify-between text-slate-600">
-                              <span>Shipping Method</span>
-                              <span className="font-semibold text-slate-900">
-                                {o.shippingFee === 0 ? 'FREE Express' : formatPrice(o.shippingFee)}
-                              </span>
-                            </div>
-                            <div className="flex justify-between text-slate-600">
-                              <span>Payment Method</span>
-                              <span className="font-semibold text-slate-900">{o.paymentMethod}</span>
-                            </div>
-                            <div className="flex justify-between text-slate-600">
-                              <span>Shipping Address</span>
-                              <span className="max-w-[200px] truncate text-right text-slate-900">{o.addressSummary}</span>
-                            </div>
-                            <div className="flex justify-between border-t border-slate-100 pt-2 font-display text-sm font-bold text-slate-950">
-                              <span>Verified Total</span>
-                              <span className="font-mono tabular-nums">{formatPrice(o.total)}</span>
-                            </div>
-                          </div>
-                        </div>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 )}
               </div>
@@ -1652,7 +1927,7 @@ export function AdminPage() {
                     Stripe &amp; Checkout Payment Methods
                   </h2>
                   <p className="text-xs text-slate-500">
-                    Manage Stripe Checkout, Cash on Delivery, Direct Bank Transfer, and inspect server Secret health.
+                    Manage Stripe Checkout, Wise / NayaPay transfer details, and inspect server Secret health.
                   </p>
                 </div>
 
@@ -1760,7 +2035,7 @@ export function AdminPage() {
                         Select which payment options customers can choose in the checkout drawer.
                       </p>
 
-                      <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
+                      <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
                         {(
                           [
                             {
@@ -1770,15 +2045,9 @@ export function AdminPage() {
                               icon: CreditCard,
                             },
                             {
-                              id: 'Cash on Delivery' as PaymentMethodOption,
-                              title: 'Cash on Delivery',
-                              desc: 'Collect payment upon courier handoff',
-                              icon: Wallet,
-                            },
-                            {
                               id: 'Bank Transfer' as PaymentMethodOption,
-                              title: 'Direct Bank Transfer',
-                              desc: 'ACH / Wire with non-secret payee memo',
+                              title: 'Wise',
+                              desc: 'WISE / NAYAPAY transfer with non-secret payee details',
                               icon: Building2,
                             },
                           ] as const
@@ -1905,34 +2174,21 @@ export function AdminPage() {
                       </div>
                     </div>
 
-                    <div>
-                      <label className="block text-xs font-semibold text-slate-700">
-                        Cash on Delivery Instructions
-                      </label>
-                      <input
-                        type="text"
-                        value={storeSettings.codInstructions}
-                        onChange={(e) => updateStoreSettings({ codInstructions: e.target.value })}
-                        placeholder="Pay in cash upon courier arrival at your doorstep."
-                        className="mt-1.5 min-h-[42px] w-full rounded-xl border border-slate-300 px-3.5 text-sm text-slate-900 focus:border-[#0047B3] focus:outline-none"
-                      />
-                    </div>
-
                     {storeSettings.acceptedPaymentMethods.includes('Bank Transfer') && (
                       <div className="space-y-4 rounded-2xl border border-slate-200 bg-slate-50/60 p-5">
                         <div>
                           <h4 className="text-xs font-bold uppercase tracking-wider text-slate-800">
-                            Public Bank Transfer Remittance Info (Safe Non-Secret Display Only)
+                            Public Wise / NayaPay Remittance Info (Safe Non-Secret Display Only)
                           </h4>
                           <p className="mt-0.5 text-[11px] text-slate-500">
-                            Displayed only on customer receipts when Bank Transfer is selected.
+                            Displayed only on customer checkout and receipts when Wise is selected.
                           </p>
                         </div>
 
                         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                           <div>
                             <label className="block text-xs font-semibold text-slate-700">
-                              Bank Name
+                              Bank / Wallet Name
                             </label>
                             <input
                               type="text"
@@ -1945,6 +2201,7 @@ export function AdminPage() {
                                   },
                                 })
                               }
+                              placeholder="WISE / NAYAPAY"
                               className="mt-1 min-h-[40px] w-full rounded-xl border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-[#0047B3] focus:outline-none"
                             />
                           </div>
@@ -1963,12 +2220,13 @@ export function AdminPage() {
                                   },
                                 })
                               }
+                              placeholder="HAMDAN MIRZA"
                               className="mt-1 min-h-[40px] w-full rounded-xl border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-[#0047B3] focus:outline-none"
                             />
                           </div>
                           <div>
                             <label className="block text-xs font-semibold text-slate-700">
-                              Masked Account Ref (e.g. •••• 4821)
+                              Account Number
                             </label>
                             <input
                               type="text"
@@ -3386,6 +3644,48 @@ export function AdminPage() {
                   </button>
                 </div>
               </form>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
+      {/* Admin Order Slip Modal */}
+      <AnimatePresence>
+        {selectedAdminSlipOrder && (
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center p-4"
+            role="dialog"
+            aria-modal="true"
+            aria-label={`Order Slip ${selectedAdminSlipOrder.orderNumber}`}
+          >
+            <div
+              onClick={() => setSelectedAdminSlipOrder(null)}
+              className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs"
+            />
+            <motion.div
+              initial={{ opacity: 0, scale: 0.96, y: 12 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.96, y: 12 }}
+              className="relative z-10 max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-2xl bg-white p-5 shadow-2xl"
+            >
+              <div className="mb-3 flex items-center justify-between">
+                <h3 className="font-display text-base font-bold text-slate-950">
+                  Customer Order Slip · #{selectedAdminSlipOrder.orderNumber}
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => setSelectedAdminSlipOrder(null)}
+                  aria-label="Close order slip"
+                  className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-900"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+              <OrderSlip
+                order={selectedAdminSlipOrder}
+                storeSettings={storeSettings}
+                formatPrice={formatPrice}
+              />
             </motion.div>
           </div>
         )}

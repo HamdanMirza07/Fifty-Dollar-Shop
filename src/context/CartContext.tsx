@@ -10,6 +10,7 @@ import {
 import type { Product } from '../data/products';
 import {
   useStore,
+  type OrderStatus,
   type PaymentMethodOption,
   type PaymentStatus,
 } from './StoreContext';
@@ -51,11 +52,14 @@ export interface CartItem {
 export interface OrderReceipt {
   orderNumber: string;
   placedAt: string;
+  createdAtIso?: string;
   customerName: string;
   email: string;
+  phone?: string;
   addressSummary: string;
   paymentMethod: PaymentMethodOption;
   paymentStatus?: PaymentStatus;
+  status?: OrderStatus;
   items: CartItem[];
   subtotal: number;
   shippingFee: number;
@@ -305,9 +309,14 @@ export function CartProvider({ children }: { children: ReactNode }) {
               ok?: boolean;
               paid?: boolean;
               orderNumber?: string;
+              order?: OrderReceipt;
             };
             if (data.ok && data.paid) {
               setItems([]);
+              if (data.order) {
+                setLastOrder(data.order);
+                setIsDrawerOpen(true);
+              }
               showToast(
                 `Payment Verified · ${data.orderNumber ?? orderRef ?? 'Order Confirmed'}`,
                 'Your card payment completed securely.'

@@ -497,7 +497,7 @@ export function AboutPage() {
                   'Uniform $50.00 pricing across every category',
                   'Complimentary express shipping on orders $100+',
                   'Protective studio packaging ready for gifting',
-                  'Card & Cash on Delivery checkout options',
+                  'Stripe Card & Wise / NayaPay checkout options',
                   'Individually serialized inspection cards',
                   'Dedicated corporate & bulk studio inquiries',
                 ].map((point) => (

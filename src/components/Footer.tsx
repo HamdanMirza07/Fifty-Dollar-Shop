@@ -24,7 +24,7 @@ export function Footer() {
     },
     { icon: BadgeCheck, title: 'Flagship Craftsmanship', subtitle: '24-month studio hardware warranty' },
     { icon: RotateCcw, title: '30-Day Easy Returns', subtitle: 'Prepaid return label included' },
-    { icon: Lock, title: 'Encrypted Checkout', subtitle: 'Stripe, Bank & Cash on Delivery' },
+    { icon: Lock, title: 'Encrypted Checkout', subtitle: 'Stripe & Wise / NayaPay' },
   ];
 
   const featuredFooterProducts = products.slice(0, 2);
@@ -118,15 +118,39 @@ export function Footer() {
             </div>
 
             {activeFooterSocials.length > 0 && (
-              <div className="mt-5 flex flex-wrap items-center gap-2">
+              <div className="mt-5 flex flex-wrap items-center gap-2.5">
                 {activeFooterSocials.map((social) => (
                   <a
                     key={social.id}
                     href={social.href}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-[#F8FAFD] px-3 py-1.5 text-xs font-bold text-[#0047B3] transition-colors hover:border-[#0047B3] hover:bg-[#0047B3] hover:text-white"
+                    className="group inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-[#F8FAFD] px-3 py-1.5 text-xs font-bold text-[#0047B3] transition-all duration-300 hover:-translate-y-0.5 hover:border-[#0047B3] hover:bg-[#0047B3] hover:text-white hover:shadow-md"
                   >
+                    <span className="flex h-5 w-5 items-center justify-center rounded-md bg-white text-[#0047B3] shadow-2xs transition-all duration-300 ease-out group-hover:scale-110 group-hover:-rotate-6 group-hover:bg-white/15 group-hover:text-[#FFC20E]">
+                      {social.id === 'instagram' && (
+                        <svg viewBox="0 0 24 24" className="h-3.5 w-3.5 fill-none stroke-current transition-transform duration-300 group-hover:scale-110" strokeWidth="2" aria-hidden="true">
+                          <rect x="3" y="3" width="18" height="18" rx="5" />
+                          <circle cx="12" cy="12" r="4" />
+                          <circle cx="17.5" cy="6.5" r="1" className="fill-current stroke-none" />
+                        </svg>
+                      )}
+                      {social.id === 'facebook' && (
+                        <svg viewBox="0 0 24 24" className="h-3.5 w-3.5 fill-current transition-transform duration-300 group-hover:scale-110" aria-hidden="true">
+                          <path d="M13.5 21v-7.5h2.5l.4-3h-2.9V8.6c0-.9.3-1.5 1.5-1.5H16.5V4.4c-.3 0-1.3-.1-2.4-.1-2.4 0-4 1.4-4 4.1v2.1H7.5v3h2.6V21h3.4z" />
+                        </svg>
+                      )}
+                      {social.id === 'tiktok' && (
+                        <svg viewBox="0 0 24 24" className="h-3.5 w-3.5 fill-current transition-transform duration-300 group-hover:scale-110" aria-hidden="true">
+                          <path d="M19.6 7.8a4.7 4.7 0 0 1-3.4-1.5 4.8 4.8 0 0 1-1.3-3.3h-3v12.2a2.6 2.6 0 1 1-2.6-2.6c.3 0 .5 0 .8.1V9.6a5.6 5.6 0 1 0 4.8 5.6V8.9a7.7 7.7 0 0 0 4.7 1.6V7.8z" />
+                        </svg>
+                      )}
+                      {social.id === 'youtube' && (
+                        <svg viewBox="0 0 24 24" className="h-3.5 w-3.5 fill-current transition-transform duration-300 group-hover:scale-110" aria-hidden="true">
+                          <path d="M21.6 7.2a2.7 2.7 0 0 0-1.9-1.9C18 4.8 12 4.8 12 4.8s-6 0-7.7.5a2.7 2.7 0 0 0-1.9 1.9C2 8.9 2 12 2 12s0 3.1.4 4.8a2.7 2.7 0 0 0 1.9 1.9c1.7.5 7.7.5 7.7.5s6 0 7.7-.5a2.7 2.7 0 0 0 1.9-1.9c.4-1.7.4-4.8.4-4.8s0-3.1-.4-4.8zM10 15.2V8.8l5.2 3.2-5.2 3.2z" />
+                        </svg>
+                      )}
+                    </span>
                     <span>{social.label}</span>
                   </a>
                 ))}
@@ -184,10 +208,10 @@ export function Footer() {
               </li>
               <li>
                 <Link
-                  to="/shipping-and-returns#cod"
+                  to="/shipping-and-returns#payments"
                   className="text-[#0047B3] transition-colors hover:text-[#EA580C]"
                 >
-                  Cash on Delivery Info
+                  Wise &amp; Card Payment Info
                 </Link>
               </li>
               <li>

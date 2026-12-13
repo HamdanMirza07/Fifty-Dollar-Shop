@@ -30,10 +30,11 @@ import {
   X,
 } from 'lucide-react';
 import { CURRENCIES, useCart, type CurrencyCode } from '../context/CartContext';
-import { useStore } from '../context/StoreContext';
+import { useStore, type StoreOrder } from '../context/StoreContext';
 import { STUDIO_EASE, ScrollProgressBar } from './MotionPrimitives';
 import { CategoryMenuList } from './CategoryMenuList';
 import { CompareModal } from './CompareModal';
+import { OrderSlip } from './OrderSlip';
 import { ProductImage } from './ProductImage';
 
 const NAV_ITEMS = [
@@ -93,14 +94,14 @@ export function Navbar() {
   const [customerAuthBusy, setCustomerAuthBusy] = useState(false);
   const [signedInEmail, setSignedInEmail] = useState<string | null>(null);
   const [customerToken, setCustomerToken] = useState<string | null>(null);
-  const [customerOrders, setCustomerOrders] = useState<
-    Array<{ orderNumber: string; placedAt: string; status: string; total: number }>
-  >([]);
+  const [customerOrders, setCustomerOrders] = useState<StoreOrder[]>([]);
+  const [selectedCustomerSlip, setSelectedCustomerSlip] = useState<StoreOrder | null>(null);
   const [scrolled, setScrolled] = useState(false);
 
   useEffect(() => {
     if (!customerToken) {
       setCustomerOrders([]);
+      setSelectedCustomerSlip(null);
       return;
     }
     let active = true;
@@ -113,7 +114,7 @@ export function Navbar() {
         if (!res.ok) return;
         const data = (await res.json()) as {
           ok?: boolean;
-          orders?: Array<{ orderNumber: string; placedAt: string; status: string; total: number }>;
+          orders?: StoreOrder[];
         };
         if (active && data.ok && Array.isArray(data.orders)) {
           setCustomerOrders(data.orders);
@@ -795,7 +796,9 @@ export function Navbar() {
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.96, y: 10 }}
               transition={{ duration: 0.2, ease: STUDIO_EASE }}
-              className="relative z-10 w-full max-w-md overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl"
+              className={`relative z-10 w-full overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl ${
+                selectedCustomerSlip ? 'max-w-xl' : 'max-w-md'
+              }`}
             >
               <div className="flex items-center justify-between bg-gradient-to-r from-[#021B4D] to-[#0047B3] px-6 py-4 text-white">
                 <div className="flex items-center gap-2.5">
@@ -827,66 +830,98 @@ export function Navbar() {
                 </button>
               </div>
 
-              <div className="p-6">
+              <div className="max-h-[78vh] overflow-y-auto p-6">
                 {signedInEmail ? (
-                  <div className="space-y-4">
-                    <div className="flex items-center gap-3 rounded-xl border border-emerald-200 bg-emerald-50/70 p-3.5 text-sm text-emerald-950">
-                      <Check className="h-4 w-4 shrink-0 text-emerald-600" />
-                      <div className="min-w-0">
-                        <p className="text-xs font-semibold text-emerald-700">Signed in as</p>
-                        <p className="truncate font-medium">{signedInEmail}</p>
+                  selectedCustomerSlip ? (
+                    <div className="space-y-4">
+                      <button
+                        type="button"
+                        onClick={() => setSelectedCustomerSlip(null)}
+                        className="inline-flex items-center gap-1.5 text-xs font-bold text-[#0047B3] hover:underline"
+                      >
+                        ← Back to Your Orders
+                      </button>
+                      <OrderSlip
+                        order={selectedCustomerSlip}
+                        storeSettings={storeSettings}
+                        formatPrice={formatPrice}
+                        compact
+                      />
+                    </div>
+                  ) : (
+                    <div className="space-y-4">
+                      <div className="flex items-center gap-3 rounded-xl border border-emerald-200 bg-emerald-50/70 p-3.5 text-sm text-emerald-950">
+                        <Check className="h-4 w-4 shrink-0 text-emerald-600" />
+                        <div className="min-w-0">
+                          <p className="text-xs font-semibold text-emerald-700">Signed in as</p>
+                          <p className="truncate font-medium">{signedInEmail}</p>
+                        </div>
+                      </div>
+
+                      <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-xs">
+                        <p className="font-semibold text-slate-800">
+                          Your Orders ({customerOrders.length})
+                        </p>
+                        {customerOrders.length === 0 ? (
+                          <p className="mt-1 text-slate-500">
+                            No orders found for this email yet.
+                          </p>
+                        ) : (
+                          <ul className="mt-2 space-y-2">
+                            {customerOrders.slice(0, 8).map((ord) => (
+                              <li
+                                key={ord.orderNumber}
+                                className="flex items-center justify-between gap-2 rounded-lg border border-slate-200/80 bg-white px-2.5 py-2 text-slate-700"
+                              >
+                                <div className="min-w-0">
+                                  <span className="block font-mono font-bold text-slate-900">
+                                    #{ord.orderNumber}
+                                  </span>
+                                  <span className="text-[11px] text-slate-500">
+                                    {ord.placedAt} · {ord.status}
+                                  </span>
+                                </div>
+                                <div className="flex items-center gap-2">
+                                  <span className="font-mono font-semibold text-slate-900">
+                                    {formatPrice(ord.total)}
+                                  </span>
+                                  <button
+                                    type="button"
+                                    onClick={() => setSelectedCustomerSlip(ord)}
+                                    className="rounded-md bg-[#EEF4FF] px-2 py-1 text-[11px] font-bold text-[#0047B3] hover:bg-[#0047B3] hover:text-white"
+                                  >
+                                    View Slip
+                                  </button>
+                                </div>
+                              </li>
+                            ))}
+                          </ul>
+                        )}
+                      </div>
+
+                      <div className="flex items-center justify-end gap-2">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setCustomerToken(null);
+                            setSignedInEmail(null);
+                            setSelectedCustomerSlip(null);
+                          }}
+                          className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                        >
+                          <LogOut className="h-3.5 w-3.5" />
+                          <span>Sign Out</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setLoginModalOpen(false)}
+                          className="inline-flex min-h-[40px] items-center rounded-xl bg-[#0047B3] px-5 py-2 text-xs font-bold text-white hover:bg-[#00358A]"
+                        >
+                          Done
+                        </button>
                       </div>
                     </div>
-
-                    <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-xs">
-                      <p className="font-semibold text-slate-800">
-                        Your Orders ({customerOrders.length})
-                      </p>
-                      {customerOrders.length === 0 ? (
-                        <p className="mt-1 text-slate-500">
-                          No orders found for this email yet.
-                        </p>
-                      ) : (
-                        <ul className="mt-2 space-y-1.5">
-                          {customerOrders.slice(0, 4).map((ord) => (
-                            <li
-                              key={ord.orderNumber}
-                              className="flex items-center justify-between text-slate-700"
-                            >
-                              <span className="font-mono font-semibold text-slate-900">
-                                #{ord.orderNumber}
-                              </span>
-                              <span>{ord.status}</span>
-                              <span className="font-mono font-semibold">
-                                {formatPrice(ord.total)}
-                              </span>
-                            </li>
-                          ))}
-                        </ul>
-                      )}
-                    </div>
-
-                    <div className="flex items-center justify-end gap-2">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setCustomerToken(null);
-                          setSignedInEmail(null);
-                        }}
-                        className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-                      >
-                        <LogOut className="h-3.5 w-3.5" />
-                        <span>Sign Out</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setLoginModalOpen(false)}
-                        className="inline-flex min-h-[40px] items-center rounded-xl bg-[#0047B3] px-5 py-2 text-xs font-bold text-white hover:bg-[#00358A]"
-                      >
-                        Done
-                      </button>
-                    </div>
-                  </div>
+                  )
                 ) : (
                   <div>
                     {/* Sign In / Sign Up Mode Switcher */}

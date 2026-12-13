@@ -4,6 +4,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from 'react';
@@ -27,9 +28,9 @@ import {
 } from '../utils/catalogMerge';
 
 export type StoreCurrencyCode = 'USD' | 'EUR' | 'GBP' | 'CAD' | 'AUD' | 'PKR';
-export type PaymentMethodOption = 'Stripe' | 'Cash on Delivery' | 'Bank Transfer';
+export type PaymentMethodOption = 'Stripe' | 'Bank Transfer';
 export type OrderStatus = 'Processing' | 'Dispatched' | 'Delivered';
-export type PaymentStatus = 'Paid' | 'Cash on Delivery' | 'Awaiting Transfer' | 'Pending Stripe';
+export type PaymentStatus = 'Paid' | 'Awaiting Transfer' | 'Pending Stripe';
 
 export type SocialPlatformId = 'instagram' | 'facebook' | 'tiktok' | 'youtube';
 
@@ -141,28 +142,28 @@ const LEGACY_KEYS_TO_PURGE = [
 
 export const DEFAULT_SOCIAL_LINKS: SocialLinksMap = {
   instagram: {
-    url: '',
-    handle: '@fiftydollarshop',
-    followers: '48.2K Followers',
-    tagline: 'Daily studio flatlays, wrist checks & unboxing reels.',
+    url: 'https://www.instagram.com/fiftydollarshop1/',
+    handle: '@fiftydollarshop1',
+    followers: 'Follow us on Instagram',
+    tagline: "USA's $50 Shop — everything just $50, daily product reels.",
   },
   facebook: {
-    url: '',
+    url: 'https://www.facebook.com/fiftydollarshop/',
     handle: 'Fifty Dollar Shop',
-    followers: '31.5K Members',
-    tagline: 'Collector community updates, drop alerts & Q&A.',
+    followers: 'Follow us on Facebook',
+    tagline: 'Daily $50 deals, new arrivals and shop updates for the USA.',
   },
   tiktok: {
-    url: '',
+    url: 'https://www.tiktok.com/@fiftydollarshop',
     handle: '@fiftydollarshop',
-    followers: '86.4K Followers',
-    tagline: '60-second durability tests, ANC demos & $50 pairings.',
+    followers: 'Follow us on TikTok',
+    tagline: '30-second product videos — everything just $50.',
   },
   youtube: {
-    url: '',
-    handle: 'Fifty Dollar Studio',
-    followers: '24.9K Subscribers',
-    tagline: 'In-depth hardware teardowns & seasonal lookbooks.',
+    url: 'https://www.youtube.com/@fiftydollarshop',
+    handle: 'Fifty Dollar Shop',
+    followers: 'Subscribe on YouTube',
+    tagline: 'Product Shorts and full videos — everything just $50.',
   },
 };
 
@@ -179,20 +180,20 @@ export const DEFAULT_META_SHOP_CONFIG: MetaShopConfig = {
 
 export const DEFAULT_STORE_SETTINGS: StoreSettings = {
   storeName: 'Fifty Dollar Shop',
-  supportEmail: 'contact@fiftydollarshop.com',
+  supportEmail: 'support@fiftydollarshop.com',
   defaultCurrency: 'USD',
   freeShippingThreshold: 100,
   flatShippingFee: 8,
-  acceptedPaymentMethods: ['Stripe', 'Cash on Delivery', 'Bank Transfer'],
+  acceptedPaymentMethods: ['Stripe', 'Bank Transfer'],
   cardProviderLabel: 'Stripe Checkout (Card, Apple Pay & Google Pay)',
   stripePaymentLinkUrl: '',
-  codInstructions: 'Pay in cash upon courier arrival at your doorstep.',
+  codInstructions: '',
   bankTransferDetails: {
-    accountName: 'Fifty Dollar Shop LLC',
-    bankName: 'Mercury / Studio Reserve Bank',
-    accountNumberMasked: '•••• 4821',
-    routingOrIban: 'Include Order # in transfer memo',
-    instructions: 'Orders ship immediately once wire or ACH confirmation settles.',
+    accountName: 'HAMDAN MIRZA',
+    bankName: 'WISE / NAYAPAY',
+    accountNumberMasked: '03036001701',
+    routingOrIban: 'Include Order # in Wise / NayaPay transfer memo',
+    instructions: 'Send payment via Wise or NayaPay (03036001701) and include your Order # in the transfer memo.',
   },
   socialLinks: DEFAULT_SOCIAL_LINKS,
   heroProductIds: [],
@@ -284,7 +285,12 @@ interface StoreContextValue {
     message: string;
     validationErrors?: string[];
   }>;
-  // Orders & Analytics
+  // Orders & Analytics + Live Admin Alerts
+  adminOrdersSeenAt: string;
+  unseenOrders: StoreOrder[];
+  latestNewOrderAlert: StoreOrder | null;
+  dismissNewOrderAlert: () => void;
+  markOrdersSeen: () => Promise<void>;
   refreshOrders: () => Promise<void>;
   updateOrderStatus: (orderNumber: string, status: OrderStatus) => Promise<void>;
   deleteOrder: (orderNumber: string) => Promise<void>;
@@ -349,10 +355,11 @@ function mergeSettingsSafely(
       )
     : base.acceptedPaymentMethods;
 
-  const accepted = rawMethods.filter(
-    (m): m is PaymentMethodOption =>
-      m === 'Stripe' || m === 'Cash on Delivery' || m === 'Bank Transfer'
+  const acceptedFiltered = rawMethods.filter(
+    (m): m is PaymentMethodOption => m === 'Stripe' || m === 'Bank Transfer'
   );
+  const accepted =
+    acceptedFiltered.length > 0 ? acceptedFiltered : (['Stripe', 'Bank Transfer'] as PaymentMethodOption[]);
 
   const incomingSocials =
     incoming.socialLinks && typeof incoming.socialLinks === 'object'
@@ -431,6 +438,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   });
 
   const [orders, setOrders] = useState<StoreOrder[]>([]);
+  const [adminOrdersSeenAt, setAdminOrdersSeenAt] = useState<string>('');
+  const [latestNewOrderAlert, setLatestNewOrderAlert] = useState<StoreOrder | null>(null);
+  const knownOrderNumbersRef = useRef<Set<string> | null>(null);
 
   // Admin auth token held ONLY in React memory (never persisted in localStorage/sessionStorage)
   const [adminToken, setAdminToken] = useState<string | null>(null);
@@ -502,6 +512,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const refreshOrders = useCallback(async () => {
     if (!adminToken) {
       setOrders([]);
+      setAdminOrdersSeenAt('');
+      knownOrderNumbersRef.current = null;
       return;
     }
     try {
@@ -512,16 +524,79 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       if (res.status === 401) {
         setAdminToken(null);
         setOrders([]);
+        setAdminOrdersSeenAt('');
+        knownOrderNumbersRef.current = null;
         return;
       }
       if (res.ok) {
-        const data = (await res.json()) as { ok?: boolean; orders?: StoreOrder[] };
+        const data = (await res.json()) as {
+          ok?: boolean;
+          orders?: StoreOrder[];
+          adminOrdersSeenAt?: string;
+        };
         if (data.ok && Array.isArray(data.orders)) {
-          setOrders(data.orders);
+          const incomingOrders = data.orders;
+          if (typeof data.adminOrdersSeenAt === 'string') {
+            setAdminOrdersSeenAt(data.adminOrdersSeenAt);
+          }
+          if (knownOrderNumbersRef.current === null) {
+            knownOrderNumbersRef.current = new Set(incomingOrders.map((o) => o.orderNumber));
+          } else {
+            const newlyArrived = incomingOrders.filter(
+              (o) => !knownOrderNumbersRef.current!.has(o.orderNumber)
+            );
+            if (newlyArrived.length > 0) {
+              newlyArrived.forEach((o) => knownOrderNumbersRef.current!.add(o.orderNumber));
+              setLatestNewOrderAlert(newlyArrived[0]);
+            }
+          }
+          setOrders(incomingOrders);
         }
       }
     } catch {
       // Ignore transient failure
+    }
+  }, [adminToken]);
+
+  const unseenOrders = useMemo(() => {
+    if (!isAdminAuthenticated || orders.length === 0) return [];
+    if (!adminOrdersSeenAt) {
+      return orders.filter((o) => o.status === 'Processing');
+    }
+    return orders.filter((o) => {
+      if (o.createdAtIso) {
+        return o.createdAtIso > adminOrdersSeenAt;
+      }
+      return o.status === 'Processing';
+    });
+  }, [isAdminAuthenticated, orders, adminOrdersSeenAt]);
+
+  const dismissNewOrderAlert = useCallback(() => {
+    setLatestNewOrderAlert(null);
+  }, []);
+
+  const markOrdersSeen = useCallback(async () => {
+    const nowIso = new Date().toISOString();
+    setAdminOrdersSeenAt(nowIso);
+    setLatestNewOrderAlert(null);
+    if (!adminToken) return;
+    try {
+      const res = await fetch('/api/admin/orders/mark-seen', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${adminToken}`,
+        },
+        body: JSON.stringify({ seenAt: nowIso }),
+      });
+      if (res.ok) {
+        const data = (await res.json()) as { ok?: boolean; adminOrdersSeenAt?: string };
+        if (data.ok && typeof data.adminOrdersSeenAt === 'string') {
+          setAdminOrdersSeenAt(data.adminOrdersSeenAt);
+        }
+      }
+    } catch {
+      // Ignore transient error
     }
   }, [adminToken]);
 
@@ -554,6 +629,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!adminToken) {
       setOrders([]);
+      setAdminOrdersSeenAt('');
+      setLatestNewOrderAlert(null);
+      knownOrderNumbersRef.current = null;
       setSecurityStatus(null);
       return;
     }
@@ -575,6 +653,24 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         // Ignore
       }
     })();
+
+    const pollInterval = window.setInterval(() => {
+      void refreshOrders();
+    }, 5000);
+
+    const onWindowWake = () => {
+      if (document.visibilityState === 'visible') {
+        void refreshOrders();
+      }
+    };
+    window.addEventListener('focus', onWindowWake);
+    document.addEventListener('visibilitychange', onWindowWake);
+
+    return () => {
+      window.clearInterval(pollInterval);
+      window.removeEventListener('focus', onWindowWake);
+      document.removeEventListener('visibilitychange', onWindowWake);
+    };
   }, [adminToken, refreshOrders, refreshSecurityStatus]);
 
   const refreshCatalog = useCallback(async (force = false) => {
@@ -1284,6 +1380,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const logoutAdmin = useCallback(() => {
     setAdminToken(null);
     setOrders([]);
+    setAdminOrdersSeenAt('');
+    setLatestNewOrderAlert(null);
+    knownOrderNumbersRef.current = null;
   }, []);
 
   const changeAdminPassword = useCallback(
@@ -1412,6 +1511,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     verifyMetaConnection,
     syncMetaCatalog,
     refreshOrders,
+    adminOrdersSeenAt,
+    unseenOrders,
+    latestNewOrderAlert,
+    dismissNewOrderAlert,
+    markOrdersSeen,
     updateOrderStatus,
     deleteOrder,
     isAdminAuthenticated,

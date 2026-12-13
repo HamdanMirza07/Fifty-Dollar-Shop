@@ -24,9 +24,11 @@ import {
   deleteServerCatalogCategory,
   deleteServerCatalogProduct,
   deleteServerOrder,
+  getAdminOrdersSeenAt,
   getOrdersForCustomerEmail,
   getServerOrders,
   getServerStoreSettings,
+  markAdminOrdersSeen,
   resetServerCatalogOverrides,
   updateServerCatalogCategory,
   updateServerCatalogProduct,
@@ -258,11 +260,14 @@ async function startServer() {
         order: {
           orderNumber: result.order.orderNumber,
           placedAt: result.order.placedAt,
+          createdAtIso: result.order.createdAtIso,
           customerName: result.order.customerName,
           email: result.order.email,
+          phone: result.order.phone,
           addressSummary: result.order.addressSummary,
           paymentMethod: result.order.paymentMethod,
           paymentStatus: result.order.paymentStatus,
+          status: result.order.status,
           items: result.order.items,
           subtotal: result.order.subtotal,
           shippingFee: result.order.shippingFee,
@@ -494,7 +499,18 @@ async function startServer() {
 
   app.get('/api/admin/orders', requireAdmin, (_req: Request, res: Response) => {
     res.setHeader('Cache-Control', 'no-store');
-    res.json({ ok: true, orders: getServerOrders() });
+    res.json({
+      ok: true,
+      orders: getServerOrders(),
+      adminOrdersSeenAt: getAdminOrdersSeenAt(),
+    });
+  });
+
+  app.post('/api/admin/orders/mark-seen', requireAdmin, (req: Request, res: Response) => {
+    const seenAt = typeof req.body?.seenAt === 'string' ? req.body.seenAt : undefined;
+    const adminOrdersSeenAt = markAdminOrdersSeen(seenAt);
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ ok: true, adminOrdersSeenAt });
   });
 
   app.patch('/api/admin/orders/:orderNumber', requireAdmin, (req: Request, res: Response) => {

@@ -72,7 +72,7 @@ export function PrivacyPolicyPage() {
             <p>Depending on how you interact with Fifty Dollar Shop, we may collect:</p>
             <ul className="list-disc space-y-2 pl-5">
               <li>
-                <strong className="text-slate-900">Order &amp; Fulfillment Details:</strong> Full name, shipping address, billing address, email address, and phone number required for courier handoff and Cash on Delivery verification.
+                <strong className="text-slate-900">Order &amp; Fulfillment Details:</strong> Full name, shipping address, billing address, email address, and phone number required for courier handoff and order confirmation.
               </li>
               <li>
                 <strong className="text-slate-900">Member Sign-In &amp; Preferences:</strong> Account email, saved wishlist objects, shopping bag contents, and preferred studio region stored cleanly in browser storage for continuity across visits.
@@ -108,7 +108,7 @@ export function PrivacyPolicyPage() {
             04. Payment Security &amp; Encryption
           </h2>
           <p className="mt-3 text-sm leading-relaxed text-slate-600">
-            Card payments (Visa, Mastercard, American Express, Apple Pay) are tokenized over 256-bit TLS/SSL channels via PCI-DSS Level 1 compliant processors. Fifty Dollar Shop never stores raw credit card numbers or security codes on our own servers. Orders placed with Cash on Delivery (COD) collect only your delivery phone number for courier arrival confirmation.
+            Card payments (Visa, Mastercard, American Express, Apple Pay) are tokenized over 256-bit TLS/SSL channels via PCI-DSS Level 1 compliant processors. Fifty Dollar Shop never stores raw credit card numbers or security codes on our own servers. Orders paid via Wise / NayaPay transfer record only your order reference memo and delivery contact details for fulfillment verification.
           </p>
         </section>
 
@@ -140,10 +140,10 @@ export function PrivacyPolicyPage() {
                 </p>
                 <p className="text-xs text-slate-600">
                   <a
-                    href="mailto:contact@fiftydollarshop.com?subject=Privacy%20%26%20Data%20Request"
+                    href="mailto:support@fiftydollarshop.com?subject=Privacy%20%26%20Data%20Request"
                     className="font-semibold text-[#0047B3] underline decoration-[#0047B3]/40 underline-offset-2 hover:text-[#EA580C]"
                   >
-                    contact@fiftydollarshop.com
+                    support@fiftydollarshop.com
                   </a>{' '}
                   · Replies under 24 hours
                 </p>

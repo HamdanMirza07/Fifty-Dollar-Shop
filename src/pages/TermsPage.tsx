@@ -19,7 +19,7 @@ export function TermsPage() {
       subtitle="Clear, plain-language terms governing your use of the Fifty Dollar Shop storefront, $50.00 flat pricing, payments, shipping, and studio hardware coverage."
       effectiveDate="December 1, 2026"
       canonicalPath="/terms-and-conditions"
-      seoDescription="Review the Terms and Conditions for Fifty Dollar Shop including $50 flat pricing, express shipping thresholds, Cash on Delivery, and 24-month warranty coverage."
+      seoDescription="Review the Terms and Conditions for Fifty Dollar Shop including $50 flat pricing, express shipping thresholds, Stripe and Wise / NayaPay payments, and 24-month warranty coverage."
       sections={SECTIONS}
     >
       {/* Quick Terms Summary Cards */}
@@ -91,7 +91,7 @@ export function TermsPage() {
             03. Orders, Payments &amp; Dispatch
           </h2>
           <ul className="mt-3 list-disc space-y-2 pl-5 text-sm leading-relaxed text-slate-600">
-            <li>We accept major credit/debit cards, digital wallets, and Cash on Delivery (COD) in supported regions.</li>
+            <li>We accept major credit/debit cards and digital wallets via Stripe Checkout as well as direct Wise / NayaPay transfers.</li>
             <li>In-stock releases dispatch within 24 business hours. Limited-run drops are allocated on a first-completed-order basis.</li>
             <li>We reserve the right to cancel or refund orders flagged for automated bot bulk-buying, mismatched fraud checks, or obvious pricing/system errors.</li>
           </ul>

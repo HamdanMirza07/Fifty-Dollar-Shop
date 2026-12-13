@@ -3,7 +3,6 @@ import { Link } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   Building2,
-  CheckCircle2,
   CreditCard,
   Lock,
   Minus,
@@ -12,12 +11,15 @@ import {
   ShoppingBag,
   Trash2,
   Truck,
-  Wallet,
   X,
 } from 'lucide-react';
-import { useCart } from '../context/CartContext';
-import { useStore, type PaymentMethodOption } from '../context/StoreContext';
+import { useCart, type OrderReceipt } from '../context/CartContext';
+import {
+  useStore,
+  type PaymentMethodOption,
+} from '../context/StoreContext';
 import { ProductImage } from './ProductImage';
+import { OrderSlip } from './OrderSlip';
 import { STUDIO_EASE } from './MotionPrimitives';
 
 export function CartDrawer() {
@@ -37,7 +39,7 @@ export function CartDrawer() {
     setLastOrder,
     formatPrice,
   } = useCart();
-  const { storeSettings, gatewayStatus } = useStore();
+  const { storeSettings, gatewayStatus, isAdminAuthenticated, refreshOrders } = useStore();
 
   const [step, setStep] = useState<'bag' | 'checkout'>('bag');
   const [customerName, setCustomerName] = useState('');
@@ -112,24 +114,16 @@ export function CartDrawer() {
         error?: string;
         mode?: 'stripe' | 'stripe-link' | 'studio-verified';
         checkoutUrl?: string;
-        order?: {
-          orderNumber: string;
-          placedAt: string;
-          customerName: string;
-          email: string;
-          addressSummary: string;
-          paymentMethod: PaymentMethodOption;
-          paymentStatus?: 'Paid' | 'Cash on Delivery' | 'Awaiting Transfer' | 'Pending Stripe';
-          items: typeof items;
-          subtotal: number;
-          shippingFee: number;
-          total: number;
-        };
+        order?: OrderReceipt;
       };
 
       if (!response.ok || !data.ok || !data.order) {
         setFormError(data.error ?? 'Unable to verify checkout right now.');
         return;
+      }
+
+      if (isAdminAuthenticated) {
+        void refreshOrders();
       }
 
       if ((data.mode === 'stripe' || data.mode === 'stripe-link') && data.checkoutUrl) {
@@ -243,103 +237,14 @@ export function CartDrawer() {
                     animate={{ opacity: 1, y: 0 }}
                     exit={{ opacity: 0, y: -8 }}
                     transition={{ duration: 0.28, ease: STUDIO_EASE }}
-                    className="space-y-6"
+                    className="space-y-4"
                   >
-                    <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-5">
-                      <div className="flex items-start gap-3">
-                        <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-700" />
-                        <div>
-                          <p className="font-display text-base font-bold text-slate-950">
-                            Order #{lastOrder.orderNumber} Confirmed
-                          </p>
-                          <p className="mt-1 text-sm text-slate-700">
-                            Preparing shipment for {lastOrder.customerName}. Receipt issued for{' '}
-                            <span className="font-medium">{lastOrder.email}</span>.
-                          </p>
-                        </div>
-                      </div>
-                    </div>
-
-                    {lastOrder.paymentMethod === 'Bank Transfer' && (
-                      <div className="rounded-xl border border-blue-200 bg-blue-50/70 p-4 text-xs text-slate-800 space-y-1.5">
-                        <p className="font-bold text-[#0047B3]">
-                          Bank Transfer Settlement Instructions
-                        </p>
-                        <p>
-                          <strong>Bank:</strong> {storeSettings.bankTransferDetails.bankName}
-                        </p>
-                        <p>
-                          <strong>Account Holder:</strong>{' '}
-                          {storeSettings.bankTransferDetails.accountName}
-                        </p>
-                        <p>
-                          <strong>Account Ref:</strong>{' '}
-                          {storeSettings.bankTransferDetails.accountNumberMasked}
-                        </p>
-                        <p>
-                          <strong>Routing / Reference:</strong>{' '}
-                          {storeSettings.bankTransferDetails.routingOrIban} (Quote #{lastOrder.orderNumber})
-                        </p>
-                      </div>
-                    )}
-
-                    <div className="space-y-3 border-t border-slate-200 pt-4 text-sm">
-                      <div className="flex justify-between">
-                        <span className="text-slate-500">Order Date</span>
-                        <span className="font-medium text-slate-900">{lastOrder.placedAt}</span>
-                      </div>
-                      <div className="flex justify-between">
-                        <span className="text-slate-500">Payment Method</span>
-                        <span className="font-medium text-slate-900">
-                          {lastOrder.paymentMethod}
-                          {lastOrder.paymentStatus ? ` (${lastOrder.paymentStatus})` : ''}
-                        </span>
-                      </div>
-                      <div className="flex justify-between gap-4">
-                        <span className="shrink-0 text-slate-500">Ship To</span>
-                        <span className="text-right font-medium text-slate-900">
-                          {lastOrder.addressSummary}
-                        </span>
-                      </div>
-                    </div>
-
-                    <div className="border-t border-slate-200 pt-4">
-                      <h3 className="font-display text-sm font-semibold text-slate-950">
-                        Verified Items ($50 Flat Guaranteed)
-                      </h3>
-                      <ul className="mt-3 space-y-3">
-                        {lastOrder.items.map((item) => (
-                          <li
-                            key={`${item.productId}-${item.variantId}`}
-                            className="flex items-center justify-between text-sm"
-                          >
-                            <span className="text-slate-700">
-                              {item.quantity} × {item.name}{' '}
-                              <span className="text-xs text-slate-500">({item.variantName})</span>
-                            </span>
-                            <span className="font-mono font-medium text-slate-950 tabular-nums">
-                              {formatPrice(item.price * item.quantity)}
-                            </span>
-                          </li>
-                        ))}
-                      </ul>
-                      <div className="mt-4 space-y-1.5 border-t border-slate-200 pt-3 text-sm">
-                        <div className="flex justify-between text-slate-600">
-                          <span>Shipping</span>
-                          <span className="font-mono tabular-nums">
-                            {lastOrder.shippingFee === 0
-                              ? 'FREE'
-                              : formatPrice(lastOrder.shippingFee)}
-                          </span>
-                        </div>
-                        <div className="flex justify-between font-display text-base font-bold text-slate-950">
-                          <span>Order Total</span>
-                          <span className="font-mono tabular-nums">
-                            {formatPrice(lastOrder.total)}
-                          </span>
-                        </div>
-                      </div>
-                    </div>
+                    <OrderSlip
+                      order={lastOrder}
+                      storeSettings={storeSettings}
+                      formatPrice={formatPrice}
+                      compact
+                    />
 
                     <button
                       type="button"
@@ -586,14 +491,10 @@ export function CartDrawer() {
                       <span className="block text-xs font-medium text-slate-700">
                         Payment Method
                       </span>
-                      <div className="mt-1.5 grid grid-cols-1 gap-2 sm:grid-cols-3">
+                      <div className="mt-1.5 grid grid-cols-1 gap-2 sm:grid-cols-2">
                         {storeSettings.acceptedPaymentMethods.map((method) => {
-                          const Icon =
-                            method === 'Stripe'
-                              ? CreditCard
-                              : method === 'Bank Transfer'
-                                ? Building2
-                                : Wallet;
+                          const Icon = method === 'Stripe' ? CreditCard : Building2;
+                          const label = method === 'Bank Transfer' ? 'Wise / NayaPay' : method;
                           const active = paymentMethod === method;
                           return (
                             <button
@@ -607,7 +508,7 @@ export function CartDrawer() {
                               }`}
                             >
                               <Icon className="h-3.5 w-3.5 shrink-0" />
-                              <span className="truncate">{method}</span>
+                              <span className="truncate">{label}</span>
                             </button>
                           );
                         })}
@@ -631,18 +532,6 @@ export function CartDrawer() {
                           </div>
                         )}
 
-                        {paymentMethod === 'Cash on Delivery' && (
-                          <div className="flex items-start gap-2.5">
-                            <Wallet className="mt-0.5 h-4 w-4 shrink-0 text-[#0047B3]" />
-                            <div>
-                              <p className="font-semibold text-slate-900">Cash on Delivery</p>
-                              <p className="mt-0.5 text-[11px] leading-relaxed text-slate-600">
-                                {storeSettings.codInstructions}
-                              </p>
-                            </div>
-                          </div>
-                        )}
-
                         {paymentMethod === 'Bank Transfer' && (
                           <div className="flex items-start gap-2.5">
                             <Building2 className="mt-0.5 h-4 w-4 shrink-0 text-[#0047B3]" />
@@ -652,7 +541,7 @@ export function CartDrawer() {
                                 {storeSettings.bankTransferDetails.accountName}
                               </p>
                               <p>
-                                Ref: {storeSettings.bankTransferDetails.accountNumberMasked} ·{' '}
+                                Account No: {storeSettings.bankTransferDetails.accountNumberMasked} ·{' '}
                                 {storeSettings.bankTransferDetails.routingOrIban}
                               </p>
                               <p>{storeSettings.bankTransferDetails.instructions}</p>

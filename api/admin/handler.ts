@@ -16,8 +16,10 @@ import {
   deleteServerCatalogCategory,
   deleteServerCatalogProduct,
   deleteServerOrder,
+  getAdminOrdersSeenAt,
   getServerOrders,
   getServerStoreSettings,
+  markAdminOrdersSeen,
   resetServerCatalogOverrides,
   updateServerCatalogCategory,
   updateServerCatalogProduct,
@@ -278,7 +280,18 @@ export default async function handler(req: ServerlessReq, res: ServerlessRes) {
   }
 
   if (route === 'orders' && method === 'GET') {
-    res.status(200).json({ ok: true, orders: getServerOrders() });
+    res.status(200).json({
+      ok: true,
+      orders: getServerOrders(),
+      adminOrdersSeenAt: getAdminOrdersSeenAt(),
+    });
+    return;
+  }
+
+  if (route === 'orders/mark-seen' && method === 'POST') {
+    const seenAt = typeof body.seenAt === 'string' ? body.seenAt : undefined;
+    const adminOrdersSeenAt = markAdminOrdersSeen(seenAt);
+    res.status(200).json({ ok: true, adminOrdersSeenAt });
     return;
   }
 

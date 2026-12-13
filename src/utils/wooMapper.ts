@@ -274,7 +274,7 @@ export function mapWooProduct(raw: WcProductRaw): Product {
     ],
     specs,
     careInstructions:
-      'Inspect care details enclosed with your shipment or contact studio support at contact@fiftydollarshop.com.',
+      'Inspect care details enclosed with your shipment or contact studio support at support@fiftydollarshop.com.',
     shippingSummary: 'Free shipping · Fixed flat at $50.00',
     seoTitle: `${name} ($50.00) – Fifty Dollar Shop`,
     seoDescription: tagline,

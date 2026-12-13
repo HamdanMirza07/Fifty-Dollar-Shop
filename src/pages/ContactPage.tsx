@@ -18,7 +18,7 @@ const FAQS = [
   {
     question: 'What payment methods and return guarantees do you offer?',
     answer:
-      'We accept all major cards as well as Cash on Delivery (COD) in supported metro zones. Every purchase includes a 30-day home trial and a 24-month craftsmanship warranty.',
+      'We accept all major cards and digital wallets via Stripe Checkout, as well as Wise / NayaPay transfers. Every purchase includes a 30-day home trial and a 24-month craftsmanship warranty.',
   },
   {
     question: 'Do you handle custom corporate or team gifting orders?',
@@ -260,10 +260,10 @@ export function ContactPage() {
                     <dt className="font-semibold text-slate-900">Reach Out Us</dt>
                     <dd className="mt-0.5">
                       <a
-                        href="mailto:contact@fiftydollarshop.com?subject=Fifty%20Dollar%20Shop%20Inquiry"
+                        href="mailto:support@fiftydollarshop.com?subject=Fifty%20Dollar%20Shop%20Inquiry"
                         className="font-medium text-[#0047B3] underline decoration-[#0047B3]/35 underline-offset-4 transition-colors hover:text-[#021B4D]"
                       >
-                        contact@fiftydollarshop.com
+                        support@fiftydollarshop.com
                       </a>
                     </dd>
                   </div>

@@ -106,7 +106,7 @@ const WHY_CHOOSE_FEATURES = [
     id: 'secure-checkout',
     title: 'Great experience',
     description:
-      'Protected multi-currency checkout supporting cards and cash on delivery with dedicated collector support.',
+      'Protected multi-currency checkout supporting cards and Wise / NayaPay transfer with dedicated collector support.',
     to: '/contact',
   },
 ];
@@ -2009,26 +2009,26 @@ export function HomePage() {
                 >
                   <div>
                     <div className="flex items-center justify-between gap-3">
-                      <span className="flex h-11 w-11 items-center justify-center rounded-xl border border-[#0047B3]/15 bg-white text-[#0047B3] transition-colors group-hover:border-white/20 group-hover:bg-white/15 group-hover:text-[#FFC20E]">
+                      <span className="flex h-11 w-11 items-center justify-center rounded-xl border border-[#0047B3]/15 bg-white text-[#0047B3] transition-all duration-300 ease-out group-hover:scale-110 group-hover:-rotate-6 group-hover:border-white/20 group-hover:bg-white/15 group-hover:text-[#FFC20E]">
                         {social.id === 'instagram' && (
-                          <svg viewBox="0 0 24 24" className="h-5 w-5 fill-none stroke-current" strokeWidth="1.9" aria-hidden="true">
+                          <svg viewBox="0 0 24 24" className="h-5 w-5 fill-none stroke-current transition-transform duration-300 group-hover:scale-110" strokeWidth="1.9" aria-hidden="true">
                             <rect x="3" y="3" width="18" height="18" rx="5" />
                             <circle cx="12" cy="12" r="4" />
                             <circle cx="17.5" cy="6.5" r="1" className="fill-current stroke-none" />
                           </svg>
                         )}
                         {social.id === 'facebook' && (
-                          <svg viewBox="0 0 24 24" className="h-5 w-5 fill-current" aria-hidden="true">
+                          <svg viewBox="0 0 24 24" className="h-5 w-5 fill-current transition-transform duration-300 group-hover:scale-110" aria-hidden="true">
                             <path d="M13.5 21v-7.5h2.5l.4-3h-2.9V8.6c0-.9.3-1.5 1.5-1.5H16.5V4.4c-.3 0-1.3-.1-2.4-.1-2.4 0-4 1.4-4 4.1v2.1H7.5v3h2.6V21h3.4z" />
                           </svg>
                         )}
                         {social.id === 'tiktok' && (
-                          <svg viewBox="0 0 24 24" className="h-5 w-5 fill-current" aria-hidden="true">
+                          <svg viewBox="0 0 24 24" className="h-5 w-5 fill-current transition-transform duration-300 group-hover:scale-110" aria-hidden="true">
                             <path d="M19.6 7.8a4.7 4.7 0 0 1-3.4-1.5 4.8 4.8 0 0 1-1.3-3.3h-3v12.2a2.6 2.6 0 1 1-2.6-2.6c.3 0 .5 0 .8.1V9.6a5.6 5.6 0 1 0 4.8 5.6V8.9a7.7 7.7 0 0 0 4.7 1.6V7.8z" />
                           </svg>
                         )}
                         {social.id === 'youtube' && (
-                          <svg viewBox="0 0 24 24" className="h-5 w-5 fill-current" aria-hidden="true">
+                          <svg viewBox="0 0 24 24" className="h-5 w-5 fill-current transition-transform duration-300 group-hover:scale-110" aria-hidden="true">
                             <path d="M21.6 7.2a2.7 2.7 0 0 0-1.9-1.9C18 4.8 12 4.8 12 4.8s-6 0-7.7.5a2.7 2.7 0 0 0-1.9 1.9C2 8.9 2 12 2 12s0 3.1.4 4.8a2.7 2.7 0 0 0 1.9 1.9c1.7.5 7.7.5 7.7.5s6 0 7.7-.5a2.7 2.7 0 0 0 1.9-1.9c.4-1.7.4-4.8.4-4.8s0-3.1-.4-4.8zM10 15.2V8.8l5.2 3.2-5.2 3.2z" />
                           </svg>
                         )}

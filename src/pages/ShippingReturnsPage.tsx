@@ -4,7 +4,7 @@ import { PolicyLayout, type PolicySectionLink } from '../components/PolicyLayout
 
 const SECTIONS: PolicySectionLink[] = [
   { id: 'shipping', title: '24h Dispatch & Free Express ($100+)' },
-  { id: 'cod', title: 'Cash on Delivery (COD) Guidelines' },
+  { id: 'payments', title: 'Stripe & Wise / NayaPay Payments' },
   { id: 'returns', title: '30-Day Prepaid Easy Returns' },
   { id: 'warranty', title: '24-Month Studio Hardware Warranty' },
   { id: 'corporate-gifting', title: 'Corporate & Batch Gifting' },
@@ -18,7 +18,7 @@ export function ShippingReturnsPage() {
       subtitle="Every $50 object is dispatched within 24 business hours, backed by a 30-day prepaid return window and 24-month hardware warranty."
       effectiveDate="December 1, 2026"
       canonicalPath="/shipping-and-returns"
-      seoDescription="Learn about Fifty Dollar Shop's 24-hour dispatch, free express delivery on $100+ orders, Cash on Delivery, 30-day returns, and 24-month studio warranty."
+      seoDescription="Learn about Fifty Dollar Shop's 24-hour dispatch, free express delivery on $100+ orders, Stripe and Wise / NayaPay payments, 30-day returns, and 24-month studio warranty."
       sections={SECTIONS}
     >
       {/* 4 Promise Highlight Cards */}
@@ -98,15 +98,15 @@ export function ShippingReturnsPage() {
           </div>
         </section>
 
-        <section id="cod" className="scroll-mt-28 border-t border-slate-100 pt-7">
+        <section id="payments" className="scroll-mt-28 border-t border-slate-100 pt-7">
           <div className="flex items-center gap-2">
             <Banknote className="h-5 w-5 text-[#0047B3]" />
             <h2 className="font-display text-xl font-bold text-slate-950">
-              02. Cash on Delivery (COD) Guidelines
+              02. Stripe &amp; Wise / NayaPay Payments
             </h2>
           </div>
           <p className="mt-3 text-sm leading-relaxed text-slate-600">
-            Cash on Delivery is available across supported metro delivery zones. Please ensure a valid mobile number is provided at checkout so our local courier can confirm your delivery window before arrival. Exact $50.00 multiples are accepted in cash or courier card-on-delivery terminals with zero added COD surcharge.
+            Checkout supports encrypted card and wallet payments via Stripe Checkout as well as direct Wise / NayaPay transfers (WISE / NAYAPAY · Account Holder: HAMDAN MIRZA · Account Number: 03036001701). Please include your Order # in your Wise / NayaPay transfer memo so dispatch verification completes immediately.
           </p>
         </section>
 
@@ -122,10 +122,10 @@ export function ShippingReturnsPage() {
               <li>
                 Email{' '}
                 <a
-                  href="mailto:contact@fiftydollarshop.com?subject=Return%20Label%20Request"
+                  href="mailto:support@fiftydollarshop.com?subject=Return%20Label%20Request"
                   className="font-semibold text-[#0047B3] underline decoration-[#0047B3]/40 underline-offset-2 hover:text-[#EA580C]"
                 >
-                  contact@fiftydollarshop.com
+                  support@fiftydollarshop.com
                 </a>{' '}
                 or message via Contact Us with your order number.
               </li>

@@ -168,6 +168,7 @@ export async function verifyStripeCheckoutSession(sessionId: string): Promise<{
   ok: boolean;
   paid: boolean;
   orderNumber?: string;
+  order?: ServerOrderRecord;
 }> {
   const stripeKey = (process.env.STRIPE_SECRET_KEY ?? '').trim();
   const cleanSessionId = sanitizeText(sessionId, 160);
@@ -191,13 +192,12 @@ export async function verifyStripeCheckoutSession(sessionId: string): Promise<{
       client_reference_id?: string;
     };
     const isPaid = session?.payment_status === 'paid';
-    if (isPaid) {
-      markOrderPaidByStripeSession(cleanSessionId);
-    }
+    const paidOrder = isPaid ? markOrderPaidByStripeSession(cleanSessionId) : null;
     return {
       ok: true,
       paid: isPaid,
       orderNumber: session.client_reference_id,
+      order: paidOrder ?? undefined,
     };
   } catch {
     return { ok: false, paid: false };
@@ -328,10 +328,8 @@ export async function processServerCheckout(
     day: 'numeric',
   });
 
-  let paymentStatus: PaymentStatus = 'Cash on Delivery';
-  if (paymentMethod === 'Bank Transfer') {
-    paymentStatus = 'Awaiting Transfer';
-  } else if (paymentMethod === 'Stripe') {
+  let paymentStatus: PaymentStatus = 'Awaiting Transfer';
+  if (paymentMethod === 'Stripe') {
     paymentStatus = 'Pending Stripe';
   }
 
@@ -360,8 +358,7 @@ export async function processServerCheckout(
 
   const wooMethodMap: Record<PaymentMethodOption, { id: string; title: string }> = {
     Stripe: { id: 'stripe', title: settings.cardProviderLabel },
-    'Cash on Delivery': { id: 'cod', title: 'Cash on Delivery' },
-    'Bank Transfer': { id: 'bacs', title: 'Direct Bank Transfer' },
+    'Bank Transfer': { id: 'bacs', title: 'Wise / NayaPay Transfer' },
   };
 
   const wooSync = await createWooOrder({
