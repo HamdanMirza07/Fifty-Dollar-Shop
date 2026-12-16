@@ -51,6 +51,7 @@ export interface CartItem {
 
 export interface OrderReceipt {
   orderNumber: string;
+  wooOrderId?: number;
   placedAt: string;
   createdAtIso?: string;
   customerName: string;
@@ -309,17 +310,25 @@ export function CartProvider({ children }: { children: ReactNode }) {
               ok?: boolean;
               paid?: boolean;
               orderNumber?: string;
+              wooOrderId?: number;
               order?: OrderReceipt;
             };
             if (data.ok && data.paid) {
               setItems([]);
               if (data.order) {
                 setLastOrder(data.order);
-                setIsDrawerOpen(true);
+                if (window.location.pathname !== '/checkout') {
+                  setIsDrawerOpen(true);
+                }
               }
               showToast(
-                `Payment Verified · ${data.orderNumber ?? orderRef ?? 'Order Confirmed'}`,
-                'Your card payment completed securely.'
+                `Payment Verified · Order #${data.orderNumber ?? data.wooOrderId ?? orderRef ?? 'Confirmed'}`,
+                'Your card payment completed securely and WooCommerce order is processing.'
+              );
+            } else {
+              showToast(
+                'Payment verification pending',
+                'Your Stripe session is still processing. Refresh shortly if not updated.'
               );
             }
           } catch {

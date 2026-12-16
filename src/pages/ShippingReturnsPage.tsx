@@ -6,7 +6,7 @@ import { useStore } from '../context/StoreContext';
 
 const SECTIONS: PolicySectionLink[] = [
   { id: 'shipping', title: '24h Dispatch & Free Express ($100+)' },
-  { id: 'payments', title: 'Direct Bank Transfer (WISE)' },
+  { id: 'payments', title: 'Stripe Card Checkout & Apple Pay' },
   { id: 'returns', title: '30-Day Prepaid Easy Returns' },
   { id: 'corporate-gifting', title: 'Corporate & Batch Gifting' },
 ];
@@ -24,7 +24,7 @@ export function ShippingReturnsPage() {
       subtitle={`Every $50 object is dispatched within 24 business hours, with free express shipping on ${thresholdLabel}+ (2+ items) and a 30-day prepaid return window.`}
       effectiveDate="December 1, 2026"
       canonicalPath="/shipping-and-returns"
-      seoDescription="Learn about Fifty Dollar Shop's 24-hour dispatch, free express delivery on $100+ orders, $8 flat shipping on single items, Direct Bank Transfer (WISE), and 30-day returns."
+      seoDescription="Learn about Fifty Dollar Shop's 24-hour dispatch, free express delivery on $100+ orders, $8 flat shipping on single items, encrypted Stripe card payments, and 30-day returns."
       sections={SECTIONS}
     >
       {/* 3 Promise Highlight Cards */}
@@ -99,11 +99,11 @@ export function ShippingReturnsPage() {
           <div className="flex items-center gap-2">
             <Banknote className="h-5 w-5 text-[#0047B3]" />
             <h2 className="font-display text-xl font-bold text-slate-950">
-              02. Direct Bank Transfer Payments
+              02. Encrypted Stripe Card Payments
             </h2>
           </div>
           <p className="mt-3 text-sm leading-relaxed text-slate-600">
-            Checkout supports Direct Bank Transfer ({storeSettings.bankTransferDetails.bankName} · Account Holder: {storeSettings.bankTransferDetails.accountName} · Account Number: {storeSettings.bankTransferDetails.accountNumberMasked}). Please include your Order # in your transfer memo so dispatch verification completes immediately.
+            Checkout is powered exclusively by Stripe ({storeSettings.cardProviderLabel}), supporting Visa, Mastercard, American Express, Apple Pay, and Google Pay. Card credentials are processed strictly on Stripe&rsquo;s PCI-DSS Level 1 infrastructure and orders are confirmed automatically upon payment verification.
           </p>
         </section>
 

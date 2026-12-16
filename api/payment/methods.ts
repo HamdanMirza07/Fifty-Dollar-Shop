@@ -1,4 +1,4 @@
-import { getEnvSecretStatus } from '../../lib/security.ts';
+import { getEnvSecretStatus, getSafeStripePublishableKey } from '../../lib/security.ts';
 import { getServerStoreSettings } from '../../lib/storeState.ts';
 
 interface ServerlessRes {
@@ -16,6 +16,9 @@ export default function handler(_req: unknown, res: ServerlessRes) {
     settings,
     gatewayStatus: {
       stripeConfigured: envFlags.stripeConfigured,
+      stripePublishableConfigured: envFlags.stripePublishableConfigured,
+      stripePublishableKey: getSafeStripePublishableKey(),
+      stripeWebhookConfigured: envFlags.stripeWebhookConfigured,
       stripeLinkConfigured: Boolean(settings.stripePaymentLinkUrl),
       woocommerceWriteConfigured: envFlags.woocommerceConfigured,
       metaConfigured: envFlags.metaConfigured,

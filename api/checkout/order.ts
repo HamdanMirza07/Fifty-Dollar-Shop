@@ -12,6 +12,24 @@ interface ServerlessRes {
   json: (body: unknown) => void;
 }
 
+function resolveRequestOrigin(
+  headers?: Record<string, string | string[] | undefined>
+): string | undefined {
+  const rawOrigin = headers?.origin;
+  if (typeof rawOrigin === 'string' && rawOrigin.trim()) {
+    return rawOrigin.trim();
+  }
+  const fwdHost = headers?.['x-forwarded-host'] ?? headers?.host;
+  const hostVal = Array.isArray(fwdHost) ? fwdHost[0] : fwdHost;
+  if (typeof hostVal === 'string' && /^[A-Za-z0-9.-]+(:[0-9]{1,5})?$/.test(hostVal.trim())) {
+    const protoRaw = headers?.['x-forwarded-proto'];
+    const protoVal = Array.isArray(protoRaw) ? protoRaw[0] : protoRaw;
+    const proto = protoVal === 'http' ? 'http' : 'https';
+    return `${proto}://${hostVal.trim()}`;
+  }
+  return undefined;
+}
+
 export default async function handler(req: ServerlessReq, res: ServerlessRes) {
   if (req.method !== 'POST') {
     res.status(405).json({ ok: false, error: 'Method not allowed' });
@@ -19,8 +37,7 @@ export default async function handler(req: ServerlessReq, res: ServerlessRes) {
   }
 
   try {
-    const rawOrigin = req.headers?.origin;
-    const origin = typeof rawOrigin === 'string' ? rawOrigin : undefined;
+    const origin = resolveRequestOrigin(req.headers);
     const result = await processServerCheckout(req.body, origin);
     if (!result.ok) {
       const failure = result as { ok: false; statusCode: number; error: string };
@@ -35,6 +52,7 @@ export default async function handler(req: ServerlessReq, res: ServerlessRes) {
       checkoutUrl: result.checkoutUrl,
       order: {
         orderNumber: result.order.orderNumber,
+        wooOrderId: result.order.wooOrderId,
         placedAt: result.order.placedAt,
         createdAtIso: result.order.createdAtIso,
         customerName: result.order.customerName,

@@ -81,6 +81,9 @@ export interface StoreSettings {
 
 export interface GatewayStatusFlags {
   stripeConfigured: boolean;
+  stripePublishableConfigured?: boolean;
+  stripePublishableKey?: string;
+  stripeWebhookConfigured?: boolean;
   stripeLinkConfigured?: boolean;
   woocommerceWriteConfigured: boolean;
   metaConfigured?: boolean;
@@ -184,7 +187,7 @@ export const DEFAULT_STORE_SETTINGS: StoreSettings = {
   defaultCurrency: 'USD',
   freeShippingThreshold: 100,
   flatShippingFee: 8,
-  acceptedPaymentMethods: ['Bank Transfer'],
+  acceptedPaymentMethods: ['Stripe'],
   cardProviderLabel: 'Stripe Checkout (Card, Apple Pay & Google Pay)',
   stripePaymentLinkUrl: '',
   codInstructions: '',

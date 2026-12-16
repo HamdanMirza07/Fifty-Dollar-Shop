@@ -13,6 +13,8 @@ export default function handler(_req: unknown, res: ServerlessRes) {
     ok: true,
     woocommerceConfigured: flags.woocommerceConfigured,
     stripeConfigured: flags.stripeConfigured,
+    stripePublishableConfigured: flags.stripePublishableConfigured,
+    stripeWebhookConfigured: flags.stripeWebhookConfigured,
     metaConfigured: flags.metaConfigured,
     fallbackStoreApi: true,
   });

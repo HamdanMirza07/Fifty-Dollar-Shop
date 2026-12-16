@@ -4,6 +4,7 @@ export interface MetaCheckoutParsedItem {
   product: Product;
   quantity: number;
   matchedToken: string;
+  variantId?: string;
 }
 
 export interface MetaCheckoutParseResult {
@@ -52,7 +53,7 @@ export function parseMetaCheckoutQuery(
     };
   }
 
-  const lookup = new Map<string, Product>();
+  const lookup = new Map<string, { product: Product; variantId?: string }>();
   for (const p of catalog) {
     const keys = [
       p.sku,
@@ -64,7 +65,20 @@ export function parseMetaCheckoutQuery(
     for (const k of keys) {
       const clean = k.trim().toLowerCase();
       if (clean && !lookup.has(clean)) {
-        lookup.set(clean, p);
+        lookup.set(clean, { product: p });
+      }
+    }
+
+    for (const v of p.variants) {
+      const vKeys = [
+        v.wooVariationId && v.wooVariationId > 0 ? String(v.wooVariationId) : '',
+        v.wooVariationId && v.wooVariationId > 0 ? `var-${v.wooVariationId}` : '',
+      ];
+      for (const vk of vKeys) {
+        const clean = vk.trim().toLowerCase();
+        if (clean && !lookup.has(clean)) {
+          lookup.set(clean, { product: p, variantId: v.id });
+        }
       }
     }
   }
@@ -93,33 +107,35 @@ export function parseMetaCheckoutQuery(
     });
   }
 
-  const mergedByProductId = new Map<string, MetaCheckoutParsedItem>();
+  const mergedByKey = new Map<string, MetaCheckoutParsedItem>();
   const unmatchedTokens: string[] = [];
 
   for (const pair of requestedPairs) {
-    const product = lookup.get(pair.token.toLowerCase());
-    if (!product) {
+    const found = lookup.get(pair.token.toLowerCase());
+    if (!found) {
       if (!unmatchedTokens.includes(pair.token)) {
         unmatchedTokens.push(pair.token);
       }
       continue;
     }
 
-    const existing = mergedByProductId.get(product.id);
+    const dedupeKey = `${found.product.id}::${found.variantId ?? 'default'}`;
+    const existing = mergedByKey.get(dedupeKey);
     if (existing) {
       existing.quantity = Math.min(20, existing.quantity + pair.qty);
     } else {
-      mergedByProductId.set(product.id, {
-        product,
+      mergedByKey.set(dedupeKey, {
+        product: found.product,
         quantity: pair.qty,
         matchedToken: pair.token,
+        variantId: found.variantId,
       });
     }
   }
 
   return {
     hasMetaParams: true,
-    matched: Array.from(mergedByProductId.values()),
+    matched: Array.from(mergedByKey.values()),
     unmatchedTokens,
     coupon: couponRaw || undefined,
     cartOrigin: cartOriginRaw || undefined,

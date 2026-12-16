@@ -76,7 +76,7 @@ export interface WcProductRaw {
   tags?: Array<{ id: number; name: string; slug: string }>;
   images?: WcProductImageRaw[];
   attributes?: WcProductAttributeRaw[];
-  variations?: WcProductVariationRaw[];
+  variations?: Array<WcProductVariationRaw | number>;
 }
 
 export function decodeHtmlEntities(input: string): string {
@@ -294,9 +294,15 @@ export function mapWooProduct(raw: WcProductRaw): Product {
       : allAttrGroups.filter((g) => /^(size|colou?r|specification)/i.test(g.name));
 
   const variants: ProductVariant[] = [];
+  const objectVariations = Array.isArray(raw.variations)
+    ? raw.variations.filter(
+        (v): v is WcProductVariationRaw =>
+          Boolean(v && typeof v === 'object' && typeof v.id === 'number' && v.id > 0)
+      )
+    : [];
 
-  if (Array.isArray(raw.variations) && raw.variations.length > 0) {
-    for (const v of raw.variations) {
+  if (objectVariations.length > 0) {
+    for (const v of objectVariations) {
       const attrMap: Record<string, string> = {};
       const labelParts: string[] = [];
       let colorValue = '';

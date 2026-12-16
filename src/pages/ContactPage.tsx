@@ -18,7 +18,7 @@ const FAQS = [
   {
     question: 'What payment methods and return guarantees do you offer?',
     answer:
-      'We accept Direct Bank Transfer (WISE) payments. Every purchase includes a 30-day home trial.',
+      'We accept major credit and debit cards (Visa, Mastercard, American Express), Apple Pay, and Google Pay via encrypted Stripe Checkout. Every purchase includes a 30-day home trial.',
   },
   {
     question: 'Do you handle custom corporate or team gifting orders?',

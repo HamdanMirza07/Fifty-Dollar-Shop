@@ -106,7 +106,7 @@ const WHY_CHOOSE_FEATURES = [
     id: 'secure-checkout',
     title: 'Great experience',
     description:
-      'Protected multi-currency checkout via Direct Bank Transfer (WISE) with verified order slips and dedicated collector support.',
+      'Encrypted multi-currency checkout via Stripe (Visa, Mastercard, Amex & Apple Pay) with verified order slips and dedicated collector support.',
     to: '/contact',
   },
 ];

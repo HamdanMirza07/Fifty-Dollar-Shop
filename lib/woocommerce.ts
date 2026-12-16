@@ -8,6 +8,7 @@ import {
   mapWooRawPayload,
   type WcCategoryRaw,
   type WcProductRaw,
+  type WcProductVariationRaw,
 } from '../src/utils/wooMapper.ts';
 
 export const WOO_BASE_URL =
@@ -33,40 +34,68 @@ export function getWooCredentials(): { key: string; secret: string } | null {
   return { key, secret };
 }
 
-async function fetchWooPage<T>(
+async function fetchWooRequest(
   endpoint: string,
-  params: Record<string, string | number>,
-  creds: { key: string; secret: string }
-): Promise<{ data: T; totalPages: number }> {
+  method: 'GET' | 'POST' | 'PUT',
+  creds: { key: string; secret: string },
+  options: {
+    params?: Record<string, string | number>;
+    body?: unknown;
+  } = {}
+): Promise<Response> {
   const cleanEndpoint = endpoint.replace(/^\/+/, '');
   const baseUrl = new URL(cleanEndpoint, WOO_BASE_URL);
-  for (const [k, v] of Object.entries(params)) {
-    baseUrl.searchParams.set(k, String(v));
+  if (options.params) {
+    for (const [k, v] of Object.entries(options.params)) {
+      baseUrl.searchParams.set(k, String(v));
+    }
   }
 
   const basicToken = Buffer.from(`${creds.key}:${creds.secret}`).toString('base64');
+  const payloadStr = options.body !== undefined ? JSON.stringify(options.body) : undefined;
+
+  const headers: Record<string, string> = {
+    Authorization: `Basic ${basicToken}`,
+    Accept: 'application/json',
+    'User-Agent': 'FiftyDollarShop-Storefront/1.0',
+  };
+  if (payloadStr !== undefined) {
+    headers['Content-Type'] = 'application/json';
+  }
 
   let response = await fetch(baseUrl.toString(), {
-    method: 'GET',
-    headers: {
-      Authorization: `Basic ${basicToken}`,
-      Accept: 'application/json',
-      'User-Agent': 'FiftyDollarShop-Storefront/1.0',
-    },
+    method,
+    headers,
+    ...(payloadStr !== undefined ? { body: payloadStr } : {}),
   });
 
   if (response.status === 401 || response.status === 403) {
     const queryAuthUrl = new URL(baseUrl.toString());
     queryAuthUrl.searchParams.set('consumer_key', creds.key);
     queryAuthUrl.searchParams.set('consumer_secret', creds.secret);
+    const fallbackHeaders: Record<string, string> = {
+      Accept: 'application/json',
+      'User-Agent': 'FiftyDollarShop-Storefront/1.0',
+    };
+    if (payloadStr !== undefined) {
+      fallbackHeaders['Content-Type'] = 'application/json';
+    }
     response = await fetch(queryAuthUrl.toString(), {
-      method: 'GET',
-      headers: {
-        Accept: 'application/json',
-        'User-Agent': 'FiftyDollarShop-Storefront/1.0',
-      },
+      method,
+      headers: fallbackHeaders,
+      ...(payloadStr !== undefined ? { body: payloadStr } : {}),
     });
   }
+
+  return response;
+}
+
+async function fetchWooPage<T>(
+  endpoint: string,
+  params: Record<string, string | number>,
+  creds: { key: string; secret: string }
+): Promise<{ data: T; totalPages: number }> {
+  const response = await fetchWooRequest(endpoint, 'GET', creds, { params });
 
   if (!response.ok) {
     throw new Error(`WooCommerce API responded with HTTP ${response.status}`);
@@ -141,7 +170,7 @@ export async function fetchLiveWooCatalog(
   const creds = getWooCredentials();
   if (creds) {
     try {
-      const [cats, prods] = await Promise.all([
+      const [cats, prods, storeProds] = await Promise.all([
         fetchPaginated(
           (page) =>
             fetchWooPage<WcCategoryRaw[]>(
@@ -156,9 +185,32 @@ export async function fetchLiveWooCatalog(
             fetchWooPage<WcProductRaw[]>('products', { per_page: 100, page }, creds),
           20
         ),
+        fetchPaginated(
+          (page) =>
+            fetchPublicStorePage<WcProductRaw[]>('products', {
+              per_page: 100,
+              page,
+            }),
+          20
+        ).catch(() => [] as WcProductRaw[]),
       ]);
+
+      // Enrich wc/v3 products (which return numeric variation IDs) with exact attribute objects from wc/store/v1
+      const storeVariationsById = new Map<number, Array<WcProductVariationRaw | number>>();
+      for (const sp of storeProds) {
+        if (typeof sp.id === 'number' && Array.isArray(sp.variations)) {
+          storeVariationsById.set(sp.id, sp.variations);
+        }
+      }
+
       rawCategories = cats;
-      rawProducts = prods;
+      rawProducts = prods.map((p) => {
+        const richVariations = storeVariationsById.get(p.id);
+        if (richVariations && richVariations.length > 0) {
+          return { ...p, variations: richVariations };
+        }
+        return p;
+      });
       source = 'wc-v3';
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Unknown error';
@@ -220,44 +272,95 @@ export async function getEffectiveCatalog(forceRefresh = false): Promise<
 }
 
 export interface WooOrderCreateInput {
-  customerName: string;
+  firstName: string;
+  lastName: string;
   email: string;
   phone: string;
   address: string;
   city: string;
+  state: string;
   postalCode: string;
+  country: string;
   paymentMethodTitle: string;
   paymentMethodId: string;
   setPaid: boolean;
   lineItems: Array<{ product_id: number; variation_id?: number; quantity: number }>;
   shippingTotal: number;
   orderNumberRef: string;
+  idempotencyKey: string;
+}
+
+interface WooOrderSummaryRaw {
+  id?: number;
+  status?: string;
+  meta_data?: Array<{ key?: string; value?: unknown }>;
+}
+
+async function findExistingWooOrderByIdempotencyKey(
+  idempotencyKey: string,
+  creds: { key: string; secret: string }
+): Promise<number | undefined> {
+  if (!idempotencyKey) return undefined;
+  try {
+    const response = await fetchWooRequest('orders', 'GET', creds, {
+      params: { per_page: 15, orderby: 'date', order: 'desc' },
+    });
+    if (!response.ok) return undefined;
+    const recentOrders = (await response.json()) as WooOrderSummaryRaw[];
+    if (!Array.isArray(recentOrders)) return undefined;
+    for (const o of recentOrders) {
+      if (
+        typeof o.id === 'number' &&
+        Array.isArray(o.meta_data) &&
+        o.meta_data.some(
+          (m) => m?.key === 'idempotency_key' && String(m?.value ?? '') === idempotencyKey
+        )
+      ) {
+        return o.id;
+      }
+    }
+  } catch {
+    // Non-fatal check
+  }
+  return undefined;
 }
 
 export async function createWooOrder(
   input: WooOrderCreateInput
-): Promise<{ synced: boolean; wooOrderId?: number }> {
+): Promise<{ synced: boolean; wooOrderId?: number; error?: string }> {
   const creds = getWooCredentials();
-  if (!creds || input.lineItems.length === 0) {
-    return { synced: false };
+  if (!creds) {
+    console.error('[woocommerce] Missing WOOCOMMERCE_API_KEY / WOOCOMMERCE_API_SECRET env vars.');
+    return {
+      synced: false,
+      error: 'Store order sync credentials are not configured on the server.',
+    };
   }
 
-  const nameParts = input.customerName.trim().split(/\s+/);
-  const firstName = nameParts[0] || 'Customer';
-  const lastName = nameParts.slice(1).join(' ') || 'Studio';
+  if (input.lineItems.length === 0) {
+    return {
+      synced: false,
+      error: 'No valid WooCommerce line items found for this order.',
+    };
+  }
+
+  const firstName = input.firstName.trim() || 'Customer';
+  const lastName = input.lastName.trim() || 'Customer';
+  const country = (input.country || 'US').trim().toUpperCase().slice(0, 2) || 'US';
 
   const body = {
     payment_method: input.paymentMethodId,
     payment_method_title: input.paymentMethodTitle,
     set_paid: input.setPaid,
-    status: input.setPaid ? 'processing' : 'on-hold',
+    status: input.setPaid ? 'processing' : 'pending',
     billing: {
       first_name: firstName,
       last_name: lastName,
       address_1: input.address,
       city: input.city,
+      state: input.state,
       postcode: input.postalCode,
-      country: 'US',
+      country,
       email: input.email,
       phone: input.phone,
     },
@@ -266,8 +369,9 @@ export async function createWooOrder(
       last_name: lastName,
       address_1: input.address,
       city: input.city,
+      state: input.state,
       postcode: input.postalCode,
-      country: 'US',
+      country,
     },
     line_items: input.lineItems,
     shipping_lines:
@@ -286,33 +390,121 @@ export async function createWooOrder(
               total: '0.00',
             },
           ],
-    customer_note: `Fifty Dollar Shop Reference: ${input.orderNumberRef}`,
+    customer_note: `Source: fiftydollarshop.com | Website Ref: ${input.orderNumberRef}`,
+    meta_data: [
+      { key: 'source', value: 'fiftydollarshop.com' },
+      { key: 'website_order_ref', value: input.orderNumberRef },
+      { key: 'idempotency_key', value: input.idempotencyKey },
+    ],
   };
 
-  try {
-    const url = new URL('orders', WOO_BASE_URL);
-    const basicToken = Buffer.from(`${creds.key}:${creds.secret}`).toString('base64');
-    const response = await fetch(url.toString(), {
-      method: 'POST',
-      headers: {
-        Authorization: `Basic ${basicToken}`,
-        'Content-Type': 'application/json',
-        Accept: 'application/json',
-        'User-Agent': 'FiftyDollarShop-Storefront/1.0',
-      },
-      body: JSON.stringify(body),
-    });
+  let lastError = 'Unable to create order in WooCommerce.';
 
-    if (!response.ok) {
-      return { synced: false };
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    try {
+      if (attempt === 2) {
+        const alreadyCreatedId = await findExistingWooOrderByIdempotencyKey(
+          input.idempotencyKey,
+          creds
+        );
+        if (alreadyCreatedId) {
+          console.info(
+            `[woocommerce] Idempotent recovery matched existing WooCommerce order #${alreadyCreatedId}`
+          );
+          return { synced: true, wooOrderId: alreadyCreatedId };
+        }
+        await new Promise((resolve) => setTimeout(resolve, 400));
+      }
+
+      const response = await fetchWooRequest('orders', 'POST', creds, { body });
+      if (response.ok) {
+        const created = (await response.json()) as { id?: number };
+        if (typeof created?.id === 'number' && created.id > 0) {
+          return { synced: true, wooOrderId: created.id };
+        }
+        lastError = 'WooCommerce returned an empty order ID.';
+        console.error('[woocommerce] createWooOrder invalid response:', lastError);
+        continue;
+      }
+
+      let errDetail = '';
+      try {
+        const errJson = (await response.json()) as { message?: string; code?: string };
+        errDetail = errJson?.message ? ` (${errJson.message})` : '';
+      } catch {
+        // Ignore parse error
+      }
+      lastError = `WooCommerce rejected order with HTTP ${response.status}${errDetail}`;
+      console.error(`[woocommerce] createWooOrder attempt ${attempt} failed:`, lastError);
+
+      // Do not retry on hard 400 validation errors
+      if (response.status >= 400 && response.status < 500 && response.status !== 408 && response.status !== 429) {
+        break;
+      }
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Network error';
+      lastError = `WooCommerce connection failed: ${msg}`;
+      console.error(`[woocommerce] createWooOrder attempt ${attempt} exception:`, lastError);
     }
-    const created = (await response.json()) as { id?: number };
-    return {
-      synced: true,
-      wooOrderId: typeof created?.id === 'number' ? created.id : undefined,
-    };
-  } catch {
-    return { synced: false };
   }
+
+  return { synced: false, error: lastError };
 }
 
+export async function markWooOrderPaid(
+  wooOrderId: number,
+  transactionId?: string
+): Promise<{ ok: boolean; error?: string }> {
+  const creds = getWooCredentials();
+  if (!creds || !Number.isFinite(wooOrderId) || wooOrderId <= 0) {
+    return { ok: false, error: 'Missing WooCommerce credentials or invalid order ID.' };
+  }
+
+  const body: Record<string, unknown> = {
+    set_paid: true,
+    status: 'processing',
+  };
+  if (transactionId && transactionId.trim()) {
+    body.transaction_id = transactionId.trim().slice(0, 120);
+  }
+
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    try {
+      const response = await fetchWooRequest(`orders/${wooOrderId}`, 'PUT', creds, { body });
+      if (response.ok) {
+        return { ok: true };
+      }
+      console.error(
+        `[woocommerce] markWooOrderPaid(${wooOrderId}) attempt ${attempt} failed: HTTP ${response.status}`
+      );
+      if (response.status >= 400 && response.status < 500 && response.status !== 429) {
+        return { ok: false, error: `HTTP ${response.status}` };
+      }
+    } catch (err) {
+      console.error(
+        `[woocommerce] markWooOrderPaid(${wooOrderId}) attempt ${attempt} exception:`,
+        err instanceof Error ? err.message : 'Network error'
+      );
+    }
+    if (attempt === 1) {
+      await new Promise((resolve) => setTimeout(resolve, 350));
+    }
+  }
+
+  return { ok: false, error: 'Failed to update WooCommerce order status to processing.' };
+}
+
+export async function cancelWooOrder(wooOrderId: number): Promise<boolean> {
+  const creds = getWooCredentials();
+  if (!creds || !Number.isFinite(wooOrderId) || wooOrderId <= 0) {
+    return false;
+  }
+  try {
+    const response = await fetchWooRequest(`orders/${wooOrderId}`, 'PUT', creds, {
+      body: { status: 'cancelled' },
+    });
+    return response.ok;
+  } catch {
+    return false;
+  }
+}

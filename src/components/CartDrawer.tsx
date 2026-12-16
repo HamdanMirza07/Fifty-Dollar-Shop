@@ -1,8 +1,7 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import {
-  Building2,
   CreditCard,
   Lock,
   Minus,
@@ -14,13 +13,26 @@ import {
   X,
 } from 'lucide-react';
 import { useCart, type OrderReceipt } from '../context/CartContext';
-import {
-  useStore,
-  type PaymentMethodOption,
-} from '../context/StoreContext';
+import { useStore } from '../context/StoreContext';
 import { ProductImage } from './ProductImage';
 import { OrderSlip } from './OrderSlip';
 import { STUDIO_EASE } from './MotionPrimitives';
+
+const COUNTRY_OPTIONS = [
+  { code: 'US', label: 'United States (US)' },
+  { code: 'CA', label: 'Canada (CA)' },
+  { code: 'GB', label: 'United Kingdom (GB)' },
+  { code: 'AU', label: 'Australia (AU)' },
+  { code: 'DE', label: 'Germany (DE)' },
+  { code: 'FR', label: 'France (FR)' },
+];
+
+function createDrawerIdempotencyKey(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID();
+  }
+  return `fds-drawer-${Date.now()}-${Math.random().toString(36).slice(2, 12)}`;
+}
 
 export function CartDrawer() {
   const {
@@ -42,23 +54,31 @@ export function CartDrawer() {
   const { storeSettings, gatewayStatus, isAdminAuthenticated, refreshOrders } = useStore();
 
   const [step, setStep] = useState<'bag' | 'checkout'>('bag');
-  const [customerName, setCustomerName] = useState('');
+  const [firstName, setFirstName] = useState('');
+  const [lastName, setLastName] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
   const [address, setAddress] = useState('');
   const [city, setCity] = useState('');
+  const [stateCode, setStateCode] = useState('');
   const [postalCode, setPostalCode] = useState('');
-  const [paymentMethod, setPaymentMethod] = useState<PaymentMethodOption>(
-    storeSettings.acceptedPaymentMethods[0] ?? 'Bank Transfer'
-  );
+  const [country, setCountry] = useState('US');
   const [submittingOrder, setSubmittingOrder] = useState(false);
   const [formError, setFormError] = useState('');
 
+  const idempotencyKeyRef = useRef<string>(createDrawerIdempotencyKey());
+  const cartSignature = useMemo(
+    () => items.map((i) => `${i.productId}:${i.variantId}:${i.quantity}`).join('|'),
+    [items]
+  );
+  const lastSignatureRef = useRef<string>(cartSignature);
+
   useEffect(() => {
-    if (!storeSettings.acceptedPaymentMethods.includes(paymentMethod)) {
-      setPaymentMethod(storeSettings.acceptedPaymentMethods[0] ?? 'Bank Transfer');
+    if (lastSignatureRef.current !== cartSignature) {
+      lastSignatureRef.current = cartSignature;
+      idempotencyKeyRef.current = createDrawerIdempotencyKey();
     }
-  }, [storeSettings.acceptedPaymentMethods, paymentMethod]);
+  }, [cartSignature]);
 
   const remainingForFreeShipping = Math.max(0, freeShippingThreshold - subtotal);
   const freeShippingProgress = Math.min(1, subtotal / Math.max(1, freeShippingThreshold));
@@ -71,17 +91,20 @@ export function CartDrawer() {
 
   const handleCheckoutSubmit = async (e: FormEvent) => {
     e.preventDefault();
-    if (submittingOrder) return;
+    if (submittingOrder || items.length === 0) return;
 
     if (
-      !customerName.trim() ||
+      !firstName.trim() ||
+      !lastName.trim() ||
       !email.trim() ||
       !phone.trim() ||
       !address.trim() ||
       !city.trim() ||
-      !postalCode.trim()
+      !stateCode.trim() ||
+      !postalCode.trim() ||
+      !country.trim()
     ) {
-      setFormError('Please complete all required shipping and contact fields.');
+      setFormError('Please complete all required billing, shipping, and contact fields.');
       return;
     }
 
@@ -93,13 +116,18 @@ export function CartDrawer() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          customerName: customerName.trim(),
+          firstName: firstName.trim(),
+          lastName: lastName.trim(),
+          customerName: `${firstName.trim()} ${lastName.trim()}`.trim(),
           email: email.trim(),
           phone: phone.trim(),
           address: address.trim(),
           city: city.trim(),
+          state: stateCode.trim(),
           postalCode: postalCode.trim(),
-          paymentMethod,
+          country: country.trim(),
+          paymentMethod: 'Stripe',
+          idempotencyKey: idempotencyKeyRef.current,
           items: items.map((item) => ({
             productId: item.productId,
             variantId: item.variantId,
@@ -112,13 +140,13 @@ export function CartDrawer() {
       const data = (await response.json()) as {
         ok?: boolean;
         error?: string;
-        mode?: 'stripe' | 'stripe-link' | 'studio-verified';
+        mode?: 'stripe';
         checkoutUrl?: string;
         order?: OrderReceipt;
       };
 
       if (!response.ok || !data.ok || !data.order) {
-        setFormError(data.error ?? 'Unable to verify checkout right now.');
+        setFormError(data.error ?? 'Unable to create order right now. Please try again.');
         return;
       }
 
@@ -126,14 +154,14 @@ export function CartDrawer() {
         void refreshOrders();
       }
 
-      if ((data.mode === 'stripe' || data.mode === 'stripe-link') && data.checkoutUrl) {
-        clearCart();
+      if (data.checkoutUrl) {
         window.location.assign(data.checkoutUrl);
         return;
       }
 
       setLastOrder(data.order);
       clearCart();
+      idempotencyKeyRef.current = createDrawerIdempotencyKey();
       setStep('bag');
       setFormError('');
     } catch {
@@ -178,7 +206,7 @@ export function CartDrawer() {
                   {lastOrder
                     ? 'Order Confirmed'
                     : step === 'checkout'
-                      ? 'Secure Checkout'
+                      ? 'Secure Stripe Checkout'
                       : 'Your Shopping Bag'}
                 </h2>
               </div>
@@ -384,7 +412,7 @@ export function CartDrawer() {
                     exit={{ opacity: 0, x: -16 }}
                     transition={{ duration: 0.24, ease: STUDIO_EASE }}
                     onSubmit={handleCheckoutSubmit}
-                    className="space-y-4"
+                    className="space-y-3.5"
                   >
                     {formError && (
                       <div
@@ -395,19 +423,35 @@ export function CartDrawer() {
                       </div>
                     )}
 
-                    <div>
-                      <label className="block text-xs font-medium text-slate-700">
-                        Full Name *
-                      </label>
-                      <input
-                        type="text"
-                        required
-                        maxLength={100}
-                        value={customerName}
-                        onChange={(e) => setCustomerName(e.target.value)}
-                        placeholder="Amina Tariq"
-                        className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm text-slate-950 placeholder:text-slate-400 focus:border-[#0047B3] focus:outline-none"
-                      />
+                    <div className="grid grid-cols-2 gap-3">
+                      <div>
+                        <label className="block text-xs font-medium text-slate-700">
+                          First Name *
+                        </label>
+                        <input
+                          type="text"
+                          required
+                          maxLength={60}
+                          value={firstName}
+                          onChange={(e) => setFirstName(e.target.value)}
+                          placeholder="Jordan"
+                          className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-950 placeholder:text-slate-400 focus:border-[#0047B3] focus:outline-none"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-medium text-slate-700">
+                          Last Name *
+                        </label>
+                        <input
+                          type="text"
+                          required
+                          maxLength={60}
+                          value={lastName}
+                          onChange={(e) => setLastName(e.target.value)}
+                          placeholder="Miller"
+                          className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-950 placeholder:text-slate-400 focus:border-[#0047B3] focus:outline-none"
+                        />
+                      </div>
                     </div>
 
                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -422,7 +466,7 @@ export function CartDrawer() {
                           value={email}
                           onChange={(e) => setEmail(e.target.value)}
                           placeholder="you@example.com"
-                          className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm text-slate-950 placeholder:text-slate-400 focus:border-[#0047B3] focus:outline-none"
+                          className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-950 placeholder:text-slate-400 focus:border-[#0047B3] focus:outline-none"
                         />
                       </div>
                       <div>
@@ -436,7 +480,7 @@ export function CartDrawer() {
                           value={phone}
                           onChange={(e) => setPhone(e.target.value)}
                           placeholder="+1 (555) 234-5678"
-                          className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm text-slate-950 placeholder:text-slate-400 focus:border-[#0047B3] focus:outline-none"
+                          className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-950 placeholder:text-slate-400 focus:border-[#0047B3] focus:outline-none"
                         />
                       </div>
                     </div>
@@ -452,7 +496,7 @@ export function CartDrawer() {
                         value={address}
                         onChange={(e) => setAddress(e.target.value)}
                         placeholder="420 Mercer Street, Apt 4B"
-                        className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm text-slate-950 placeholder:text-slate-400 focus:border-[#0047B3] focus:outline-none"
+                        className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-950 placeholder:text-slate-400 focus:border-[#0047B3] focus:outline-none"
                       />
                     </div>
 
@@ -468,9 +512,26 @@ export function CartDrawer() {
                           value={city}
                           onChange={(e) => setCity(e.target.value)}
                           placeholder="New York"
-                          className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm text-slate-950 placeholder:text-slate-400 focus:border-[#0047B3] focus:outline-none"
+                          className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-950 placeholder:text-slate-400 focus:border-[#0047B3] focus:outline-none"
                         />
                       </div>
+                      <div>
+                        <label className="block text-xs font-medium text-slate-700">
+                          State / Province *
+                        </label>
+                        <input
+                          type="text"
+                          required
+                          maxLength={60}
+                          value={stateCode}
+                          onChange={(e) => setStateCode(e.target.value)}
+                          placeholder="NY"
+                          className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-950 placeholder:text-slate-400 focus:border-[#0047B3] focus:outline-none"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-3">
                       <div>
                         <label className="block text-xs font-medium text-slate-700">
                           Postal Code *
@@ -482,8 +543,25 @@ export function CartDrawer() {
                           value={postalCode}
                           onChange={(e) => setPostalCode(e.target.value)}
                           placeholder="10013"
-                          className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm text-slate-950 placeholder:text-slate-400 focus:border-[#0047B3] focus:outline-none"
+                          className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-950 placeholder:text-slate-400 focus:border-[#0047B3] focus:outline-none"
                         />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-medium text-slate-700">
+                          Country *
+                        </label>
+                        <select
+                          required
+                          value={country}
+                          onChange={(e) => setCountry(e.target.value)}
+                          className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-950 focus:border-[#0047B3] focus:outline-none"
+                        >
+                          {COUNTRY_OPTIONS.map((c) => (
+                            <option key={c.code} value={c.code}>
+                              {c.label}
+                            </option>
+                          ))}
+                        </select>
                       </div>
                     </div>
 
@@ -491,67 +569,20 @@ export function CartDrawer() {
                       <span className="block text-xs font-medium text-slate-700">
                         Payment Method
                       </span>
-                      <div
-                        className={`mt-1.5 grid grid-cols-1 gap-2 ${
-                          storeSettings.acceptedPaymentMethods.length > 1 ? 'sm:grid-cols-2' : ''
-                        }`}
-                      >
-                        {storeSettings.acceptedPaymentMethods.map((method) => {
-                          const Icon = method === 'Stripe' ? CreditCard : Building2;
-                          const label = method === 'Bank Transfer' ? 'Direct Bank Transfer' : method;
-                          const active = paymentMethod === method;
-                          return (
-                            <button
-                              key={method}
-                              type="button"
-                              onClick={() => setPaymentMethod(method)}
-                              className={`flex items-center justify-center gap-1.5 rounded-lg border px-2.5 py-2.5 text-xs font-semibold transition-colors ${
-                                active
-                                  ? 'border-[#0047B3] bg-blue-50/70 text-[#0047B3]'
-                                  : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
-                              }`}
-                            >
-                              <Icon className="h-3.5 w-3.5 shrink-0" />
-                              <span className="truncate">{label}</span>
-                            </button>
-                          );
-                        })}
-                      </div>
-
-                      {/* Method-Specific Details (strictly zero card numbers collected client-side) */}
-                      <div className="mt-3 rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-xs text-slate-700">
-                        {paymentMethod === 'Stripe' && (
-                          <div className="flex items-start gap-2.5">
-                            <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[#0047B3]" />
-                            <div>
-                              <p className="font-semibold text-slate-900">
-                                {storeSettings.cardProviderLabel}
-                              </p>
-                              <p className="mt-0.5 text-[11px] leading-relaxed text-slate-600">
-                                {gatewayStatus.stripeConfigured || gatewayStatus.stripeLinkConfigured
-                                  ? 'Redirects to encrypted hosted Stripe Checkout—card numbers never touch this browser.'
-                                  : 'Order totals ($50 flat per piece) are verified server-side; connect STRIPE_SECRET_KEY in Secrets or a Stripe Payment Link in Admin to redirect to live Stripe payment.'}
-                              </p>
-                            </div>
+                      <div className="mt-1.5 rounded-xl border border-[#0047B3]/35 bg-blue-50/60 p-3.5 text-xs text-slate-700">
+                        <div className="flex items-start gap-2.5">
+                          <CreditCard className="mt-0.5 h-4 w-4 shrink-0 text-[#0047B3]" />
+                          <div>
+                            <p className="font-semibold text-slate-900">
+                              {storeSettings.cardProviderLabel}
+                            </p>
+                            <p className="mt-0.5 text-[11px] leading-relaxed text-slate-600">
+                              {gatewayStatus.stripeConfigured
+                                ? 'Redirects safely to encrypted Stripe Checkout—card numbers never touch this browser.'
+                                : 'Stripe Checkout (Visa, Mastercard, Amex, Apple Pay) activates once STRIPE_SECRET_KEY is configured on the server.'}
+                            </p>
                           </div>
-                        )}
-
-                        {paymentMethod === 'Bank Transfer' && (
-                          <div className="flex items-start gap-2.5">
-                            <Building2 className="mt-0.5 h-4 w-4 shrink-0 text-[#0047B3]" />
-                            <div className="space-y-0.5 text-[11px] leading-relaxed text-slate-600">
-                              <p className="font-semibold text-slate-900">
-                                {storeSettings.bankTransferDetails.bankName} —{' '}
-                                {storeSettings.bankTransferDetails.accountName}
-                              </p>
-                              <p>
-                                Account No: {storeSettings.bankTransferDetails.accountNumberMasked} ·{' '}
-                                {storeSettings.bankTransferDetails.routingOrIban}
-                              </p>
-                              <p>{storeSettings.bankTransferDetails.instructions}</p>
-                            </div>
-                          </div>
-                        )}
+                        </div>
                       </div>
                     </div>
                   </motion.form>
@@ -602,19 +633,19 @@ export function CartDrawer() {
                         type="submit"
                         form="checkout-form"
                         disabled={submittingOrder}
-                        className="flex-1 rounded-lg bg-[#0047B3] px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#00358A] disabled:opacity-60"
+                        className="flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-[#0047B3] px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#00358A] disabled:opacity-60"
                       >
-                        {submittingOrder
-                          ? 'Verifying Order...'
-                          : paymentMethod === 'Stripe' &&
-                              (gatewayStatus.stripeConfigured || gatewayStatus.stripeLinkConfigured)
-                            ? `Pay with Stripe — ${formatPrice(total)}`
-                            : `Place Order — ${formatPrice(total)}`}
+                        <ShieldCheck className="h-4 w-4" />
+                        <span>
+                          {submittingOrder
+                            ? 'Opening Stripe...'
+                            : `Pay with Stripe — ${formatPrice(total)}`}
+                        </span>
                       </button>
                     </div>
                     <p className="flex items-center justify-center gap-1.5 text-[11px] text-slate-500">
                       <Lock className="h-3 w-3 text-emerald-600" />
-                      <span>Server-verified $50 flat pricing · No secret keys stored locally</span>
+                      <span>Server-verified $50 flat pricing · Encrypted Stripe Checkout</span>
                     </p>
                   </div>
                 )}

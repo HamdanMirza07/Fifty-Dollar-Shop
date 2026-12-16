@@ -108,7 +108,7 @@ export function PrivacyPolicyPage() {
             04. Payment Security &amp; Encryption
           </h2>
           <p className="mt-3 text-sm leading-relaxed text-slate-600">
-            All checkout submissions and order records are transmitted over 256-bit TLS/SSL encrypted channels. Orders paid via Direct Bank Transfer (WISE) record only your order reference memo and delivery contact details for fulfillment verification—Fifty Dollar Shop never collects or stores sensitive banking passwords or payment card numbers on our servers.
+            All checkout submissions and card payments are transmitted over 256-bit TLS/SSL encrypted channels and processed directly by Stripe&rsquo;s PCI-DSS Level 1 payment infrastructure. Fifty Dollar Shop never collects, inspects, or stores raw payment card numbers or CVV codes on our servers.
           </p>
         </section>
 

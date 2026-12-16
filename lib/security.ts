@@ -423,6 +423,11 @@ export function checkRateLimit(
   return true;
 }
 
+export function getSafeStripePublishableKey(): string {
+  const raw = (process.env.STRIPE_PUBLISHABLE_KEY ?? '').trim();
+  return /^pk_(test|live)_[A-Za-z0-9]+$/.test(raw) ? raw : '';
+}
+
 export function getEnvSecretStatus() {
   return {
     woocommerceConfigured: Boolean(
@@ -430,6 +435,8 @@ export function getEnvSecretStatus() {
         (process.env.WOOCOMMERCE_API_SECRET ?? '').trim()
     ),
     stripeConfigured: Boolean((process.env.STRIPE_SECRET_KEY ?? '').trim()),
+    stripePublishableConfigured: Boolean((process.env.STRIPE_PUBLISHABLE_KEY ?? '').trim()),
+    stripeWebhookConfigured: Boolean((process.env.STRIPE_WEBHOOK_SECRET ?? '').trim()),
     metaConfigured: Boolean((process.env.META_ACCESS_TOKEN ?? '').trim()),
     adminEnvConfigured: Boolean((process.env.ADMIN_PASSWORD ?? '').trim()),
     sessionSecretConfigured: (process.env.SESSION_SECRET ?? '').trim().length >= 16,

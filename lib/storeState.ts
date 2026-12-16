@@ -81,6 +81,8 @@ export interface ServerOrderItem {
 
 export interface ServerOrderRecord {
   orderNumber: string;
+  websiteRef?: string;
+  idempotencyKey?: string;
   placedAt: string;
   createdAtIso: string;
   customerName: string;
@@ -96,6 +98,7 @@ export interface ServerOrderRecord {
   total: number;
   wooOrderId?: number;
   stripeSessionId?: string;
+  stripeCheckoutUrl?: string;
 }
 
 export const DEFAULT_SOCIAL_LINKS: SocialLinksMap = {
@@ -143,7 +146,7 @@ export const DEFAULT_SERVER_STORE_SETTINGS: ServerStoreSettings = {
   defaultCurrency: 'USD',
   freeShippingThreshold: 100,
   flatShippingFee: 8,
-  acceptedPaymentMethods: ['Bank Transfer'],
+  acceptedPaymentMethods: ['Stripe'],
   cardProviderLabel: 'Stripe Checkout (Card, Apple Pay & Google Pay)',
   stripePaymentLinkUrl: '',
   codInstructions: '',
@@ -160,7 +163,6 @@ export const DEFAULT_SERVER_STORE_SETTINGS: ServerStoreSettings = {
 };
 
 const VALID_CURRENCIES: StoreCurrencyCode[] = ['USD', 'EUR', 'GBP', 'CAD', 'AUD', 'PKR'];
-const VALID_METHODS: PaymentMethodOption[] = ['Bank Transfer'];
 const VALID_STATUSES: OrderStatus[] = ['Processing', 'Dispatched', 'Delivered'];
 const SOCIAL_PLATFORMS: SocialPlatformId[] = ['instagram', 'facebook', 'tiktok', 'youtube'];
 
@@ -304,20 +306,7 @@ export function sanitizeStoreSettings(
       ? Math.round(flatShippingFeeRaw)
       : base.flatShippingFee;
 
-  let acceptedPaymentMethods = base.acceptedPaymentMethods;
-  if (Array.isArray(input.acceptedPaymentMethods)) {
-    const mapped = input.acceptedPaymentMethods.map((m) => (m === 'Card' ? 'Stripe' : m));
-    const filtered = Array.from(
-      new Set(
-        mapped.filter((m): m is PaymentMethodOption =>
-          VALID_METHODS.includes(m as PaymentMethodOption)
-        )
-      )
-    );
-    if (filtered.length > 0) {
-      acceptedPaymentMethods = filtered;
-    }
-  }
+  const acceptedPaymentMethods: PaymentMethodOption[] = ['Stripe'];
 
   const cardProviderLabel =
     typeof input.cardProviderLabel === 'string' && sanitizeText(input.cardProviderLabel, 100)
@@ -500,6 +489,17 @@ export function getOrdersForCustomerEmail(email: string): ServerOrderRecord[] {
   return loadState().orders.filter((o) => o.email.toLowerCase() === normalized);
 }
 
+export function findOrderByIdempotencyKey(idempotencyKey: string): ServerOrderRecord | null {
+  const clean = idempotencyKey.trim();
+  if (!clean) return null;
+  return loadState().orders.find((o) => o.idempotencyKey === clean) ?? null;
+}
+
+export function findOrderByWooId(wooOrderId: number): ServerOrderRecord | null {
+  if (!Number.isFinite(wooOrderId) || wooOrderId <= 0) return null;
+  return loadState().orders.find((o) => o.wooOrderId === wooOrderId) ?? null;
+}
+
 export function addServerOrder(order: ServerOrderRecord): void {
   const current = loadState();
   const nextOrders = [order, ...current.orders].slice(0, 500);
@@ -511,7 +511,23 @@ export function markOrderPaidByStripeSession(sessionId: string): ServerOrderReco
   let matched: ServerOrderRecord | null = null;
   const nextOrders = current.orders.map((o) => {
     if (o.stripeSessionId === sessionId) {
-      matched = { ...o, paymentStatus: 'Paid' };
+      matched = { ...o, paymentStatus: 'Paid', status: 'Processing' };
+      return matched;
+    }
+    return o;
+  });
+  if (matched) {
+    saveState({ ...current, orders: nextOrders });
+  }
+  return matched;
+}
+
+export function markOrderPaidByWooId(wooOrderId: number): ServerOrderRecord | null {
+  const current = loadState();
+  let matched: ServerOrderRecord | null = null;
+  const nextOrders = current.orders.map((o) => {
+    if (o.wooOrderId === wooOrderId) {
+      matched = { ...o, paymentStatus: 'Paid', status: 'Processing' };
       return matched;
     }
     return o;

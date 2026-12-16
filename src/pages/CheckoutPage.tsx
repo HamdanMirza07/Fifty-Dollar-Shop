@@ -3,7 +3,6 @@ import { Link, useLocation } from 'react-router-dom';
 import {
   AlertTriangle,
   ArrowLeft,
-  Building2,
   CreditCard,
   Lock,
   Minus,
@@ -15,13 +14,26 @@ import {
   Truck,
 } from 'lucide-react';
 import { useCart, type OrderReceipt } from '../context/CartContext';
-import {
-  useStore,
-  type PaymentMethodOption,
-} from '../context/StoreContext';
+import { useStore } from '../context/StoreContext';
 import { ProductImage } from '../components/ProductImage';
 import { OrderSlip } from '../components/OrderSlip';
 import { parseMetaCheckoutQuery } from '../utils/metaCheckout';
+
+const COUNTRY_OPTIONS = [
+  { code: 'US', label: 'United States (US)' },
+  { code: 'CA', label: 'Canada (CA)' },
+  { code: 'GB', label: 'United Kingdom (GB)' },
+  { code: 'AU', label: 'Australia (AU)' },
+  { code: 'DE', label: 'Germany (DE)' },
+  { code: 'FR', label: 'France (FR)' },
+];
+
+function createCheckoutIdempotencyKey(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID();
+  }
+  return `fds-${Date.now()}-${Math.random().toString(36).slice(2, 12)}`;
+}
 
 export function CheckoutPage() {
   const location = useLocation();
@@ -39,6 +51,7 @@ export function CheckoutPage() {
     removeItem,
     clearCart,
     setCartItemsBulk,
+    addToCart,
     subtotal,
     shippingFee,
     total,
@@ -49,17 +62,40 @@ export function CheckoutPage() {
     formatPrice,
   } = useCart();
 
-  const [customerName, setCustomerName] = useState('');
+  const [firstName, setFirstName] = useState('');
+  const [lastName, setLastName] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
   const [address, setAddress] = useState('');
   const [city, setCity] = useState('');
+  const [stateCode, setStateCode] = useState('');
   const [postalCode, setPostalCode] = useState('');
-  const [paymentMethod, setPaymentMethod] = useState<PaymentMethodOption>(
-    storeSettings.acceptedPaymentMethods[0] ?? 'Bank Transfer'
-  );
+  const [country, setCountry] = useState('US');
   const [submittingOrder, setSubmittingOrder] = useState(false);
   const [formError, setFormError] = useState('');
+  const [cancelledNotice, setCancelledNotice] = useState(false);
+
+  const idempotencyKeyRef = useRef<string>(createCheckoutIdempotencyKey());
+  const cartSignature = useMemo(
+    () => items.map((i) => `${i.productId}:${i.variantId}:${i.quantity}`).join('|'),
+    [items]
+  );
+  const lastSignatureRef = useRef<string>(cartSignature);
+
+  useEffect(() => {
+    if (lastSignatureRef.current !== cartSignature) {
+      lastSignatureRef.current = cartSignature;
+      idempotencyKeyRef.current = createCheckoutIdempotencyKey();
+    }
+  }, [cartSignature]);
+
+  useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    if (params.get('checkout') === 'cancelled') {
+      setCancelledNotice(true);
+      window.history.replaceState({}, '', location.pathname);
+    }
+  }, [location.pathname, location.search]);
 
   const parsedMeta = useMemo(
     () => parseMetaCheckoutQuery(location.search, products),
@@ -69,18 +105,12 @@ export function CheckoutPage() {
   const hydratedSearchRef = useRef<string | null>(null);
 
   useEffect(() => {
-    if (!storeSettings.acceptedPaymentMethods.includes(paymentMethod)) {
-      setPaymentMethod(storeSettings.acceptedPaymentMethods[0] ?? 'Bank Transfer');
-    }
-  }, [storeSettings.acceptedPaymentMethods, paymentMethod]);
-
-  useEffect(() => {
     if (!parsedMeta.hasMetaParams) return;
     if (catalogLoading && products.length === 0) return;
     if (parsedMeta.matched.length === 0) return;
 
     const hydrationKey = `${location.search}::${parsedMeta.matched
-      .map((m) => `${m.product.id}:${m.quantity}`)
+      .map((m) => `${m.product.id}:${m.variantId ?? 'default'}:${m.quantity}`)
       .join(',')}`;
 
     if (hydratedSearchRef.current === hydrationKey) return;
@@ -89,6 +119,7 @@ export function CheckoutPage() {
       parsedMeta.matched.map((entry) => ({
         product: entry.product,
         quantity: entry.quantity,
+        variantId: entry.variantId,
       }))
     );
   }, [
@@ -102,37 +133,51 @@ export function CheckoutPage() {
   const remainingForFreeShipping = Math.max(0, freeShippingThreshold - subtotal);
   const freeShippingProgress = Math.min(1, subtotal / Math.max(1, freeShippingThreshold));
 
+  const productById = useMemo(
+    () => new Map(products.map((p) => [p.id, p])),
+    [products]
+  );
+
   const handleCheckoutSubmit = async (e: FormEvent) => {
     e.preventDefault();
     if (submittingOrder || items.length === 0) return;
 
     if (
-      !customerName.trim() ||
+      !firstName.trim() ||
+      !lastName.trim() ||
       !email.trim() ||
       !phone.trim() ||
       !address.trim() ||
       !city.trim() ||
-      !postalCode.trim()
+      !stateCode.trim() ||
+      !postalCode.trim() ||
+      !country.trim()
     ) {
-      setFormError('Please complete all required shipping and contact fields.');
+      setFormError('Please complete all required billing, shipping, and contact fields.');
       return;
     }
 
     setSubmittingOrder(true);
     setFormError('');
+    setCancelledNotice(false);
 
     try {
       const response = await fetch('/api/checkout/order', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          customerName: customerName.trim(),
+          firstName: firstName.trim(),
+          lastName: lastName.trim(),
+          customerName: `${firstName.trim()} ${lastName.trim()}`.trim(),
           email: email.trim(),
           phone: phone.trim(),
           address: address.trim(),
           city: city.trim(),
+          state: stateCode.trim(),
           postalCode: postalCode.trim(),
-          paymentMethod,
+          country: country.trim(),
+          paymentMethod: 'Stripe',
+          idempotencyKey: idempotencyKeyRef.current,
           items: items.map((item) => ({
             productId: item.productId,
             variantId: item.variantId,
@@ -145,13 +190,13 @@ export function CheckoutPage() {
       const data = (await response.json()) as {
         ok?: boolean;
         error?: string;
-        mode?: 'stripe' | 'stripe-link' | 'studio-verified';
+        mode?: 'stripe';
         checkoutUrl?: string;
         order?: OrderReceipt;
       };
 
       if (!response.ok || !data.ok || !data.order) {
-        setFormError(data.error ?? 'Unable to verify checkout right now.');
+        setFormError(data.error ?? 'Unable to create order right now. Please try again.');
         return;
       }
 
@@ -159,14 +204,15 @@ export function CheckoutPage() {
         void refreshOrders();
       }
 
-      if ((data.mode === 'stripe' || data.mode === 'stripe-link') && data.checkoutUrl) {
-        clearCart();
+      if (data.checkoutUrl) {
+        // Keep bag items intact until Stripe payment completes and returns verified
         window.location.assign(data.checkoutUrl);
         return;
       }
 
       setLastOrder(data.order);
       clearCart();
+      idempotencyKeyRef.current = createCheckoutIdempotencyKey();
       setFormError('');
     } catch {
       setFormError('Network error while connecting to secure checkout server.');
@@ -187,11 +233,11 @@ export function CheckoutPage() {
             <ArrowLeft className="h-3.5 w-3.5" />
             <span>Back to Studio Catalog</span>
           </Link>
-          <h1 className="mt-2 font-display text-2xl font-bold tracking-tight text-slate-950 sm:text-3xl">
-            {lastOrder ? 'Order Confirmed' : 'Secure Studio Checkout'}
+          <h1 className="mt-2 font-display text-2xl font-light tracking-tight text-slate-950 sm:text-3xl">
+            {lastOrder ? 'Order Confirmed' : 'Secure Stripe Checkout'}
           </h1>
           <p className="mt-1 text-xs text-slate-600">
-            Every edition is flat-priced at {formatPrice(50)}. Server-verified pricing and encrypted order submission.
+            Every edition is flat-priced at {formatPrice(50)}. Server-verified pricing and encrypted card payment via Stripe.
           </p>
         </div>
 
@@ -204,7 +250,7 @@ export function CheckoutPage() {
           )}
           <span className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1.5 font-mono text-[11px] font-semibold text-emerald-800">
             <Lock className="h-3.5 w-3.5" />
-            <span>SSL Verified</span>
+            <span>256-Bit SSL Encrypted</span>
           </span>
         </div>
       </div>
@@ -220,6 +266,22 @@ export function CheckoutPage() {
             <p className="font-bold">Some catalog IDs from the checkout link were unavailable:</p>
             <p className="mt-0.5 font-mono text-[11px]">
               {parsedMeta.unmatchedTokens.join(', ')}
+            </p>
+          </div>
+        </div>
+      )}
+
+      {/* Payment Cancelled Notice */}
+      {cancelledNotice && !lastOrder && (
+        <div
+          role="status"
+          className="mb-6 flex items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-900"
+        >
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
+          <div>
+            <p className="font-bold">Stripe payment was cancelled before completion.</p>
+            <p className="mt-0.5">
+              Your items are still saved in your bag below—your card has not been charged.
             </p>
           </div>
         </div>
@@ -287,7 +349,7 @@ export function CheckoutPage() {
             >
               <div>
                 <h2 className="font-display text-lg font-bold text-slate-950">
-                  1. Contact &amp; Shipping Details
+                  1. Billing &amp; Shipping Details
                 </h2>
                 <p className="mt-0.5 text-xs text-slate-500">
                   Orders dispatch within 24 hours with full tracking confirmation.
@@ -303,27 +365,46 @@ export function CheckoutPage() {
                 </div>
               )}
 
-              <div>
-                <label className="block text-xs font-semibold text-slate-700">
-                  Full Name *
-                </label>
-                <input
-                  type="text"
-                  required
-                  maxLength={100}
-                  value={customerName}
-                  onChange={(e) => setCustomerName(e.target.value)}
-                  placeholder="Amina Tariq"
-                  className="mt-1.5 min-h-[42px] w-full rounded-xl border border-slate-300 px-3.5 text-sm text-slate-950 placeholder:text-slate-400 focus:border-[#0047B3] focus:outline-none"
-                />
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div>
+                  <label htmlFor="chk-first-name" className="block text-xs font-semibold text-slate-700">
+                    First Name *
+                  </label>
+                  <input
+                    id="chk-first-name"
+                    type="text"
+                    required
+                    maxLength={60}
+                    value={firstName}
+                    onChange={(e) => setFirstName(e.target.value)}
+                    placeholder="Jordan"
+                    className="mt-1.5 min-h-[42px] w-full rounded-xl border border-slate-300 px-3.5 text-sm text-slate-950 placeholder:text-slate-400 focus:border-[#0047B3] focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="chk-last-name" className="block text-xs font-semibold text-slate-700">
+                    Last Name *
+                  </label>
+                  <input
+                    id="chk-last-name"
+                    type="text"
+                    required
+                    maxLength={60}
+                    value={lastName}
+                    onChange={(e) => setLastName(e.target.value)}
+                    placeholder="Miller"
+                    className="mt-1.5 min-h-[42px] w-full rounded-xl border border-slate-300 px-3.5 text-sm text-slate-950 placeholder:text-slate-400 focus:border-[#0047B3] focus:outline-none"
+                  />
+                </div>
               </div>
 
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700">
+                  <label htmlFor="chk-email" className="block text-xs font-semibold text-slate-700">
                     Email *
                   </label>
                   <input
+                    id="chk-email"
                     type="email"
                     required
                     maxLength={160}
@@ -334,10 +415,11 @@ export function CheckoutPage() {
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700">
+                  <label htmlFor="chk-phone" className="block text-xs font-semibold text-slate-700">
                     Phone Number *
                   </label>
                   <input
+                    id="chk-phone"
                     type="tel"
                     required
                     maxLength={40}
@@ -350,10 +432,11 @@ export function CheckoutPage() {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700">
+                <label htmlFor="chk-address" className="block text-xs font-semibold text-slate-700">
                   Delivery Street Address *
                 </label>
                 <input
+                  id="chk-address"
                   type="text"
                   required
                   maxLength={180}
@@ -364,12 +447,13 @@ export function CheckoutPage() {
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700">
+                  <label htmlFor="chk-city" className="block text-xs font-semibold text-slate-700">
                     City *
                   </label>
                   <input
+                    id="chk-city"
                     type="text"
                     required
                     maxLength={80}
@@ -380,10 +464,29 @@ export function CheckoutPage() {
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700">
-                    Postal Code *
+                  <label htmlFor="chk-state" className="block text-xs font-semibold text-slate-700">
+                    State / Province *
                   </label>
                   <input
+                    id="chk-state"
+                    type="text"
+                    required
+                    maxLength={60}
+                    value={stateCode}
+                    onChange={(e) => setStateCode(e.target.value)}
+                    placeholder="NY"
+                    className="mt-1.5 min-h-[42px] w-full rounded-xl border border-slate-300 px-3.5 text-sm text-slate-950 placeholder:text-slate-400 focus:border-[#0047B3] focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div>
+                  <label htmlFor="chk-postal" className="block text-xs font-semibold text-slate-700">
+                    ZIP / Postal Code *
+                  </label>
+                  <input
+                    id="chk-postal"
                     type="text"
                     required
                     maxLength={30}
@@ -393,68 +496,51 @@ export function CheckoutPage() {
                     className="mt-1.5 min-h-[42px] w-full rounded-xl border border-slate-300 px-3.5 text-sm text-slate-950 placeholder:text-slate-400 focus:border-[#0047B3] focus:outline-none"
                   />
                 </div>
+                <div>
+                  <label htmlFor="chk-country" className="block text-xs font-semibold text-slate-700">
+                    Country *
+                  </label>
+                  <select
+                    id="chk-country"
+                    required
+                    value={country}
+                    onChange={(e) => setCountry(e.target.value)}
+                    className="mt-1.5 min-h-[42px] w-full rounded-xl border border-slate-300 bg-white px-3.5 text-sm text-slate-950 focus:border-[#0047B3] focus:outline-none"
+                  >
+                    {COUNTRY_OPTIONS.map((c) => (
+                      <option key={c.code} value={c.code}>
+                        {c.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
               </div>
 
-              {/* Payment Method */}
+              {/* Payment Method (Stripe Only) */}
               <div className="border-t border-slate-200 pt-6">
                 <h2 className="font-display text-lg font-bold text-slate-950">
-                  2. Payment Method
+                  2. Card Payment (Stripe Checkout)
                 </h2>
-                <div
-                  className={`mt-3 grid grid-cols-1 gap-2.5 ${
-                    storeSettings.acceptedPaymentMethods.length > 1 ? 'sm:grid-cols-2' : ''
-                  }`}
-                >
-                  {storeSettings.acceptedPaymentMethods.map((method) => {
-                    const selected = paymentMethod === method;
-                    const label = method === 'Bank Transfer' ? 'Direct Bank Transfer' : method;
-                    return (
-                      <button
-                        key={method}
-                        type="button"
-                        onClick={() => setPaymentMethod(method)}
-                        className={`flex items-center justify-center gap-2 rounded-xl border px-3 py-3 text-xs font-bold transition-colors ${
-                          selected
-                            ? 'border-[#0047B3] bg-[#EEF4FF] text-[#0047B3]'
-                            : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300'
-                        }`}
-                      >
-                        {method === 'Stripe' && <CreditCard className="h-4 w-4 shrink-0" />}
-                        {method === 'Bank Transfer' && <Building2 className="h-4 w-4 shrink-0" />}
-                        <span>{label}</span>
-                      </button>
-                    );
-                  })}
+
+                <div className="mt-3 rounded-2xl border border-[#0047B3]/35 bg-[#EEF4FF]/70 p-4">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex items-start gap-3">
+                      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#0047B3] text-white">
+                        <CreditCard className="h-5 w-5" />
+                      </span>
+                      <div>
+                        <p className="text-sm font-bold text-slate-950">
+                          {storeSettings.cardProviderLabel}
+                        </p>
+                        <p className="mt-1 text-xs leading-relaxed text-slate-600">
+                          {gatewayStatus.stripeConfigured
+                            ? 'Pay safely with Visa, Mastercard, American Express, Apple Pay, or Google Pay on Stripe’s encrypted checkout page.'
+                            : 'Stripe Checkout gateway (card payments) will open immediately once STRIPE_SECRET_KEY is active on the server.'}
+                        </p>
+                      </div>
+                    </div>
+                  </div>
                 </div>
-
-                {paymentMethod === 'Stripe' && (
-                  <div className="mt-3 rounded-xl border border-slate-200 bg-[#F8FAFD] p-3.5 text-xs text-slate-600">
-                    <p className="font-semibold text-slate-900">
-                      {storeSettings.cardProviderLabel}
-                    </p>
-                    <p className="mt-1">
-                      {gatewayStatus.stripeConfigured
-                        ? 'Redirects safely to encrypted Stripe Checkout upon submission.'
-                        : gatewayStatus.stripeLinkConfigured
-                          ? 'Redirects via your configured Stripe Checkout Payment Link.'
-                          : 'Order verified on our server and reserved for Stripe invoice confirmation.'}
-                    </p>
-                  </div>
-                )}
-
-                {paymentMethod === 'Bank Transfer' && (
-                  <div className="mt-3 space-y-1 rounded-xl border border-slate-200 bg-[#F8FAFD] p-3.5 text-xs text-slate-600">
-                    <p className="font-semibold text-slate-900">
-                      {storeSettings.bankTransferDetails.bankName} —{' '}
-                      {storeSettings.bankTransferDetails.accountName}
-                    </p>
-                    <p>
-                      Account No: {storeSettings.bankTransferDetails.accountNumberMasked} ·{' '}
-                      {storeSettings.bankTransferDetails.routingOrIban}
-                    </p>
-                    <p>{storeSettings.bankTransferDetails.instructions}</p>
-                  </div>
-                )}
               </div>
 
               <button
@@ -465,8 +551,8 @@ export function CheckoutPage() {
                 <ShieldCheck className="h-4 w-4" />
                 <span>
                   {submittingOrder
-                    ? 'Verifying & Placing Order...'
-                    : `Complete Order · ${formatPrice(total)}`}
+                    ? 'Creating Order & Opening Stripe...'
+                    : `Pay with Card via Stripe · ${formatPrice(total)}`}
                 </span>
               </button>
             </form>
@@ -517,80 +603,105 @@ export function CheckoutPage() {
               )}
 
               <ul className="mt-4 divide-y divide-slate-200">
-                {items.map((item) => (
-                  <li
-                    key={`${item.productId}-${item.variantId}`}
-                    className="flex gap-3.5 py-4"
-                  >
-                    <Link
-                      to={`/product/${item.slug}`}
-                      className="h-16 w-20 shrink-0 overflow-hidden rounded-lg border border-slate-200 bg-slate-100"
+                {items.map((item) => {
+                  const fullProd = productById.get(item.productId);
+                  return (
+                    <li
+                      key={`${item.productId}-${item.variantId}`}
+                      className="flex gap-3.5 py-4"
                     >
-                      <ProductImage
-                        src={item.image}
-                        alt={item.name}
-                        title={item.name}
-                        className="h-full w-full object-cover"
-                      />
-                    </Link>
+                      <Link
+                        to={`/product/${item.slug}`}
+                        className="h-16 w-20 shrink-0 overflow-hidden rounded-lg border border-slate-200 bg-slate-100"
+                      >
+                        <ProductImage
+                          src={item.image}
+                          alt={item.name}
+                          title={item.name}
+                          className="h-full w-full object-cover"
+                        />
+                      </Link>
 
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="min-w-0">
-                          <Link
-                            to={`/product/${item.slug}`}
-                            className="block truncate font-display text-sm font-semibold text-slate-950 hover:text-[#0047B3]"
-                          >
-                            {item.name}
-                          </Link>
-                          <p className="mt-0.5 font-mono text-[10px] text-slate-500">
-                            {item.sku} · {item.variantName}
-                          </p>
-                        </div>
-                        <span className="font-mono text-sm font-semibold text-slate-950 tabular-nums">
-                          {formatPrice(item.price * item.quantity)}
-                        </span>
-                      </div>
-
-                      <div className="mt-2.5 flex items-center justify-between">
-                        <div className="inline-flex items-center rounded-lg border border-slate-200 bg-white">
-                          <button
-                            type="button"
-                            onClick={() =>
-                              updateQuantity(item.productId, item.variantId, item.quantity - 1)
-                            }
-                            aria-label={`Decrease quantity of ${item.name}`}
-                            className="flex h-7 w-7 items-center justify-center text-slate-600 hover:bg-slate-100"
-                          >
-                            <Minus className="h-3 w-3" />
-                          </button>
-                          <span className="w-7 text-center font-mono text-xs font-medium text-slate-950 tabular-nums">
-                            {item.quantity}
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <Link
+                              to={`/product/${item.slug}`}
+                              className="block truncate font-display text-sm font-semibold text-slate-950 hover:text-[#0047B3]"
+                            >
+                              {item.name}
+                            </Link>
+                            <p className="mt-0.5 font-mono text-[10px] text-slate-500">
+                              {item.sku} · {item.variantName}
+                            </p>
+                          </div>
+                          <span className="font-mono text-sm font-semibold text-slate-950 tabular-nums">
+                            {formatPrice(item.price * item.quantity)}
                           </span>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              updateQuantity(item.productId, item.variantId, item.quantity + 1)
-                            }
-                            aria-label={`Increase quantity of ${item.name}`}
-                            className="flex h-7 w-7 items-center justify-center text-slate-600 hover:bg-slate-100"
-                          >
-                            <Plus className="h-3 w-3" />
-                          </button>
                         </div>
 
-                        <button
-                          type="button"
-                          onClick={() => removeItem(item.productId, item.variantId)}
-                          className="inline-flex items-center gap-1 text-xs font-medium text-slate-500 hover:text-red-600"
-                        >
-                          <Trash2 className="h-3 w-3" />
-                          <span>Remove</span>
-                        </button>
+                        {fullProd && fullProd.variants.length > 1 && (
+                          <div className="mt-2">
+                            <select
+                              aria-label={`Select variant for ${item.name}`}
+                              value={item.variantId}
+                              onChange={(e) => {
+                                const nextVarId = e.target.value;
+                                if (nextVarId === item.variantId) return;
+                                removeItem(item.productId, item.variantId);
+                                addToCart(fullProd, nextVarId, item.quantity, false);
+                              }}
+                              className="w-full rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-[11px] font-medium text-slate-800 focus:border-[#0047B3] focus:outline-none"
+                            >
+                              {fullProd.variants.map((v) => (
+                                <option key={v.id} value={v.id}>
+                                  {v.name}
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+                        )}
+
+                        <div className="mt-2.5 flex items-center justify-between">
+                          <div className="inline-flex items-center rounded-lg border border-slate-200 bg-white">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                updateQuantity(item.productId, item.variantId, item.quantity - 1)
+                              }
+                              aria-label={`Decrease quantity of ${item.name}`}
+                              className="flex h-7 w-7 items-center justify-center text-slate-600 hover:bg-slate-100"
+                            >
+                              <Minus className="h-3 w-3" />
+                            </button>
+                            <span className="w-7 text-center font-mono text-xs font-medium text-slate-950 tabular-nums">
+                              {item.quantity}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                updateQuantity(item.productId, item.variantId, item.quantity + 1)
+                              }
+                              aria-label={`Increase quantity of ${item.name}`}
+                              className="flex h-7 w-7 items-center justify-center text-slate-600 hover:bg-slate-100"
+                            >
+                              <Plus className="h-3 w-3" />
+                            </button>
+                          </div>
+
+                          <button
+                            type="button"
+                            onClick={() => removeItem(item.productId, item.variantId)}
+                            className="inline-flex items-center gap-1 text-xs font-medium text-slate-500 hover:text-red-600"
+                          >
+                            <Trash2 className="h-3 w-3" />
+                            <span>Remove</span>
+                          </button>
+                        </div>
                       </div>
-                    </div>
-                  </li>
-                ))}
+                    </li>
+                  );
+                })}
               </ul>
 
               <div className="mt-4 space-y-2 border-t border-slate-200 pt-4 text-xs">

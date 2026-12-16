@@ -10,6 +10,7 @@ import {
   extractBearerToken,
   getAdminAuthStatus,
   getEnvSecretStatus,
+  getSafeStripePublishableKey,
   loginCustomerAccount,
   registerCustomerAccount,
   sanitizeText,
@@ -37,6 +38,7 @@ import {
 } from './lib/storeState.ts';
 import {
   processServerCheckout,
+  processStripeWebhookEvent,
   verifyStripeCheckoutSession,
   verifyStripeSecretConnection,
 } from './lib/paymentCheckout.ts';
@@ -100,6 +102,28 @@ async function startServer() {
     next();
   });
 
+  // Stripe Webhook MUST receive raw payload bytes BEFORE express.json() parses req.body
+  app.post(
+    '/api/stripe/webhook',
+    express.raw({ type: 'application/json' }),
+    async (req: Request, res: Response) => {
+      try {
+        const rawBody = Buffer.isBuffer(req.body)
+          ? req.body
+          : Buffer.from(typeof req.body === 'string' ? req.body : JSON.stringify(req.body ?? {}), 'utf8');
+        const sigHeader =
+          typeof req.headers['stripe-signature'] === 'string'
+            ? req.headers['stripe-signature']
+            : undefined;
+        const result = await processStripeWebhookEvent(rawBody, sigHeader);
+        res.setHeader('Cache-Control', 'no-store');
+        res.status(result.statusCode).json({ received: result.ok, message: result.message });
+      } catch {
+        res.status(500).json({ received: false, error: 'Webhook processing failed' });
+      }
+    }
+  );
+
   app.use(express.json({ limit: '2mb' }));
 
   // Malformed JSON error handler
@@ -118,6 +142,8 @@ async function startServer() {
       ok: true,
       woocommerceConfigured: flags.woocommerceConfigured,
       stripeConfigured: flags.stripeConfigured,
+      stripePublishableConfigured: flags.stripePublishableConfigured,
+      stripeWebhookConfigured: flags.stripeWebhookConfigured,
       metaConfigured: flags.metaConfigured,
       fallbackStoreApi: true,
     });
@@ -225,6 +251,9 @@ async function startServer() {
       settings,
       gatewayStatus: {
         stripeConfigured: envFlags.stripeConfigured,
+        stripePublishableConfigured: envFlags.stripePublishableConfigured,
+        stripePublishableKey: getSafeStripePublishableKey(),
+        stripeWebhookConfigured: envFlags.stripeWebhookConfigured,
         stripeLinkConfigured: Boolean(settings.stripePaymentLinkUrl),
         woocommerceWriteConfigured: envFlags.woocommerceConfigured,
         metaConfigured: envFlags.metaConfigured,
@@ -244,7 +273,16 @@ async function startServer() {
     }
 
     try {
-      const origin = typeof req.headers.origin === 'string' ? req.headers.origin : undefined;
+      const hostCandidate =
+        typeof req.headers['x-forwarded-host'] === 'string'
+          ? req.headers['x-forwarded-host']
+          : typeof req.headers.host === 'string'
+            ? req.headers.host
+            : '';
+      const validHost = /^[A-Za-z0-9.-]+(:[0-9]{1,5})?$/.test(hostCandidate.trim())
+        ? `${req.headers['x-forwarded-proto'] === 'http' ? 'http' : 'https'}://${hostCandidate.trim()}`
+        : undefined;
+      const origin = typeof req.headers.origin === 'string' ? req.headers.origin : validHost;
       const result = await processServerCheckout(req.body, origin);
       if (!result.ok) {
         const failure = result as { ok: false; statusCode: number; error: string };
@@ -259,6 +297,7 @@ async function startServer() {
         checkoutUrl: result.checkoutUrl,
         order: {
           orderNumber: result.order.orderNumber,
+          wooOrderId: result.order.wooOrderId,
           placedAt: result.order.placedAt,
           createdAtIso: result.order.createdAtIso,
           customerName: result.order.customerName,

@@ -6,7 +6,6 @@ import {
   Bell,
   BellRing,
   BookOpen,
-  Building2,
   Check,
   CheckCircle2,
   Copy,
@@ -1916,10 +1915,10 @@ export function AdminPage() {
               <div className="space-y-6">
                 <div>
                   <h2 className="font-display text-xl font-bold text-slate-950">
-                    Checkout Payment Methods
+                    Checkout Payment Method (Stripe Only)
                   </h2>
                   <p className="text-xs text-slate-500">
-                    Manage Direct Bank Transfer remittance details and inspect server order sync health.
+                    Stripe Checkout is the sole active payment gateway. Stripe success webhooks mark WooCommerce orders paid &amp; processing automatically.
                   </p>
                 </div>
 
@@ -1934,30 +1933,58 @@ export function AdminPage() {
                         Server-Side Keys &amp; Zero-Leak Protection
                       </h3>
                       <p className="mt-0.5 text-xs text-slate-500">
-                        Private keys live strictly on the server via Secrets (<code className="font-mono">WOOCOMMERCE_API_KEY</code>, <code className="font-mono">WOOCOMMERCE_API_SECRET</code>). They are never sent to the browser.
+                        Secret keys (<code className="font-mono">STRIPE_SECRET_KEY</code>, <code className="font-mono">STRIPE_WEBHOOK_SECRET</code>, <code className="font-mono">WOOCOMMERCE_API_KEY</code>, <code className="font-mono">WOOCOMMERCE_API_SECRET</code>) stay strictly on the server.
                       </p>
                     </div>
                   </div>
 
-                  <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
                     <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4">
                       <span className="text-[11px] font-semibold text-slate-500">
-                        WooCommerce Order Sync
+                        WooCommerce Orders API
                       </span>
                       <p className="mt-1 font-display text-sm font-bold text-slate-950">
                         {gatewayStatus.woocommerceWriteConfigured ? (
-                          <span className="text-emerald-700">Connected via Secret</span>
+                          <span className="text-emerald-700">Connected (Read/Write)</span>
                         ) : (
-                          <span className="text-amber-700">Read-Only Store Sync</span>
+                          <span className="text-amber-700">Env Vars Pending</span>
                         )}
                       </p>
                     </div>
                     <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4">
                       <span className="text-[11px] font-semibold text-slate-500">
-                        Browser Secret Exposure
+                        Stripe Secret Key
                       </span>
-                      <p className="mt-1 font-display text-sm font-bold text-emerald-700">
-                        Zero Public Keys
+                      <p className="mt-1 font-display text-sm font-bold text-slate-950">
+                        {gatewayStatus.stripeConfigured ? (
+                          <span className="text-emerald-700">Configured</span>
+                        ) : (
+                          <span className="text-amber-700">Not Configured</span>
+                        )}
+                      </p>
+                    </div>
+                    <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4">
+                      <span className="text-[11px] font-semibold text-slate-500">
+                        Stripe Publishable Key
+                      </span>
+                      <p className="mt-1 font-display text-sm font-bold text-slate-950">
+                        {gatewayStatus.stripePublishableConfigured ? (
+                          <span className="text-emerald-700">Configured</span>
+                        ) : (
+                          <span className="text-amber-700">Not Configured</span>
+                        )}
+                      </p>
+                    </div>
+                    <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4">
+                      <span className="text-[11px] font-semibold text-slate-500">
+                        Stripe Webhook Endpoint
+                      </span>
+                      <p className="mt-1 font-display text-sm font-bold text-slate-950">
+                        {gatewayStatus.stripeWebhookConfigured ? (
+                          <span className="text-emerald-700">Verified Secret Set</span>
+                        ) : (
+                          <span className="text-amber-700">Webhook Secret Needed</span>
+                        )}
                       </p>
                     </div>
                   </div>
@@ -1973,7 +2000,7 @@ export function AdminPage() {
                         const res = await saveStoreSettings();
                         setSettingsMsg(
                           res.ok
-                            ? { ok: true, text: 'Payment settings saved on server.' }
+                            ? { ok: true, text: 'Stripe payment settings saved on server.' }
                             : { ok: false, text: res.error ?? 'Failed to save payment settings.' }
                         );
                       } finally {
@@ -2000,7 +2027,7 @@ export function AdminPage() {
                         Enabled Payment Method at Checkout
                       </span>
                       <p className="mt-0.5 text-xs text-slate-500">
-                        Customers complete orders using Direct Bank Transfer with verified server-side pricing.
+                        Customers pay securely via Stripe Card Checkout. WooCommerce orders are created pending and marked paid/processing on Stripe success.
                       </p>
 
                       <div className="mt-4 grid grid-cols-1 gap-3">
@@ -2013,125 +2040,44 @@ export function AdminPage() {
                           />
                           <div>
                             <div className="flex items-center gap-1.5 text-xs font-bold text-slate-900">
-                              <Building2 className="h-3.5 w-3.5 text-[#0047B3]" />
-                              <span>Direct Bank Transfer</span>
+                              <CreditCard className="h-3.5 w-3.5 text-[#0047B3]" />
+                              <span>Stripe Card Payments (Only Active Method)</span>
                             </div>
                             <p className="mt-0.5 text-[11px] text-slate-500">
-                              WISE transfer with non-secret payee details
+                              Visa, Mastercard, American Express, Apple Pay &amp; Google Pay via /api/stripe/webhook
                             </p>
                           </div>
                         </div>
                       </div>
                     </div>
 
-                    {storeSettings.acceptedPaymentMethods.includes('Bank Transfer') && (
-                      <div className="space-y-4 rounded-2xl border border-slate-200 bg-slate-50/60 p-5">
-                        <div>
-                          <h4 className="text-xs font-bold uppercase tracking-wider text-slate-800">
-                            Public Direct Bank Transfer Remittance Info (Safe Non-Secret Display Only)
-                          </h4>
-                          <p className="mt-0.5 text-[11px] text-slate-500">
-                            Displayed only on customer checkout and receipts when Direct Bank Transfer is selected.
-                          </p>
-                        </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700">
+                        Checkout Card Display Label
+                      </label>
+                      <input
+                        type="text"
+                        value={storeSettings.cardProviderLabel}
+                        onChange={(e) =>
+                          updateStoreSettings({
+                            cardProviderLabel: e.target.value,
+                          })
+                        }
+                        className="mt-1.5 min-h-[42px] w-full rounded-xl border border-slate-300 bg-white px-3.5 text-sm text-slate-900 focus:border-[#0047B3] focus:outline-none"
+                      />
+                    </div>
 
-                        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                          <div>
-                            <label className="block text-xs font-semibold text-slate-700">
-                              Bank / Wallet Name
-                            </label>
-                            <input
-                              type="text"
-                              value={storeSettings.bankTransferDetails.bankName}
-                              onChange={(e) =>
-                                updateStoreSettings({
-                                  bankTransferDetails: {
-                                    ...storeSettings.bankTransferDetails,
-                                    bankName: e.target.value,
-                                  },
-                                })
-                              }
-                              placeholder="WISE"
-                              className="mt-1 min-h-[40px] w-full rounded-xl border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-[#0047B3] focus:outline-none"
-                            />
-                          </div>
-                          <div>
-                            <label className="block text-xs font-semibold text-slate-700">
-                              Account Holder Name
-                            </label>
-                            <input
-                              type="text"
-                              value={storeSettings.bankTransferDetails.accountName}
-                              onChange={(e) =>
-                                updateStoreSettings({
-                                  bankTransferDetails: {
-                                    ...storeSettings.bankTransferDetails,
-                                    accountName: e.target.value,
-                                  },
-                                })
-                              }
-                              placeholder="HAMDAN MIRZA"
-                              className="mt-1 min-h-[40px] w-full rounded-xl border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-[#0047B3] focus:outline-none"
-                            />
-                          </div>
-                          <div>
-                            <label className="block text-xs font-semibold text-slate-700">
-                              Account Number
-                            </label>
-                            <input
-                              type="text"
-                              value={storeSettings.bankTransferDetails.accountNumberMasked}
-                              onChange={(e) =>
-                                updateStoreSettings({
-                                  bankTransferDetails: {
-                                    ...storeSettings.bankTransferDetails,
-                                    accountNumberMasked: e.target.value,
-                                  },
-                                })
-                              }
-                              className="mt-1 min-h-[40px] w-full rounded-xl border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-[#0047B3] focus:outline-none"
-                            />
-                          </div>
-                          <div>
-                            <label className="block text-xs font-semibold text-slate-700">
-                              Transfer Memo / Routing Label
-                            </label>
-                            <input
-                              type="text"
-                              value={storeSettings.bankTransferDetails.routingOrIban}
-                              onChange={(e) =>
-                                updateStoreSettings({
-                                  bankTransferDetails: {
-                                    ...storeSettings.bankTransferDetails,
-                                    routingOrIban: e.target.value,
-                                  },
-                                })
-                              }
-                              className="mt-1 min-h-[40px] w-full rounded-xl border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-[#0047B3] focus:outline-none"
-                            />
-                          </div>
-                        </div>
-
-                        <div>
-                          <label className="block text-xs font-semibold text-slate-700">
-                            Settlement Instructions
-                          </label>
-                          <input
-                            type="text"
-                            value={storeSettings.bankTransferDetails.instructions}
-                            onChange={(e) =>
-                              updateStoreSettings({
-                                bankTransferDetails: {
-                                  ...storeSettings.bankTransferDetails,
-                                  instructions: e.target.value,
-                                },
-                              })
-                            }
-                            className="mt-1 min-h-[40px] w-full rounded-xl border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-[#0047B3] focus:outline-none"
-                          />
-                        </div>
-                      </div>
-                    )}
+                    <div className="rounded-2xl border border-slate-200 bg-[#F8FAFD] p-4">
+                      <span className="block text-xs font-bold text-slate-900">
+                        Stripe Webhook Endpoint URL
+                      </span>
+                      <p className="mt-0.5 text-[11px] text-slate-500">
+                        Register this endpoint in Stripe Dashboard → Developers → Webhooks (listen for <code className="font-mono text-[#0047B3]">checkout.session.completed</code>):
+                      </p>
+                      <code className="mt-2 block rounded-xl border border-slate-200 bg-white px-3 py-2 font-mono text-xs text-[#0047B3]">
+                        https://{storeSettings.metaShop.domain}/api/stripe/webhook
+                      </code>
+                    </div>
 
                     <div className="border-t border-slate-100 pt-5">
                       <button

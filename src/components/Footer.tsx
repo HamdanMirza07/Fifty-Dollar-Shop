@@ -27,7 +27,7 @@ export function Footer() {
     {
       index: '03',
       label: 'Instant Order Slips',
-      detail: 'Direct Bank Transfer (WISE)',
+      detail: 'Encrypted Stripe Card Checkout',
     },
   ];
 
