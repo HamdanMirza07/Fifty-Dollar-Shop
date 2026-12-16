@@ -198,6 +198,21 @@ export function ShopCatalogCard({
             </Link>
           </h3>
 
+          {product.optionGroups && product.optionGroups.length > 0 && (
+            <div className="mt-2 flex flex-wrap gap-1">
+              {product.optionGroups.slice(0, 2).map((g) => (
+                <span
+                  key={g.name}
+                  className="rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[10px] font-semibold text-slate-600"
+                >
+                  {g.options.length > 1
+                    ? `${g.options.length} ${g.name}${!/s$/i.test(g.name) ? 's' : ''}`
+                    : `${g.name}: ${g.options[0]}`}
+                </span>
+              ))}
+            </div>
+          )}
+
           {product.reviewCount > 0 && (
             <div className="mt-2 flex items-center gap-1 text-[#D97706]">
               {Array.from({ length: 5 }).map((_, i) => (

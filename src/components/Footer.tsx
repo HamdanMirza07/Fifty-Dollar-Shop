@@ -290,11 +290,6 @@ export function Footer() {
                   Studio Blogs
                 </Link>
               </li>
-              <li>
-                <Link to="/admin" className="text-[#0047B3] transition-colors hover:text-[#EA580C]">
-                  Admin Studio
-                </Link>
-              </li>
             </ul>
           </div>
         </div>

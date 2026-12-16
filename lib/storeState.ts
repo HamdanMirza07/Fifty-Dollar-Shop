@@ -349,7 +349,7 @@ export function sanitizeStoreSettings(
         typeof rawBank.bankName === 'string' && sanitizeText(rawBank.bankName, 100)
           ? sanitizeText(rawBank.bankName, 100)
           : base.bankTransferDetails.bankName;
-      return /nayapay/i.test(rawName) ? 'WISE' : rawName;
+      return /nayapay/i.test(rawName) || /\//.test(rawName) ? 'WISE' : rawName;
     })(),
     accountNumberMasked:
       typeof rawBank.accountNumberMasked === 'string' &&

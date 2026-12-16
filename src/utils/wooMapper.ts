@@ -1,4 +1,9 @@
-import type { CategoryDefinition, Product } from '../data/products.ts';
+import type {
+  CategoryDefinition,
+  Product,
+  ProductOptionGroup,
+  ProductVariant,
+} from '../data/products.ts';
 
 export const WOO_FLAT_PRICE_USD = 50;
 
@@ -23,17 +28,24 @@ export interface WcProductImageRaw {
   alt?: string;
 }
 
+export interface WcProductAttributeRaw {
+  id: number;
+  name: string;
+  has_variations?: boolean;
+  variation?: boolean;
+  options?: string[];
+  terms?: Array<{ id: number; name: string; slug: string }>;
+}
+
+export interface WcProductVariationRaw {
+  id: number;
+  attributes?: Array<{ name?: string; value?: string }>;
+}
+
 export interface WcProductCategoryRef {
   id: number;
   name: string;
   slug: string;
-}
-
-export interface WcProductAttributeRaw {
-  id: number;
-  name: string;
-  options?: string[];
-  terms?: Array<{ id: number; name: string; slug: string }>;
 }
 
 export interface WcProductRaw {
@@ -42,6 +54,7 @@ export interface WcProductRaw {
   slug: string;
   sku?: string;
   status?: string;
+  type?: string;
   description?: string;
   short_description?: string;
   price?: string;
@@ -63,6 +76,7 @@ export interface WcProductRaw {
   tags?: Array<{ id: number; name: string; slug: string }>;
   images?: WcProductImageRaw[];
   attributes?: WcProductAttributeRaw[];
+  variations?: WcProductVariationRaw[];
 }
 
 export function decodeHtmlEntities(input: string): string {
@@ -146,6 +160,40 @@ export function sanitizeSafeClientUrl(raw: unknown): string {
   return sanitizeImageUrl(trimmed);
 }
 
+function getColorHexForName(name: string): string {
+  const lower = name.toLowerCase();
+  if (/pink|rose|blush|magenta|lotus/i.test(lower)) return '#EC4899';
+  if (/brick|burgundy|wine|maroon/i.test(lower)) return '#991B1B';
+  if (/red|crimson|ruby|cherry|snowflake/i.test(lower)) return '#EF4444';
+  if (/orange|coral|peach/i.test(lower)) return '#F97316';
+  if (/yellow|lemon|gold|brass|amber|warm/i.test(lower)) return '#D97706';
+  if (/white|ivory|snow|cream|silver|beige/i.test(lower)) return '#E2E8F0';
+  if (/smoke|navy|temmoku/i.test(lower)) return '#1E3A8A';
+  if (/blue|azure|sky|indigo|cyan/i.test(lower)) return '#3B82F6';
+  if (/green|emerald|mint|olive|tree/i.test(lower)) return '#10B981';
+  if (/black|charcoal|onyx|dark/i.test(lower)) return '#0F172A';
+  if (/gray|grey|slate/i.test(lower)) return '#64748B';
+  if (/brown|coffee|khaki|tan|camel/i.test(lower)) return '#92400E';
+  if (/purple|violet|plum|lavender/i.test(lower)) return '#8B5CF6';
+  return '#0047B3';
+}
+
+function slugifyToken(val: string): string {
+  return val
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+}
+
+function extractAttrOptions(attr: WcProductAttributeRaw): string[] {
+  const rawList =
+    Array.isArray(attr.options) && attr.options.length > 0
+      ? attr.options.map((o) => decodeHtmlEntities(String(o)))
+      : Array.isArray(attr.terms)
+        ? attr.terms.map((t) => decodeHtmlEntities(String(t?.name ?? '')))
+        : [];
+  return Array.from(new Set(rawList.map((v) => v.trim()).filter(Boolean)));
+}
 
 export function mapWooProduct(raw: WcProductRaw): Product {
   const name = decodeHtmlEntities((raw.name ?? '').trim()) || `Product #${raw.id}`;
@@ -217,21 +265,121 @@ export function mapWooProduct(raw: WcProductRaw): Product {
     },
   ];
 
+  const allAttrGroups: ProductOptionGroup[] = [];
   if (Array.isArray(raw.attributes)) {
     for (const attr of raw.attributes) {
       const label = decodeHtmlEntities((attr.name ?? '').trim());
-      const value = Array.isArray(attr.options)
-        ? attr.options.map((o) => decodeHtmlEntities(String(o))).join(', ')
-        : Array.isArray(attr.terms)
-          ? attr.terms
-              .map((t) => decodeHtmlEntities(String(t?.name ?? '')))
-              .filter(Boolean)
-              .join(', ')
-          : '';
-      if (label && value) {
-        specs.push({ label, value });
+      const options = extractAttrOptions(attr);
+      if (label && options.length > 0) {
+        specs.push({ label, value: options.join(', ') });
+        allAttrGroups.push({
+          name: label,
+          options,
+          isColor: /colou?r/i.test(label) && !/classification/i.test(label)
+            ? true
+            : /colou?r/i.test(label),
+        });
       }
     }
+  }
+
+  // Filter option groups: prioritize multi-option groups, but retain size/color single-option
+  // groups if that's the only option (e.g., Size: M, Color: Black)
+  const multiOptionGroups = allAttrGroups.filter((g) => g.options.length > 1);
+  const optionGroups: ProductOptionGroup[] =
+    multiOptionGroups.length > 0
+      ? allAttrGroups.filter(
+          (g) => g.options.length > 1 || /^(size|colou?r)$/i.test(g.name)
+        )
+      : allAttrGroups.filter((g) => /^(size|colou?r|specification)/i.test(g.name));
+
+  const variants: ProductVariant[] = [];
+
+  if (Array.isArray(raw.variations) && raw.variations.length > 0) {
+    for (const v of raw.variations) {
+      const attrMap: Record<string, string> = {};
+      const labelParts: string[] = [];
+      let colorValue = '';
+
+      if (Array.isArray(v.attributes)) {
+        for (const a of v.attributes) {
+          const aName = decodeHtmlEntities((a.name ?? '').trim());
+          const aVal = decodeHtmlEntities((a.value ?? '').trim());
+          if (aName && aVal) {
+            attrMap[aName] = aVal;
+            if (
+              optionGroups.some((g) => g.name.toLowerCase() === aName.toLowerCase()) ||
+              v.attributes.length <= 2
+            ) {
+              labelParts.push(aVal);
+            }
+            if (/colou?r/i.test(aName)) {
+              colorValue = aVal;
+            }
+          }
+        }
+      }
+
+      const displayName =
+        labelParts.length > 0 ? labelParts.join(' · ') : `Edition #${v.id}`;
+      const swatchHex = colorValue
+        ? getColorHexForName(colorValue)
+        : getColorHexForName(displayName);
+
+      variants.push({
+        id: `var-${v.id}`,
+        name: displayName,
+        swatchHex,
+        editionNote: Object.entries(attrMap)
+          .map(([k, val]) => `${k}: ${val}`)
+          .join(' · '),
+        wooVariationId: v.id,
+        attributes: attrMap,
+      });
+    }
+  } else if (optionGroups.length > 0) {
+    // Build combinations from optionGroups when variations array isn't provided (e.g. wc/v3)
+    let combos: Array<Record<string, string>> = [{}];
+    for (const group of optionGroups) {
+      const next: Array<Record<string, string>> = [];
+      for (const baseCombo of combos) {
+        for (const opt of group.options) {
+          if (next.length >= 120) break;
+          next.push({ ...baseCombo, [group.name]: opt });
+        }
+        if (next.length >= 120) break;
+      }
+      combos = next;
+    }
+
+    for (const combo of combos) {
+      const entries = Object.entries(combo);
+      const idToken = entries
+        .map(([k, v]) => `${slugifyToken(k)}-${slugifyToken(v)}`)
+        .join('__');
+      const displayName = entries.map(([, v]) => v).join(' · ');
+      const colorEntry = entries.find(([k]) => /colou?r/i.test(k));
+      const swatchHex = getColorHexForName(colorEntry?.[1] ?? displayName);
+
+      if (idToken && !variants.some((v) => v.id === idToken)) {
+        variants.push({
+          id: idToken,
+          name: displayName,
+          swatchHex,
+          editionNote: entries.map(([k, v]) => `${k}: ${v}`).join(' · '),
+          attributes: combo,
+        });
+      }
+    }
+  }
+
+  if (variants.length === 0) {
+    variants.push({
+      id: 'standard',
+      name: 'Studio Standard',
+      swatchHex: '#0047B3',
+      editionNote: primaryCategory,
+    });
   }
 
   return {
@@ -258,24 +406,18 @@ export function mapWooProduct(raw: WcProductRaw): Product {
     imageAlt,
     description,
     craftStory:
-      'Every edition in the Fifty Dollar Shop catalog is priced strictly at $50.00 flat with free shipping and direct workshop sourcing.',
+      'Every edition in the Fifty Dollar Shop catalog is priced strictly at $50.00 flat, with free express shipping on orders over $100 (2+ items) and direct workshop sourcing.',
     highlights: [
       'Flat studio release price: $50.00',
       `Category: ${normalizedCategories.join(', ')}`,
       `Direct verified release (SKU ${sku})`,
     ],
-    variants: [
-      {
-        id: 'standard',
-        name: 'Studio Standard',
-        swatchHex: '#0047B3',
-        editionNote: primaryCategory,
-      },
-    ],
+    optionGroups: optionGroups.length > 0 ? optionGroups : undefined,
+    variants,
     specs,
     careInstructions:
       'Inspect care details enclosed with your shipment or contact studio support at support@fiftydollarshop.com.',
-    shippingSummary: 'Free shipping · Fixed flat at $50.00',
+    shippingSummary: 'Free Express on $100+ (2+ items) · $8 flat under $100',
     seoTitle: `${name} ($50.00) – Fifty Dollar Shop`,
     seoDescription: tagline,
     seoKeywords: [name, ...normalizedCategories, '$50 flat', 'Fifty Dollar Shop'],

@@ -120,30 +120,52 @@ export function ProductCard({ product, index = 0 }: ProductCardProps) {
             {product.tagline}
           </p>
 
-          {product.variants.length > 1 && (
-            <div className="mt-3.5 flex items-center gap-2">
-              {product.variants.map((variant) => {
-                const active = variant.id === activeVariant.id;
-                return (
-                  <button
-                    key={variant.id}
-                    type="button"
-                    onClick={() => setSelectedVariantId(variant.id)}
-                    title={variant.name}
-                    aria-label={`Select ${variant.name} finish`}
-                    className={`h-4 w-4 rounded-full border transition-transform ${
-                      active
-                        ? 'scale-110 border-[#0052CC] ring-2 ring-[#0052CC]/25'
-                        : 'border-slate-300 hover:scale-105'
-                    }`}
-                    style={{ backgroundColor: variant.swatchHex }}
-                  />
-                );
-              })}
-              <span className="truncate text-[11px] text-slate-500">
-                {activeVariant.name.split('/')[0].trim()}
-              </span>
+          {product.optionGroups && product.optionGroups.length > 0 ? (
+            <div className="mt-3 space-y-1.5">
+              <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-medium text-slate-600">
+                {product.optionGroups.map((g) => (
+                  <span
+                    key={g.name}
+                    className="rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[10px] font-semibold text-slate-700"
+                  >
+                    {g.options.length > 1
+                      ? `${g.options.length} ${g.name}${g.options.length > 1 && !/s$/i.test(g.name) ? 's' : ''}`
+                      : `${g.name}: ${g.options[0]}`}
+                  </span>
+                ))}
+              </div>
+              {product.variants.length > 1 && (
+                <p className="truncate text-[11px] text-slate-500">
+                  Selected: <span className="font-semibold text-slate-800">{activeVariant.name}</span>
+                </p>
+              )}
             </div>
+          ) : (
+            product.variants.length > 1 && (
+              <div className="mt-3.5 flex items-center gap-2">
+                {product.variants.slice(0, 6).map((variant) => {
+                  const active = variant.id === activeVariant.id;
+                  return (
+                    <button
+                      key={variant.id}
+                      type="button"
+                      onClick={() => setSelectedVariantId(variant.id)}
+                      title={variant.name}
+                      aria-label={`Select ${variant.name} finish`}
+                      className={`h-4 w-4 rounded-full border transition-transform ${
+                        active
+                          ? 'scale-110 border-[#0052CC] ring-2 ring-[#0052CC]/25'
+                          : 'border-slate-300 hover:scale-105'
+                      }`}
+                      style={{ backgroundColor: variant.swatchHex }}
+                    />
+                  );
+                })}
+                <span className="truncate text-[11px] text-slate-500">
+                  {activeVariant.name.split('/')[0].trim()}
+                </span>
+              </div>
+            )
           )}
         </div>
 

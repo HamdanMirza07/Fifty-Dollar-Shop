@@ -27,6 +27,7 @@ import { ProductImage } from '../components/ProductImage';
 import { ProductCard } from '../components/ProductCard';
 import { SeoHead } from '../components/SeoHead';
 import { PageTransition, STUDIO_EASE } from '../components/MotionPrimitives';
+import { VariantSelector } from '../components/VariantSelector';
 
 type StageViewMode = 'studio' | 'blueprint';
 type AccordionKey = 'materials' | 'craft' | 'delivery' | null;
@@ -838,38 +839,13 @@ export function ProductPage() {
                         {product.description}
                       </p>
 
-                      {product.variants.length > 1 && (
+                      {(product.variants.length > 1 || (product.optionGroups?.length ?? 0) > 0) && (
                         <div className="mt-4">
-                          <p className="text-xs font-semibold text-slate-900">
-                            Color / Finish
-                          </p>
-                          <div className="mt-2 flex flex-wrap items-center gap-2.5">
-                            {product.variants.map((variant) => {
-                              const selected = variant.id === activeVariant.id;
-                              return (
-                                <button
-                                  key={variant.id}
-                                  type="button"
-                                  onClick={() => setSelectedVariantId(variant.id)}
-                                  title={variant.name}
-                                  aria-label={`Select ${variant.name}`}
-                                  className={`flex h-8 w-8 items-center justify-center rounded-full border transition-all ${
-                                    selected
-                                      ? 'border-2 border-[#0047B3] p-0.5 ring-2 ring-[#0047B3]/20'
-                                      : 'border-slate-300 p-0.5 hover:border-slate-500'
-                                  }`}
-                                >
-                                  <span
-                                    className="h-full w-full rounded-full border border-black/10"
-                                    style={{ backgroundColor: variant.swatchHex }}
-                                  />
-                                </button>
-                              );
-                            })}
-                            <span className="text-xs text-slate-500">
-                              {activeVariant.name.split('/')[0].trim()}
-                            </span>
-                          </div>
+                          <VariantSelector
+                            product={product}
+                            selectedVariantId={activeVariant.id}
+                            onSelectVariant={setSelectedVariantId}
+                          />
                         </div>
                       )}
 
@@ -1059,7 +1035,7 @@ export function ProductPage() {
             <div className="flex items-end justify-between gap-4">
               <div>
                 <p className="text-xs font-medium text-[#0047B3]">
-                  Free Shipping Studio-Wide · $50.00 Flat
+                  Free Express on $100+ (2+ Items) · $50.00 Flat
                 </p>
                 <h2 className="mt-1 font-display text-2xl font-bold text-slate-950">
                   More {formatPrice(50)} Products

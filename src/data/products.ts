@@ -20,11 +20,19 @@ export interface CategoryDefinition {
   wooCount?: number;
 }
 
+export interface ProductOptionGroup {
+  name: string;
+  options: string[];
+  isColor: boolean;
+}
+
 export interface ProductVariant {
   id: string;
   name: string;
   swatchHex: string;
   editionNote: string;
+  wooVariationId?: number;
+  attributes?: Record<string, string>;
 }
 
 export interface ProductSpec {
@@ -68,6 +76,7 @@ export interface Product {
   description: string;
   craftStory: string;
   highlights: string[];
+  optionGroups?: ProductOptionGroup[];
   variants: ProductVariant[];
   specs: ProductSpec[];
   careInstructions: string;

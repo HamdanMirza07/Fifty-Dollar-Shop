@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, BookOpen, Search, Upload } from 'lucide-react';
+import { ArrowRight, BookOpen, Search } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import { SeoHead } from '../components/SeoHead';
 import { ProductImage } from '../components/ProductImage';
@@ -83,16 +83,6 @@ export function BlogsPage() {
               <p className="mt-3 text-base leading-relaxed text-slate-600">
                 Behind-the-scenes workshop dispatches, material breakdowns, and thoughtful pairing guides for everyday objects built at $50 flat.
               </p>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-3">
-              <Link
-                to="/admin?tab=blogs"
-                className="inline-flex min-h-[42px] items-center gap-2 rounded-lg border border-slate-200 bg-[#F8FAFD] px-4 py-2 text-xs font-semibold text-[#021B4D] transition-colors hover:border-[#0047B3] hover:bg-[#EEF4FF] hover:text-[#0047B3] whitespace-nowrap shrink-0"
-              >
-                <Upload className="h-3.5 w-3.5 text-[#0047B3]" />
-                <span>Upload CSV &amp; Images</span>
-              </Link>
             </div>
           </div>
 

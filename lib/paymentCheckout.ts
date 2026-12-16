@@ -263,7 +263,7 @@ export async function processServerCheckout(
   const catalogById = new Map(catalog.products.map((p) => [p.id, p]));
 
   const verifiedItems: ServerOrderItem[] = [];
-  const wooLineItems: Array<{ product_id: number; quantity: number }> = [];
+  const wooLineItems: Array<{ product_id: number; variation_id?: number; quantity: number }> = [];
 
   for (const rawItem of body.items as CheckoutRequestItem[]) {
     const productId = sanitizeText(rawItem?.productId, 80);
@@ -306,7 +306,11 @@ export async function processServerCheckout(
     });
 
     if (typeof liveProduct.wooId === 'number' && liveProduct.wooId > 0) {
-      wooLineItems.push({ product_id: liveProduct.wooId, quantity: qty });
+      wooLineItems.push({
+        product_id: liveProduct.wooId,
+        ...(matchedVariant?.wooVariationId ? { variation_id: matchedVariant.wooVariationId } : {}),
+        quantity: qty,
+      });
     }
   }
 

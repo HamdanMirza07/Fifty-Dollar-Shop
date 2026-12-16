@@ -108,7 +108,7 @@ export function PrivacyPolicyPage() {
             04. Payment Security &amp; Encryption
           </h2>
           <p className="mt-3 text-sm leading-relaxed text-slate-600">
-            Card payments (Visa, Mastercard, American Express, Apple Pay) are tokenized over 256-bit TLS/SSL channels via PCI-DSS Level 1 compliant processors. Fifty Dollar Shop never stores raw credit card numbers or security codes on our own servers. Orders paid via Direct Bank Transfer record only your order reference memo and delivery contact details for fulfillment verification.
+            All checkout submissions and order records are transmitted over 256-bit TLS/SSL encrypted channels. Orders paid via Direct Bank Transfer (WISE) record only your order reference memo and delivery contact details for fulfillment verification—Fifty Dollar Shop never collects or stores sensitive banking passwords or payment card numbers on our servers.
           </p>
         </section>
 

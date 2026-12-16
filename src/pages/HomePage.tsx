@@ -82,8 +82,8 @@ const WHY_CHOOSE_FEATURES = [
     id: 'fast-delivery',
     title: 'Fast studio dispatch',
     description:
-      'Orders leave our studio within 24 hours, with complimentary shipping on studio releases.',
-    to: '/shop',
+      'Orders leave our studio within 24 hours, with free express shipping on orders $100+ (2+ items) and $8 flat under $100.',
+    to: '/shipping-and-returns',
   },
   {
     num: '03',
@@ -99,14 +99,14 @@ const WHY_CHOOSE_FEATURES = [
     title: 'Friendly returns',
     description:
       'Try every piece at home for 30 days with prepaid return labels and effortless exchanges whenever needed.',
-    to: '/contact',
+    to: '/shipping-and-returns',
   },
   {
     num: '05',
     id: 'secure-checkout',
     title: 'Great experience',
     description:
-      'Protected multi-currency checkout supporting cards and Direct Bank Transfer with dedicated collector support.',
+      'Protected multi-currency checkout via Direct Bank Transfer (WISE) with verified order slips and dedicated collector support.',
     to: '/contact',
   },
 ];

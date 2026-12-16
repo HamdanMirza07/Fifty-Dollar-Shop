@@ -238,11 +238,15 @@ export function Navbar() {
           <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-1.5 text-[11px] text-blue-100 sm:px-6 lg:px-8">
             <div className="min-w-0 flex-1 leading-snug">
               <p className="truncate font-medium text-blue-100/95">
-                Direct workshop releases fixed flat at{' '}
+                Every release{' '}
                 <span className="font-mono font-bold text-[#FFC20E]">
                   {formatPrice(50)}
                 </span>{' '}
-                — <span className="font-semibold text-white">Free shipping</span>.
+                flat —{' '}
+                <span className="font-semibold text-white">
+                  Free Express Shipping on {formatPrice(storeSettings.freeShippingThreshold, { compact: true })}+ (2+ items)
+                </span>
+                .
               </p>
             </div>
 

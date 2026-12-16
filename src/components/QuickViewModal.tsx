@@ -5,6 +5,7 @@ import { ArrowRight, Check, Heart, Star, X } from 'lucide-react';
 import { useCart } from '../context/CartContext';
 import { ProductImage } from './ProductImage';
 import { STUDIO_EASE } from './MotionPrimitives';
+import { VariantSelector } from './VariantSelector';
 
 export function QuickViewModal() {
   const {
@@ -134,34 +135,14 @@ export function QuickViewModal() {
                   {quickViewProduct.description}
                 </p>
 
-                {quickViewProduct.variants.length > 1 && (
+                {(quickViewProduct.variants.length > 1 || (quickViewProduct.optionGroups?.length ?? 0) > 0) && (
                   <div className="mt-5">
-                    <p className="text-xs font-semibold text-slate-900">
-                      Option: <span className="font-normal text-slate-600">{activeVariant.name}</span>
-                    </p>
-                    <div className="mt-2 flex flex-wrap gap-2">
-                      {quickViewProduct.variants.map((variant) => {
-                        const active = variant.id === activeVariant.id;
-                        return (
-                          <button
-                            key={variant.id}
-                            type="button"
-                            onClick={() => setSelectedVariantId(variant.id)}
-                            className={`inline-flex items-center gap-2 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors ${
-                              active
-                                ? 'border-[#0047B3] bg-blue-50/60 text-slate-950'
-                                : 'border-slate-200 text-slate-600 hover:border-slate-300'
-                            }`}
-                          >
-                            <span
-                              className="h-3 w-3 rounded-full border border-slate-300"
-                              style={{ backgroundColor: variant.swatchHex }}
-                            />
-                            <span>{variant.name.split('/')[0].trim()}</span>
-                          </button>
-                        );
-                      })}
-                    </div>
+                    <VariantSelector
+                      product={quickViewProduct}
+                      selectedVariantId={activeVariant.id}
+                      onSelectVariant={setSelectedVariantId}
+                      compact
+                    />
                   </div>
                 )}
 

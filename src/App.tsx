@@ -22,6 +22,7 @@ import { AdminPage } from './pages/AdminPage';
 import { BlogsPage } from './pages/BlogsPage';
 import { BlogDetailPage } from './pages/BlogDetailPage';
 import { CheckoutPage } from './pages/CheckoutPage';
+import { NotFoundPage } from './pages/NotFoundPage';
 
 function ScrollToTop() {
   const { pathname } = useLocation();
@@ -57,12 +58,17 @@ function AppShell() {
             <Route path="/cookie-policy" element={<CookiePolicyPage />} />
             <Route path="/cookies" element={<Navigate to="/cookie-policy" replace />} />
             <Route path="/shipping-and-returns" element={<ShippingReturnsPage />} />
+            <Route path="/shipping-returns" element={<Navigate to="/shipping-and-returns" replace />} />
+            <Route path="/shipping-policy" element={<Navigate to="/shipping-and-returns" replace />} />
+            <Route path="/return-policy" element={<Navigate to="/shipping-and-returns" replace />} />
+            <Route path="/returns-policy" element={<Navigate to="/shipping-and-returns" replace />} />
+            <Route path="/refund-policy" element={<Navigate to="/shipping-and-returns" replace />} />
             <Route path="/shipping" element={<Navigate to="/shipping-and-returns" replace />} />
             <Route path="/returns" element={<Navigate to="/shipping-and-returns" replace />} />
             <Route path="/admin" element={<AdminPage />} />
             <Route path="/checkout" element={<CheckoutPage />} />
             <Route path="/showcase" element={<Navigate to="/" replace />} />
-            <Route path="*" element={<Navigate to="/" replace />} />
+            <Route path="*" element={<NotFoundPage />} />
           </Routes>
         </AnimatePresence>
       </main>

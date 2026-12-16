@@ -229,7 +229,7 @@ export interface WooOrderCreateInput {
   paymentMethodTitle: string;
   paymentMethodId: string;
   setPaid: boolean;
-  lineItems: Array<{ product_id: number; quantity: number }>;
+  lineItems: Array<{ product_id: number; variation_id?: number; quantity: number }>;
   shippingTotal: number;
   orderNumberRef: string;
 }

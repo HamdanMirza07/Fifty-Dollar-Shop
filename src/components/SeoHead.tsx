@@ -5,6 +5,7 @@ interface SeoHeadProps {
   description: string;
   keywords?: string[];
   canonicalPath?: string;
+  robots?: string;
   ogType?: 'website' | 'product' | 'article';
   ogImage?: string;
   structuredData?: Record<string, unknown> | Array<Record<string, unknown>>;
@@ -35,6 +36,7 @@ export function SeoHead({
   description,
   keywords = [],
   canonicalPath,
+  robots = 'index, follow',
   ogType = 'website',
   ogImage = '/assets/aistudio/image_631217a8.png',
   structuredData,
@@ -48,6 +50,7 @@ export function SeoHead({
     const resolvedImage = ogImage.startsWith('http') ? ogImage : `${origin}${ogImage}`;
 
     upsertMeta('name', 'description', description);
+    upsertMeta('name', 'robots', robots);
     if (keywords.length > 0) {
       upsertMeta('name', 'keywords', keywords.join(', '));
     }
@@ -79,7 +82,7 @@ export function SeoHead({
       script.textContent = JSON.stringify(structuredData);
       document.head.appendChild(script);
     }
-  }, [title, description, keywords, canonicalPath, ogType, ogImage, structuredData]);
+  }, [title, description, keywords, canonicalPath, robots, ogType, ogImage, structuredData]);
 
   return null;
 }

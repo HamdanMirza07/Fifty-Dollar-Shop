@@ -399,7 +399,7 @@ function mergeSettingsSafely(
     ...base.bankTransferDetails,
     ...(incoming.bankTransferDetails ?? {}),
   };
-  if (/nayapay/i.test(mergedBank.bankName)) {
+  if (/nayapay/i.test(mergedBank.bankName) || /\//.test(mergedBank.bankName)) {
     mergedBank.bankName = 'WISE';
   }
 
