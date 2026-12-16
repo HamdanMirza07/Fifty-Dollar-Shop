@@ -33,7 +33,7 @@ function buildPrintableSlipHtml(
   formatPrice: (usdAmount: number, options?: { compact?: boolean }) => string
 ): string {
   const paymentDisplay =
-    order.paymentMethod === 'Bank Transfer' ? 'Wise / NayaPay' : order.paymentMethod;
+    order.paymentMethod === 'Bank Transfer' ? 'Direct Bank Transfer' : order.paymentMethod;
   const rowsHtml = order.items
     .map(
       (item) => `
@@ -53,7 +53,7 @@ function buildPrintableSlipHtml(
     order.paymentMethod === 'Bank Transfer'
       ? `
       <div style="margin-top:18px;padding:14px 16px;border-radius:10px;border:1px solid #bfdbfe;background:#eff6ff;font-size:12px;color:#1e293b;">
-        <div style="font-weight:700;color:#0047B3;margin-bottom:6px;">Wise / NayaPay Payment Instructions</div>
+        <div style="font-weight:700;color:#0047B3;margin-bottom:6px;">Direct Bank Transfer Instructions</div>
         <div><strong>Bank / Wallet:</strong> ${escapeHtml(storeSettings.bankTransferDetails.bankName)}</div>
         <div><strong>Account Holder:</strong> ${escapeHtml(storeSettings.bankTransferDetails.accountName)}</div>
         <div><strong>Account Number:</strong> ${escapeHtml(storeSettings.bankTransferDetails.accountNumberMasked)}</div>
@@ -139,7 +139,7 @@ function buildPrintableSlipHtml(
     </div>
 
     <div style="margin-top:22px;padding-top:14px;border-top:1px dashed #cbd5e1;font-size:11px;color:#64748b;text-align:center;">
-      Thank you for shopping with ${escapeHtml(storeSettings.storeName)} · 24-Month Hardware Warranty &amp; 30-Day Easy Returns · Support: ${escapeHtml(storeSettings.supportEmail)}
+      Thank you for shopping with ${escapeHtml(storeSettings.storeName)} · 30-Day Easy Returns · Support: ${escapeHtml(storeSettings.supportEmail)}
     </div>
   </div>
 </body>
@@ -155,7 +155,7 @@ export function OrderSlip({
   const [copiedOrderNum, setCopiedOrderNum] = useState(false);
 
   const paymentLabel =
-    order.paymentMethod === 'Bank Transfer' ? 'Wise / NayaPay' : order.paymentMethod;
+    order.paymentMethod === 'Bank Transfer' ? 'Direct Bank Transfer' : order.paymentMethod;
 
   const handleCopyOrderNumber = async () => {
     try {
@@ -292,10 +292,10 @@ export function OrderSlip({
           </div>
         </div>
 
-        {/* Wise / NayaPay Payment Instructions */}
+        {/* Direct Bank Transfer Payment Instructions */}
         {order.paymentMethod === 'Bank Transfer' && (
           <div className="space-y-1 rounded-xl border border-blue-200 bg-blue-50/70 p-3.5 text-xs text-slate-800">
-            <p className="font-bold text-[#0047B3]">Wise / NayaPay Transfer Instructions</p>
+            <p className="font-bold text-[#0047B3]">Direct Bank Transfer Instructions</p>
             <p>
               <strong>Bank / Wallet:</strong> {storeSettings.bankTransferDetails.bankName}
             </p>

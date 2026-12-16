@@ -358,7 +358,7 @@ export async function processServerCheckout(
 
   const wooMethodMap: Record<PaymentMethodOption, { id: string; title: string }> = {
     Stripe: { id: 'stripe', title: settings.cardProviderLabel },
-    'Bank Transfer': { id: 'bacs', title: 'Wise / NayaPay Transfer' },
+    'Bank Transfer': { id: 'bacs', title: 'Direct Bank Transfer' },
   };
 
   const wooSync = await createWooOrder({

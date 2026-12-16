@@ -49,14 +49,14 @@ export function CartDrawer() {
   const [city, setCity] = useState('');
   const [postalCode, setPostalCode] = useState('');
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethodOption>(
-    storeSettings.acceptedPaymentMethods[0] ?? 'Stripe'
+    storeSettings.acceptedPaymentMethods[0] ?? 'Bank Transfer'
   );
   const [submittingOrder, setSubmittingOrder] = useState(false);
   const [formError, setFormError] = useState('');
 
   useEffect(() => {
     if (!storeSettings.acceptedPaymentMethods.includes(paymentMethod)) {
-      setPaymentMethod(storeSettings.acceptedPaymentMethods[0] ?? 'Stripe');
+      setPaymentMethod(storeSettings.acceptedPaymentMethods[0] ?? 'Bank Transfer');
     }
   }, [storeSettings.acceptedPaymentMethods, paymentMethod]);
 
@@ -491,10 +491,14 @@ export function CartDrawer() {
                       <span className="block text-xs font-medium text-slate-700">
                         Payment Method
                       </span>
-                      <div className="mt-1.5 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                      <div
+                        className={`mt-1.5 grid grid-cols-1 gap-2 ${
+                          storeSettings.acceptedPaymentMethods.length > 1 ? 'sm:grid-cols-2' : ''
+                        }`}
+                      >
                         {storeSettings.acceptedPaymentMethods.map((method) => {
                           const Icon = method === 'Stripe' ? CreditCard : Building2;
-                          const label = method === 'Bank Transfer' ? 'Wise / NayaPay' : method;
+                          const label = method === 'Bank Transfer' ? 'Direct Bank Transfer' : method;
                           const active = paymentMethod === method;
                           return (
                             <button

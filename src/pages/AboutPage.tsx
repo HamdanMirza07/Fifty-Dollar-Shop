@@ -38,7 +38,7 @@ const MILESTONES = [
     year: '2026–27',
     title: 'Global Studio Dispatch',
     summary:
-      'Launched 24-hour dispatch hubs with free express delivery over $100 and full 24-month craftsmanship coverage.',
+      'Launched 24-hour dispatch hubs with free express delivery over $100 and streamlined collector support.',
   },
 ];
 
@@ -50,10 +50,10 @@ const STUDIO_FAQS = [
       'Traditional retail multiplies manufacturing cost by 3.5× to 5× across distributors, department stores, licensing fees, and flagship leases. By commissioning small runs straight from partner workshops and shipping directly to collectors, we invest the budget into 316L steel, full-grain cowhide, and solid brass while capping the final price at $50.00.',
   },
   {
-    id: 'warranty',
-    question: 'Do $50 objects include a warranty and return window?',
+    id: 'returns',
+    question: 'Do $50 objects include a 30-day return window?',
     answer:
-      'Yes. Every item leaves our studio with an individual inspection card, a 30-day no-questions return guarantee, and a comprehensive 24-month mechanical and hardware craftsmanship warranty serviced directly by our support team.',
+      'Yes. Every item leaves our studio with an individual inspection card and a 30-day no-questions return guarantee serviced directly by our support team.',
   },
   {
     id: 'shipping',
@@ -230,9 +230,9 @@ export function AboutPage() {
               note: 'Foundry-to-door model',
             },
             {
-              value: '24 Mo.',
-              label: 'Studio Warranty',
-              note: 'Backed by direct support',
+              value: '30 Days',
+              label: 'Easy Returns',
+              note: 'Prepaid return labels',
             },
           ].map((stat) => (
             <div key={stat.label} className="border-slate-200 sm:pr-4">
@@ -408,8 +408,8 @@ export function AboutPage() {
               },
               {
                 num: '03.',
-                title: '24-Month Studio Backing',
-                body: 'Every Fifty Dollar Shop edition carries a 30-day no-questions return window and a full 24-month craftsmanship warranty serviced directly by our studio team.',
+                title: '30-Day Studio Returns',
+                body: 'Every Fifty Dollar Shop edition carries a 30-day no-questions return window serviced directly by our studio team.',
               },
             ].map((item, idx) => (
               <motion.div
@@ -497,7 +497,7 @@ export function AboutPage() {
                   'Uniform $50.00 pricing across every category',
                   'Complimentary express shipping on orders $100+',
                   'Protective studio packaging ready for gifting',
-                  'Stripe Card & Wise / NayaPay checkout options',
+                  'Direct Bank Transfer (WISE) checkout',
                   'Individually serialized inspection cards',
                   'Dedicated corporate & bulk studio inquiries',
                 ].map((point) => (
@@ -526,7 +526,7 @@ export function AboutPage() {
                   Common Questions
                 </h3>
                 <p className="mt-1 text-xs text-slate-500">
-                  Clear answers about materials, warranty coverage, and fulfillment.
+                  Clear answers about materials, returns, and fulfillment.
                 </p>
 
                 <div className="mt-5 divide-y divide-slate-200/80">
@@ -636,7 +636,7 @@ export function AboutPage() {
                 <span aria-hidden="true">·</span>
                 <span className="inline-flex items-center gap-1.5">
                   <ShieldCheck className="h-4 w-4 text-[#FFC20E]" />
-                  24-Month Studio Warranty
+                  30-Day Easy Returns
                 </span>
               </div>
               <h2 className="mt-2.5 font-display text-2xl font-bold tracking-tight sm:text-3xl">

@@ -56,7 +56,7 @@ export function CheckoutPage() {
   const [city, setCity] = useState('');
   const [postalCode, setPostalCode] = useState('');
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethodOption>(
-    storeSettings.acceptedPaymentMethods[0] ?? 'Stripe'
+    storeSettings.acceptedPaymentMethods[0] ?? 'Bank Transfer'
   );
   const [submittingOrder, setSubmittingOrder] = useState(false);
   const [formError, setFormError] = useState('');
@@ -70,7 +70,7 @@ export function CheckoutPage() {
 
   useEffect(() => {
     if (!storeSettings.acceptedPaymentMethods.includes(paymentMethod)) {
-      setPaymentMethod(storeSettings.acceptedPaymentMethods[0] ?? 'Stripe');
+      setPaymentMethod(storeSettings.acceptedPaymentMethods[0] ?? 'Bank Transfer');
     }
   }, [storeSettings.acceptedPaymentMethods, paymentMethod]);
 
@@ -400,10 +400,14 @@ export function CheckoutPage() {
                 <h2 className="font-display text-lg font-bold text-slate-950">
                   2. Payment Method
                 </h2>
-                <div className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                <div
+                  className={`mt-3 grid grid-cols-1 gap-2.5 ${
+                    storeSettings.acceptedPaymentMethods.length > 1 ? 'sm:grid-cols-2' : ''
+                  }`}
+                >
                   {storeSettings.acceptedPaymentMethods.map((method) => {
                     const selected = paymentMethod === method;
-                    const label = method === 'Bank Transfer' ? 'Wise / NayaPay' : method;
+                    const label = method === 'Bank Transfer' ? 'Direct Bank Transfer' : method;
                     return (
                       <button
                         key={method}

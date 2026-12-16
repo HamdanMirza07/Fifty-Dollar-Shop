@@ -33,7 +33,7 @@ At Fifty Dollar Shop, every release begins on the factory floor. Whether we are 
 
 Instead of trimming material weight to hit a price point, we standardize packaging, keep a focused capsule catalog, and pass every dollar of wholesale savings directly into sapphire-coated lenses, Miyota quartz movements, and solid brass hardware.
 
-Every piece across all studio disciplines carries the same transparent flat price and our 24-month hardware warranty.`,
+Every piece across all studio disciplines carries the same transparent flat price and a 30-day easy return window.`,
     category: 'Design Craft',
     author: 'Hamdan Mirza',
     publishedAt: 'Dec 02, 2026',

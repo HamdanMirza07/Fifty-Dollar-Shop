@@ -1,12 +1,9 @@
 import { Link } from 'react-router-dom';
 import {
-  BadgeCheck,
+  ArrowRight,
   Globe,
   Headphones,
-  Lock,
   Mail,
-  RotateCcw,
-  Truck,
 } from 'lucide-react';
 import { CURRENCIES, useCart, type CurrencyCode } from '../context/CartContext';
 import { useStore, type SocialPlatformId } from '../context/StoreContext';
@@ -16,15 +13,22 @@ export function Footer() {
   const { currency, setCurrency, formatPrice } = useCart();
   const { categories, products, storeSettings, getCategoryPath } = useStore();
 
-  const footerPromises = [
+  const footerHighlights = [
     {
-      icon: Truck,
-      title: '24h Studio Dispatch',
-      subtitle: `Free express on ${formatPrice(storeSettings.freeShippingThreshold, { compact: true })}+`,
+      index: '01',
+      label: `${formatPrice(50)} Flat Standard`,
+      detail: 'Every piece, every category',
     },
-    { icon: BadgeCheck, title: 'Flagship Craftsmanship', subtitle: '24-month studio hardware warranty' },
-    { icon: RotateCcw, title: '30-Day Easy Returns', subtitle: 'Prepaid return label included' },
-    { icon: Lock, title: 'Encrypted Checkout', subtitle: 'Stripe & Wise / NayaPay' },
+    {
+      index: '02',
+      label: 'Direct Workshop Craft',
+      detail: 'Zero middleman retail markups',
+    },
+    {
+      index: '03',
+      label: 'Instant Order Slips',
+      detail: 'Direct Bank Transfer (WISE)',
+    },
   ];
 
   const featuredFooterProducts = products.slice(0, 2);
@@ -46,36 +50,64 @@ export function Footer() {
 
   return (
     <footer className="w-full bg-white text-[#0047B3]">
-      {/* Top Studio Trust Ribbon (Royal Blue) */}
-      <div className="border-y border-[#021B4D]/20 bg-gradient-to-r from-[#02215E] via-[#032B78] to-[#02215E]">
-        <div className="mx-auto grid max-w-7xl grid-cols-1 divide-y divide-white/10 px-4 sm:grid-cols-2 sm:divide-x sm:divide-y-0 sm:px-6 lg:grid-cols-4 lg:px-8">
-          {footerPromises.map((item) => {
-            const Icon = item.icon;
-            return (
-              <div
-                key={item.title}
-                className="flex items-center gap-3.5 py-5 sm:px-5 first:sm:pl-0 last:sm:pr-0"
+      {/* Top Studio Editorial Showcase Band (Royal Blue) */}
+      <div className="border-y border-[#021B4D]/20 bg-gradient-to-r from-[#021B4D] via-[#032B78] to-[#021B4D]">
+        <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 sm:py-10 lg:px-8">
+          <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-center">
+            <div className="max-w-2xl">
+              <p className="font-mono text-[11px] font-bold tracking-[0.18em] text-[#FFC20E] uppercase">
+                {storeSettings.storeName} · Direct Release
+              </p>
+              <h2 className="mt-1.5 font-display text-2xl font-extrabold tracking-tight text-white sm:text-3xl text-balance">
+                Every curated object, one honest {formatPrice(50)} price.
+              </h2>
+              <p className="mt-2 text-sm font-medium leading-relaxed text-blue-100/85">
+                Hand-picked releases shipped within 24 hours, with complimentary express delivery on orders over {formatPrice(storeSettings.freeShippingThreshold, { compact: true })}.
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-3 shrink-0">
+              <Link
+                to="/shop"
+                className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[#FFC20E] px-5 py-2.5 text-sm font-extrabold text-[#021B4D] shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#FFD24C] whitespace-nowrap shrink-0"
               >
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/15 bg-white/10 text-[#FFC20E]">
-                  <Icon className="h-5 w-5" />
+                <span>Browse All {formatPrice(50, { compact: true })} Objects</span>
+                <ArrowRight className="h-4 w-4" />
+              </Link>
+              <Link
+                to="/shipping-and-returns"
+                className="inline-flex min-h-[44px] items-center rounded-xl border border-white/25 bg-white/5 px-5 py-2.5 text-sm font-bold text-white transition-colors duration-200 hover:bg-white/15 whitespace-nowrap shrink-0"
+              >
+                Shipping &amp; Returns
+              </Link>
+            </div>
+          </div>
+
+          <div className="mt-7 grid grid-cols-1 gap-4 border-t border-white/10 pt-5 sm:grid-cols-3 sm:gap-6">
+            {footerHighlights.map((item) => (
+              <div key={item.index} className="flex items-baseline gap-2.5">
+                <span className="font-mono text-xs font-bold text-[#FFC20E] tabular-nums">
+                  {item.index}.
                 </span>
-                <div>
-                  <p className="font-display text-base font-extrabold text-white">
-                    {item.title}
-                  </p>
-                  <p className="text-xs font-semibold text-blue-100/90">{item.subtitle}</p>
+                <div className="min-w-0">
+                  <span className="font-display text-sm font-bold text-white">
+                    {item.label}
+                  </span>
+                  <span className="ml-2 text-xs font-medium text-blue-100/75">
+                    — {item.detail}
+                  </span>
                 </div>
               </div>
-            );
-          })}
+            ))}
+          </div>
         </div>
       </div>
 
-      {/* Main 4-Column White Studio Footer */}
+      {/* Main Studio Footer */}
       <div className="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8">
-        <div className="grid grid-cols-1 gap-10 sm:grid-cols-2 lg:grid-cols-12">
+        <div className="grid grid-cols-1 gap-10 sm:grid-cols-3 lg:grid-cols-12">
           {/* Col 1: Brand Identity & Studio Support */}
-          <div className="lg:col-span-5">
+          <div className="sm:col-span-3 lg:col-span-5">
             <Link to="/" className="inline-flex items-center gap-3">
               <span className="flex h-12 w-12 items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-white p-0.5 shadow-sm">
                 <img
@@ -158,8 +190,43 @@ export function Footer() {
             )}
           </div>
 
-          {/* Col 2: Shop (Synchronized Categories) */}
+          {/* Col 2: Navigation Menu */}
           <div className="lg:col-span-2">
+            <h3 className="font-display text-base font-extrabold tracking-tight text-[#021B4D] sm:text-lg">
+              Menu
+            </h3>
+            <span className="mt-1.5 block h-0.5 w-8 rounded-full bg-[#EA580C]" />
+            <ul className="mt-4 space-y-2.5 text-sm font-semibold">
+              <li>
+                <Link to="/" className="text-[#0047B3] transition-colors hover:text-[#EA580C]">
+                  Home
+                </Link>
+              </li>
+              <li>
+                <Link to="/shop" className="text-[#0047B3] transition-colors hover:text-[#EA580C]">
+                  Shop
+                </Link>
+              </li>
+              <li>
+                <Link to="/blogs" className="text-[#0047B3] transition-colors hover:text-[#EA580C]">
+                  Blogs
+                </Link>
+              </li>
+              <li>
+                <Link to="/about" className="text-[#0047B3] transition-colors hover:text-[#EA580C]">
+                  About Us
+                </Link>
+              </li>
+              <li>
+                <Link to="/contact" className="text-[#0047B3] transition-colors hover:text-[#EA580C]">
+                  Contact Us
+                </Link>
+              </li>
+            </ul>
+          </div>
+
+          {/* Col 3: Shop Categories */}
+          <div className="lg:col-span-3">
             <h3 className="font-display text-base font-extrabold tracking-tight text-[#021B4D] sm:text-lg">
               Shop Categories
             </h3>
@@ -183,57 +250,7 @@ export function Footer() {
             </ul>
           </div>
 
-          {/* Col 3: Customer Service */}
-          <div className="lg:col-span-3">
-            <h3 className="font-display text-base font-extrabold tracking-tight text-[#021B4D] sm:text-lg">
-              Customer Service
-            </h3>
-            <span className="mt-1.5 block h-0.5 w-8 rounded-full bg-[#EA580C]" />
-            <ul className="mt-4 space-y-2.5 text-sm font-semibold">
-              <li>
-                <Link
-                  to="/shipping-and-returns"
-                  className="text-[#0047B3] transition-colors hover:text-[#EA580C]"
-                >
-                  Free Express ({formatPrice(storeSettings.freeShippingThreshold, { compact: true })}+)
-                </Link>
-              </li>
-              <li>
-                <Link
-                  to="/shipping-and-returns#returns"
-                  className="text-[#0047B3] transition-colors hover:text-[#EA580C]"
-                >
-                  Returns &amp; Warranty
-                </Link>
-              </li>
-              <li>
-                <Link
-                  to="/shipping-and-returns#payments"
-                  className="text-[#0047B3] transition-colors hover:text-[#EA580C]"
-                >
-                  Wise &amp; Card Payment Info
-                </Link>
-              </li>
-              <li>
-                <Link
-                  to="/shipping-and-returns#corporate-gifting"
-                  className="text-[#0047B3] transition-colors hover:text-[#EA580C]"
-                >
-                  Corporate Gifting
-                </Link>
-              </li>
-              <li>
-                <Link
-                  to="/contact"
-                  className="text-[#0047B3] transition-colors hover:text-[#EA580C]"
-                >
-                  Contact Studio Care
-                </Link>
-              </li>
-            </ul>
-          </div>
-
-          {/* Col 4: Studio & Flagships */}
+          {/* Col 4: Company */}
           <div className="lg:col-span-2">
             <h3 className="font-display text-base font-extrabold tracking-tight text-[#021B4D] sm:text-lg">
               Company

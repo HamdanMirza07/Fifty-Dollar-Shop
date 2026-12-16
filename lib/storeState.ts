@@ -143,16 +143,16 @@ export const DEFAULT_SERVER_STORE_SETTINGS: ServerStoreSettings = {
   defaultCurrency: 'USD',
   freeShippingThreshold: 100,
   flatShippingFee: 8,
-  acceptedPaymentMethods: ['Stripe', 'Bank Transfer'],
+  acceptedPaymentMethods: ['Bank Transfer'],
   cardProviderLabel: 'Stripe Checkout (Card, Apple Pay & Google Pay)',
   stripePaymentLinkUrl: '',
   codInstructions: '',
   bankTransferDetails: {
     accountName: 'HAMDAN MIRZA',
-    bankName: 'WISE / NAYAPAY',
+    bankName: 'WISE',
     accountNumberMasked: '03036001701',
-    routingOrIban: 'Include Order # in Wise / NayaPay transfer memo',
-    instructions: 'Send payment via Wise or NayaPay (03036001701) and include your Order # in the transfer memo.',
+    routingOrIban: 'Include Order # in Bank Transfer memo',
+    instructions: 'Send payment via Direct Bank Transfer (03036001701) and include your Order # in the transfer memo.',
   },
   socialLinks: DEFAULT_SOCIAL_LINKS,
   heroProductIds: [],
@@ -160,7 +160,7 @@ export const DEFAULT_SERVER_STORE_SETTINGS: ServerStoreSettings = {
 };
 
 const VALID_CURRENCIES: StoreCurrencyCode[] = ['USD', 'EUR', 'GBP', 'CAD', 'AUD', 'PKR'];
-const VALID_METHODS: PaymentMethodOption[] = ['Stripe', 'Bank Transfer'];
+const VALID_METHODS: PaymentMethodOption[] = ['Bank Transfer'];
 const VALID_STATUSES: OrderStatus[] = ['Processing', 'Dispatched', 'Delivered'];
 const SOCIAL_PLATFORMS: SocialPlatformId[] = ['instagram', 'facebook', 'tiktok', 'youtube'];
 
@@ -344,10 +344,13 @@ export function sanitizeStoreSettings(
       typeof rawBank.accountName === 'string' && sanitizeText(rawBank.accountName, 100)
         ? sanitizeText(rawBank.accountName, 100)
         : base.bankTransferDetails.accountName,
-    bankName:
-      typeof rawBank.bankName === 'string' && sanitizeText(rawBank.bankName, 100)
-        ? sanitizeText(rawBank.bankName, 100)
-        : base.bankTransferDetails.bankName,
+    bankName: (() => {
+      const rawName =
+        typeof rawBank.bankName === 'string' && sanitizeText(rawBank.bankName, 100)
+          ? sanitizeText(rawBank.bankName, 100)
+          : base.bankTransferDetails.bankName;
+      return /nayapay/i.test(rawName) ? 'WISE' : rawName;
+    })(),
     accountNumberMasked:
       typeof rawBank.accountNumberMasked === 'string' &&
       sanitizeText(rawBank.accountNumberMasked, 40)

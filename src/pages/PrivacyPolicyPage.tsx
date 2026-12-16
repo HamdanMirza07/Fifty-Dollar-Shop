@@ -60,7 +60,7 @@ export function PrivacyPolicyPage() {
             01. Studio Privacy Commitment
           </h2>
           <p className="mt-3 text-sm leading-relaxed text-slate-600">
-            Fifty Dollar Shop (“we”, “our”, or “Studio”) respects your privacy and limits personal data collection to the operational essentials needed to fulfill orders, verify warranty claims, and improve site performance. This policy explains what information we gather when you visit or purchase from our storefront, how we safeguard it, and how you can exercise control over your records.
+            Fifty Dollar Shop (“we”, “our”, or “Studio”) respects your privacy and limits personal data collection to the operational essentials needed to fulfill orders, process returns, and improve site performance. This policy explains what information we gather when you visit or purchase from our storefront, how we safeguard it, and how you can exercise control over your records.
           </p>
         </section>
 
@@ -78,7 +78,7 @@ export function PrivacyPolicyPage() {
                 <strong className="text-slate-900">Member Sign-In &amp; Preferences:</strong> Account email, saved wishlist objects, shopping bag contents, and preferred studio region stored cleanly in browser storage for continuity across visits.
               </li>
               <li>
-                <strong className="text-slate-900">Studio Care Messages:</strong> Any inquiry, warranty serial verification, or feedback submitted through our Contact Us form or email desk.
+                <strong className="text-slate-900">Studio Care Messages:</strong> Any inquiry, return verification, or feedback submitted through our Contact Us form or email desk.
               </li>
               <li>
                 <strong className="text-slate-900">Technical Session Signals:</strong> Essential cookies and browser storage tokens needed to keep your bag intact and guard against automated fraud. For full details, review our{' '}
@@ -98,7 +98,7 @@ export function PrivacyPolicyPage() {
           <ul className="mt-3 list-disc space-y-2 pl-5 text-sm leading-relaxed text-slate-600">
             <li>Process, pack, and dispatch your $50.00 objects within our 24-hour studio shipping window.</li>
             <li>Send real-time dispatch confirmations, courier tracking numbers, and prepaid return labels when requested.</li>
-            <li>Administer our 24-month hardware warranty and 30-day no-questions trial guarantees.</li>
+            <li>Administer our 30-day no-questions trial guarantees.</li>
             <li>Send product drop alerts or newsletters strictly when you opt in—with one-click unsubscribe in every email.</li>
           </ul>
         </section>
@@ -108,7 +108,7 @@ export function PrivacyPolicyPage() {
             04. Payment Security &amp; Encryption
           </h2>
           <p className="mt-3 text-sm leading-relaxed text-slate-600">
-            Card payments (Visa, Mastercard, American Express, Apple Pay) are tokenized over 256-bit TLS/SSL channels via PCI-DSS Level 1 compliant processors. Fifty Dollar Shop never stores raw credit card numbers or security codes on our own servers. Orders paid via Wise / NayaPay transfer record only your order reference memo and delivery contact details for fulfillment verification.
+            Card payments (Visa, Mastercard, American Express, Apple Pay) are tokenized over 256-bit TLS/SSL channels via PCI-DSS Level 1 compliant processors. Fifty Dollar Shop never stores raw credit card numbers or security codes on our own servers. Orders paid via Direct Bank Transfer record only your order reference memo and delivery contact details for fulfillment verification.
           </p>
         </section>
 
@@ -126,7 +126,7 @@ export function PrivacyPolicyPage() {
             06. Retention &amp; Your Privacy Rights
           </h2>
           <p className="mt-3 text-sm leading-relaxed text-slate-600">
-            Order records are retained only as long as necessary to honor your 24-month warranty and meet statutory accounting rules. Regardless of your region (GDPR, UK GDPR, CCPA, or international jurisdictions), you may request access, correction, portability, or deletion of your personal data at any time.
+            Order records are retained only as long as necessary to meet statutory accounting rules. Regardless of your region (GDPR, UK GDPR, CCPA, or international jurisdictions), you may request access, correction, portability, or deletion of your personal data at any time.
           </p>
 
           <div className="mt-5 flex flex-wrap items-center justify-between gap-4 rounded-xl border border-slate-200 bg-[#F8FAFD] p-4">

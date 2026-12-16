@@ -106,7 +106,7 @@ const WHY_CHOOSE_FEATURES = [
     id: 'secure-checkout',
     title: 'Great experience',
     description:
-      'Protected multi-currency checkout supporting cards and Wise / NayaPay transfer with dedicated collector support.',
+      'Protected multi-currency checkout supporting cards and Direct Bank Transfer with dedicated collector support.',
     to: '/contact',
   },
 ];
@@ -136,8 +136,8 @@ const ABOUT_PILLARS = [
     body: 'Traditional retail adds 3.5x markups across wholesalers, flagship leases, and licensing fees. By shipping direct from our partner foundries in focused batch runs, every release stays fixed at $50 flat.',
     statLeftLabel: 'Distributor Layers',
     statLeftValue: '0 Tiers',
-    statRightLabel: 'Warranty Coverage',
-    statRightValue: '24 Months',
+    statRightLabel: 'Easy Returns',
+    statRightValue: '30 Days',
   },
   {
     id: 'discipline',

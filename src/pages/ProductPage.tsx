@@ -923,7 +923,7 @@ export function ProductPage() {
                           {
                             key: 'delivery' as const,
                             title: 'Deliveries and returns',
-                            content: `${product.shippingSummary}. Includes a 30-day home trial and 24-month studio hardware warranty.`,
+                            content: `${product.shippingSummary}. Includes a 30-day home trial.`,
                           },
                         ].map((acc) => {
                           const isOpen = openAccordion === acc.key;

@@ -157,7 +157,6 @@ export function AdminPage() {
     updateStoreSettings,
     saveStoreSettings,
     toggleHeroProduct,
-    verifyStripeConnection,
     verifyMetaConnection,
     syncMetaCatalog,
     unseenOrders,
@@ -189,13 +188,6 @@ export function AdminPage() {
   const [settingsSaving, setSettingsSaving] = useState(false);
   const [heroFilterOnly, setHeroFilterOnly] = useState(false);
   const [heroFeedback, setHeroFeedback] = useState<{ ok: boolean; text: string } | null>(null);
-  const [stripeChecking, setStripeChecking] = useState(false);
-  const [stripeVerifyResult, setStripeVerifyResult] = useState<{
-    connected: boolean;
-    livemode?: boolean;
-    currency?: string;
-    error?: string;
-  } | null>(null);
   const [metaChecking, setMetaChecking] = useState(false);
   const [metaSyncing, setMetaSyncing] = useState(false);
   const [metaResult, setMetaResult] = useState<{
@@ -266,7 +258,7 @@ export function AdminPage() {
       try {
         const payLabel =
           latestNewOrderAlert.paymentMethod === 'Bank Transfer'
-            ? 'Wise / NayaPay'
+            ? 'Direct Bank Transfer'
             : latestNewOrderAlert.paymentMethod;
         new Notification(`New Order #${latestNewOrderAlert.orderNumber}`, {
           body: `${latestNewOrderAlert.customerName} · ${formatPrice(latestNewOrderAlert.total)} (${payLabel})`,
@@ -453,7 +445,7 @@ export function AdminPage() {
           seoDescription:
             prodDescription.trim() ||
             existing.seoDescription ||
-            `Buy the ${trimmedName} for $${resolvedPrice} flat. Direct workshop engineering with 24-month warranty.`,
+            `Buy the ${trimmedName} for $${resolvedPrice} flat. Direct workshop engineering at one flat price.`,
         }
       : {
           id: `fds-custom-${Date.now()}`,
@@ -484,20 +476,20 @@ export function AdminPage() {
           ],
           specs: [
             { label: 'Craft', value: 'Direct Workshop Standard' },
-            { label: 'Warranty', value: '24-Month Studio Guarantee' },
+            { label: 'Returns', value: '30-Day Easy Returns' },
             { label: 'Price', value: '$50.00 Flat' },
           ],
           highlights: [
             'Direct foundry pricing with zero distributor markups',
             'Complimentary express shipping unlocked on 2+ items',
-            'Backed by 30-day trial and 2-year warranty',
+            'Backed by 30-day easy returns',
           ],
           careInstructions: 'Wipe clean with a dry microfiber cloth. Avoid prolonged submersion.',
           craftStory:
             'Traditional retail multiplies manufacturing cost by 3.5x across distributors and department stores. We partner directly with specialist foundries to deliver flagship quality for $50.',
           shippingSummary: 'Dispatched within 24 hours · Free express delivery on 2+ items ($100+)',
           seoTitle: `${trimmedName} ($${resolvedPrice}) – Fifty Dollar Shop`,
-          seoDescription: `Buy the ${trimmedName} for $${resolvedPrice} flat. Direct workshop engineering with 24-month warranty.`,
+          seoDescription: `Buy the ${trimmedName} for $${resolvedPrice} flat. Direct workshop engineering at one flat price.`,
           seoKeywords: ['$50 design', trimmedName],
           reviews: [
             {
@@ -1002,7 +994,7 @@ export function AdminPage() {
                     </span>{' '}
                     (
                     {(latestNewOrderAlert ?? unseenOrders[0])?.paymentMethod === 'Bank Transfer'
-                      ? 'Wise / NayaPay'
+                      ? 'Direct Bank Transfer'
                       : (latestNewOrderAlert ?? unseenOrders[0])?.paymentMethod}
                     )
                   </p>
@@ -1102,7 +1094,7 @@ export function AdminPage() {
           <div className="mt-8 flex flex-wrap items-center gap-2 border-b border-slate-200 pb-4">
             {[
               { id: 'products' as const, label: `Products (${products.length})`, icon: Package },
-              { id: 'payments' as const, label: 'Stripe & Payments', icon: CreditCard },
+              { id: 'payments' as const, label: 'Payment Methods', icon: CreditCard },
               { id: 'socials' as const, label: 'Social Links', icon: Share2 },
               { id: 'meta' as const, label: 'Meta Shop Sync', icon: Globe },
               { id: 'categories' as const, label: `Categories (${categories.length})`, icon: Store },
@@ -1899,7 +1891,7 @@ export function AdminPage() {
                               <div className="flex justify-between text-slate-600">
                                 <span>Payment Method</span>
                                 <span className="font-semibold text-slate-900">
-                                  {o.paymentMethod === 'Bank Transfer' ? 'Wise / NayaPay' : o.paymentMethod}
+                                  {o.paymentMethod === 'Bank Transfer' ? 'Direct Bank Transfer' : o.paymentMethod}
                                 </span>
                               </div>
                               <div className="flex justify-between text-slate-600">
@@ -1924,10 +1916,10 @@ export function AdminPage() {
               <div className="space-y-6">
                 <div>
                   <h2 className="font-display text-xl font-bold text-slate-950">
-                    Stripe &amp; Checkout Payment Methods
+                    Checkout Payment Methods
                   </h2>
                   <p className="text-xs text-slate-500">
-                    Manage Stripe Checkout, Wise / NayaPay transfer details, and inspect server Secret health.
+                    Manage Direct Bank Transfer remittance details and inspect server order sync health.
                   </p>
                 </div>
 
@@ -1939,39 +1931,15 @@ export function AdminPage() {
                     </span>
                     <div>
                       <h3 className="font-display text-base font-bold text-slate-950">
-                        Server-Side Gateway Keys &amp; Zero-Leak Protection
+                        Server-Side Keys &amp; Zero-Leak Protection
                       </h3>
                       <p className="mt-0.5 text-xs text-slate-500">
-                        Private keys live strictly on the server via Secrets (<code className="font-mono">STRIPE_SECRET_KEY</code>, <code className="font-mono">WOOCOMMERCE_API_KEY</code>, <code className="font-mono">WOOCOMMERCE_API_SECRET</code>). They are never sent to the browser.
+                        Private keys live strictly on the server via Secrets (<code className="font-mono">WOOCOMMERCE_API_KEY</code>, <code className="font-mono">WOOCOMMERCE_API_SECRET</code>). They are never sent to the browser.
                       </p>
                     </div>
                   </div>
 
-                  <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                    <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4">
-                      <span className="text-[11px] font-semibold text-slate-500">
-                        Stripe Checkout Secret
-                      </span>
-                      <p className="mt-1 font-display text-sm font-bold text-slate-950">
-                        {gatewayStatus.stripeConfigured ? (
-                          <span className="text-emerald-700">Connected via Secret</span>
-                        ) : (
-                          <span className="text-amber-700">Add STRIPE_SECRET_KEY in Secrets</span>
-                        )}
-                      </p>
-                    </div>
-                    <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4">
-                      <span className="text-[11px] font-semibold text-slate-500">
-                        Public Stripe Link
-                      </span>
-                      <p className="mt-1 font-display text-sm font-bold text-slate-950">
-                        {storeSettings.stripePaymentLinkUrl ? (
-                          <span className="text-emerald-700">Configured</span>
-                        ) : (
-                          <span className="text-slate-500">Optional (Not Set)</span>
-                        )}
-                      </p>
-                    </div>
+                  <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4">
                       <span className="text-[11px] font-semibold text-slate-500">
                         WooCommerce Order Sync
@@ -2005,7 +1973,7 @@ export function AdminPage() {
                         const res = await saveStoreSettings();
                         setSettingsMsg(
                           res.ok
-                            ? { ok: true, text: 'Stripe & payment settings saved on server.' }
+                            ? { ok: true, text: 'Payment settings saved on server.' }
                             : { ok: false, text: res.error ?? 'Failed to save payment settings.' }
                         );
                       } finally {
@@ -2029,147 +1997,29 @@ export function AdminPage() {
 
                     <div>
                       <span className="block text-sm font-bold text-slate-950">
-                        Enabled Payment Methods at Checkout
+                        Enabled Payment Method at Checkout
                       </span>
                       <p className="mt-0.5 text-xs text-slate-500">
-                        Select which payment options customers can choose in the checkout drawer.
+                        Customers complete orders using Direct Bank Transfer with verified server-side pricing.
                       </p>
 
-                      <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
-                        {(
-                          [
-                            {
-                              id: 'Stripe' as PaymentMethodOption,
-                              title: 'Stripe Checkout',
-                              desc: 'Cards, Apple Pay & Google Pay via hosted Stripe Checkout',
-                              icon: CreditCard,
-                            },
-                            {
-                              id: 'Bank Transfer' as PaymentMethodOption,
-                              title: 'Wise',
-                              desc: 'WISE / NAYAPAY transfer with non-secret payee details',
-                              icon: Building2,
-                            },
-                          ] as const
-                        ).map((item) => {
-                          const Icon = item.icon;
-                          const checked = storeSettings.acceptedPaymentMethods.includes(item.id);
-                          return (
-                            <label
-                              key={item.id}
-                              className={`flex cursor-pointer items-start gap-3 rounded-2xl border p-4 transition-colors ${
-                                checked
-                                  ? 'border-[#0047B3] bg-blue-50/40'
-                                  : 'border-slate-200 bg-white hover:bg-slate-50'
-                              }`}
-                            >
-                              <input
-                                type="checkbox"
-                                checked={checked}
-                                onChange={(e) => {
-                                  const next = e.target.checked
-                                    ? [...storeSettings.acceptedPaymentMethods, item.id]
-                                    : storeSettings.acceptedPaymentMethods.filter((m) => m !== item.id);
-                                  updateStoreSettings({ acceptedPaymentMethods: next });
-                                }}
-                                className="mt-0.5 h-4 w-4 rounded border-slate-300 text-[#0047B3] focus:ring-[#0047B3]"
-                              />
-                              <div>
-                                <div className="flex items-center gap-1.5 text-xs font-bold text-slate-900">
-                                  <Icon className="h-3.5 w-3.5 text-[#0047B3]" />
-                                  <span>{item.title}</span>
-                                </div>
-                                <p className="mt-0.5 text-[11px] text-slate-500">{item.desc}</p>
-                              </div>
-                            </label>
-                          );
-                        })}
-                      </div>
-                    </div>
-
-                    {/* Stripe Payment Access & Connection Verification */}
-                    <div className="space-y-4 rounded-2xl border border-[#0047B3]/20 bg-[#F8FAFD] p-5">
-                      <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
-                        <div>
-                          <h4 className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#021B4D]">
-                            <CreditCard className="h-4 w-4 text-[#0047B3]" />
-                            <span>Stripe Gateway Controls</span>
-                          </h4>
-                          <p className="mt-0.5 text-[11px] text-slate-600">
-                            Dynamic Stripe Checkout Sessions use <code className="font-mono">STRIPE_SECRET_KEY</code> from Secrets automatically. Optionally enter a public Stripe Payment Link URL below.
-                          </p>
-                        </div>
-                        <button
-                          type="button"
-                          disabled={stripeChecking}
-                          onClick={async () => {
-                            setStripeChecking(true);
-                            setStripeVerifyResult(null);
-                            try {
-                              const res = await verifyStripeConnection();
-                              setStripeVerifyResult(res);
-                            } finally {
-                              setStripeChecking(false);
-                            }
-                          }}
-                          className="inline-flex min-h-[38px] shrink-0 items-center gap-2 rounded-xl border border-[#0047B3] bg-white px-4 py-1.5 text-xs font-bold text-[#0047B3] transition-colors hover:bg-[#0047B3] hover:text-white disabled:opacity-60"
-                        >
-                          <RefreshCw className={`h-3.5 w-3.5 ${stripeChecking ? 'animate-spin' : ''}`} />
-                          <span>{stripeChecking ? 'Verifying Stripe...' : 'Test Stripe Connection'}</span>
-                        </button>
-                      </div>
-
-                      {stripeVerifyResult && (
-                        <div
-                          className={`rounded-xl border px-4 py-3 text-xs font-medium ${
-                            stripeVerifyResult.connected
-                              ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
-                              : 'border-amber-200 bg-amber-50 text-amber-900'
-                          }`}
-                        >
-                          {stripeVerifyResult.connected ? (
-                            <span>
-                              Stripe API verified ({stripeVerifyResult.livemode ? 'Live Mode' : 'Test Mode'}
-                              {stripeVerifyResult.currency ? ` · Currency: ${stripeVerifyResult.currency}` : ''}).
-                            </span>
-                          ) : (
-                            <span>
-                              {stripeVerifyResult.error ??
-                                'STRIPE_SECRET_KEY is not configured in server Secrets yet.'}
-                            </span>
-                          )}
-                        </div>
-                      )}
-
-                      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                        <div>
-                          <label className="block text-xs font-semibold text-slate-700">
-                            Stripe Checkout Label (Shown to Buyers)
-                          </label>
+                      <div className="mt-4 grid grid-cols-1 gap-3">
+                        <div className="flex items-start gap-3 rounded-2xl border border-[#0047B3] bg-blue-50/40 p-4">
                           <input
-                            type="text"
-                            value={storeSettings.cardProviderLabel}
-                            onChange={(e) =>
-                              updateStoreSettings({ cardProviderLabel: e.target.value })
-                            }
-                            placeholder="Stripe Checkout (Card, Apple Pay & Google Pay)"
-                            className="mt-1.5 min-h-[42px] w-full rounded-xl border border-slate-300 bg-white px-3.5 text-sm text-slate-900 focus:border-[#0047B3] focus:outline-none"
+                            type="checkbox"
+                            checked
+                            readOnly
+                            className="mt-0.5 h-4 w-4 rounded border-slate-300 text-[#0047B3] focus:ring-[#0047B3]"
                           />
-                        </div>
-
-                        <div>
-                          <label className="block text-xs font-semibold text-slate-700">
-                            Public Stripe Payment Link URL (Optional)
-                          </label>
-                          <input
-                            type="url"
-                            value={storeSettings.stripePaymentLinkUrl}
-                            onChange={(e) =>
-                              updateStoreSettings({ stripePaymentLinkUrl: e.target.value })
-                            }
-                            placeholder="https://buy.stripe.com/..."
-                            className="mt-1.5 min-h-[42px] w-full rounded-xl border border-slate-300 bg-white px-3.5 text-sm text-slate-900 focus:border-[#0047B3] focus:outline-none"
-                          />
+                          <div>
+                            <div className="flex items-center gap-1.5 text-xs font-bold text-slate-900">
+                              <Building2 className="h-3.5 w-3.5 text-[#0047B3]" />
+                              <span>Direct Bank Transfer</span>
+                            </div>
+                            <p className="mt-0.5 text-[11px] text-slate-500">
+                              WISE transfer with non-secret payee details
+                            </p>
+                          </div>
                         </div>
                       </div>
                     </div>
@@ -2178,10 +2028,10 @@ export function AdminPage() {
                       <div className="space-y-4 rounded-2xl border border-slate-200 bg-slate-50/60 p-5">
                         <div>
                           <h4 className="text-xs font-bold uppercase tracking-wider text-slate-800">
-                            Public Wise / NayaPay Remittance Info (Safe Non-Secret Display Only)
+                            Public Direct Bank Transfer Remittance Info (Safe Non-Secret Display Only)
                           </h4>
                           <p className="mt-0.5 text-[11px] text-slate-500">
-                            Displayed only on customer checkout and receipts when Wise is selected.
+                            Displayed only on customer checkout and receipts when Direct Bank Transfer is selected.
                           </p>
                         </div>
 
@@ -2201,7 +2051,7 @@ export function AdminPage() {
                                   },
                                 })
                               }
-                              placeholder="WISE / NAYAPAY"
+                              placeholder="WISE"
                               className="mt-1 min-h-[40px] w-full rounded-xl border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-[#0047B3] focus:outline-none"
                             />
                           </div>
@@ -2290,7 +2140,7 @@ export function AdminPage() {
                         className="inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-[#0047B3] px-6 py-2.5 text-xs font-bold text-white transition-colors hover:bg-[#00358A] disabled:opacity-60"
                       >
                         <CheckCircle2 className="h-4 w-4" />
-                        <span>{settingsSaving ? 'Saving...' : 'Save Stripe & Payment Settings'}</span>
+                        <span>{settingsSaving ? 'Saving...' : 'Save Payment Settings'}</span>
                       </button>
                     </div>
                   </form>
@@ -2936,7 +2786,7 @@ export function AdminPage() {
                       General Store Info &amp; Shipping Policy
                     </h2>
                     <p className="text-xs text-slate-500">
-                      Manage store name, support email, base currency, and shipping policy. Use the dedicated tabs above for Stripe, Social Links, and Meta Shop.
+                      Manage store name, support email, base currency, and shipping policy. Use the dedicated tabs above for Payment Methods, Social Links, and Meta Shop.
                     </p>
                   </div>
                   <div className="flex flex-wrap gap-2">
@@ -2945,7 +2795,7 @@ export function AdminPage() {
                       onClick={() => setActiveTab('payments')}
                       className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-[#0047B3] hover:border-[#0047B3]"
                     >
-                      Stripe &amp; Payments →
+                      Payment Methods →
                     </button>
                     <button
                       type="button"

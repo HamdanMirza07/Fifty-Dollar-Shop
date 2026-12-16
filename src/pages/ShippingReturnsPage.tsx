@@ -1,28 +1,27 @@
 import { Link } from 'react-router-dom';
-import { Banknote, Gift, PackageCheck, RotateCcw, ShieldCheck, Truck } from 'lucide-react';
+import { Banknote, Gift, PackageCheck, RotateCcw, Truck } from 'lucide-react';
 import { PolicyLayout, type PolicySectionLink } from '../components/PolicyLayout';
 
 const SECTIONS: PolicySectionLink[] = [
   { id: 'shipping', title: '24h Dispatch & Free Express ($100+)' },
-  { id: 'payments', title: 'Stripe & Wise / NayaPay Payments' },
+  { id: 'payments', title: 'Direct Bank Transfer' },
   { id: 'returns', title: '30-Day Prepaid Easy Returns' },
-  { id: 'warranty', title: '24-Month Studio Hardware Warranty' },
   { id: 'corporate-gifting', title: 'Corporate & Batch Gifting' },
 ];
 
 export function ShippingReturnsPage() {
   return (
     <PolicyLayout
-      title="Shipping, Returns & Warranty"
+      title="Shipping & Returns"
       eyebrow="Logistics & Guarantees · Fifty Dollar Shop"
-      subtitle="Every $50 object is dispatched within 24 business hours, backed by a 30-day prepaid return window and 24-month hardware warranty."
+      subtitle="Every $50 object is dispatched within 24 business hours and backed by a 30-day prepaid return window."
       effectiveDate="December 1, 2026"
       canonicalPath="/shipping-and-returns"
-      seoDescription="Learn about Fifty Dollar Shop's 24-hour dispatch, free express delivery on $100+ orders, Stripe and Wise / NayaPay payments, 30-day returns, and 24-month studio warranty."
+      seoDescription="Learn about Fifty Dollar Shop's 24-hour dispatch, free express delivery on $100+ orders, Direct Bank Transfer payments, and 30-day returns."
       sections={SECTIONS}
     >
-      {/* 4 Promise Highlight Cards */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      {/* 3 Promise Highlight Cards */}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <div className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-2xs">
           <Truck className="h-5 w-5 text-[#0047B3]" />
           <h3 className="mt-3 font-display text-sm font-bold text-slate-950">
@@ -48,15 +47,6 @@ export function ShippingReturnsPage() {
           </h3>
           <p className="mt-1 text-xs leading-relaxed text-slate-600">
             Prepaid return label included with zero restocking fees.
-          </p>
-        </div>
-        <div className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-2xs">
-          <ShieldCheck className="h-5 w-5 text-[#0047B3]" />
-          <h3 className="mt-3 font-display text-sm font-bold text-slate-950">
-            24-Month Warranty
-          </h3>
-          <p className="mt-1 text-xs leading-relaxed text-slate-600">
-            Full studio replacement or repair guarantee on core hardware &amp; craft.
           </p>
         </div>
       </div>
@@ -102,11 +92,11 @@ export function ShippingReturnsPage() {
           <div className="flex items-center gap-2">
             <Banknote className="h-5 w-5 text-[#0047B3]" />
             <h2 className="font-display text-xl font-bold text-slate-950">
-              02. Stripe &amp; Wise / NayaPay Payments
+              02. Direct Bank Transfer Payments
             </h2>
           </div>
           <p className="mt-3 text-sm leading-relaxed text-slate-600">
-            Checkout supports encrypted card and wallet payments via Stripe Checkout as well as direct Wise / NayaPay transfers (WISE / NAYAPAY · Account Holder: HAMDAN MIRZA · Account Number: 03036001701). Please include your Order # in your Wise / NayaPay transfer memo so dispatch verification completes immediately.
+            Checkout supports Direct Bank Transfer (WISE · Account Holder: HAMDAN MIRZA · Account Number: 03036001701). Please include your Order # in your transfer memo so dispatch verification completes immediately.
           </p>
         </section>
 
@@ -136,20 +126,11 @@ export function ShippingReturnsPage() {
           </div>
         </section>
 
-        <section id="warranty" className="scroll-mt-28 border-t border-slate-100 pt-7">
-          <h2 className="font-display text-xl font-bold text-slate-950">
-            04. 24-Month Studio Hardware Warranty
-          </h2>
-          <p className="mt-3 text-sm leading-relaxed text-slate-600">
-            Every object ships with a two-year studio hardware guarantee covering quartz watch movements and crown seals, wireless ANC acoustic drivers and USB-C charging ports, solid brass bag clasps and YKK Excella tracks, thermal ceramic glazing defects, and cordless lamp LED/battery assemblies. Should a covered part fail, we ship a replacement unit free of charge.
-          </p>
-        </section>
-
         <section id="corporate-gifting" className="scroll-mt-28 border-t border-slate-100 pt-7">
           <div className="flex items-center gap-2">
             <Gift className="h-5 w-5 text-[#0047B3]" />
             <h2 className="font-display text-xl font-bold text-slate-950">
-              05. Corporate &amp; Batch Gifting
+              04. Corporate &amp; Batch Gifting
             </h2>
           </div>
           <p className="mt-3 text-sm leading-relaxed text-slate-600">

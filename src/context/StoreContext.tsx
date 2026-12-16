@@ -184,16 +184,16 @@ export const DEFAULT_STORE_SETTINGS: StoreSettings = {
   defaultCurrency: 'USD',
   freeShippingThreshold: 100,
   flatShippingFee: 8,
-  acceptedPaymentMethods: ['Stripe', 'Bank Transfer'],
+  acceptedPaymentMethods: ['Bank Transfer'],
   cardProviderLabel: 'Stripe Checkout (Card, Apple Pay & Google Pay)',
   stripePaymentLinkUrl: '',
   codInstructions: '',
   bankTransferDetails: {
     accountName: 'HAMDAN MIRZA',
-    bankName: 'WISE / NAYAPAY',
+    bankName: 'WISE',
     accountNumberMasked: '03036001701',
-    routingOrIban: 'Include Order # in Wise / NayaPay transfer memo',
-    instructions: 'Send payment via Wise or NayaPay (03036001701) and include your Order # in the transfer memo.',
+    routingOrIban: 'Include Order # in Bank Transfer memo',
+    instructions: 'Send payment via Direct Bank Transfer (03036001701) and include your Order # in the transfer memo.',
   },
   socialLinks: DEFAULT_SOCIAL_LINKS,
   heroProductIds: [],
@@ -356,10 +356,10 @@ function mergeSettingsSafely(
     : base.acceptedPaymentMethods;
 
   const acceptedFiltered = rawMethods.filter(
-    (m): m is PaymentMethodOption => m === 'Stripe' || m === 'Bank Transfer'
+    (m): m is PaymentMethodOption => m === 'Bank Transfer'
   );
   const accepted =
-    acceptedFiltered.length > 0 ? acceptedFiltered : (['Stripe', 'Bank Transfer'] as PaymentMethodOption[]);
+    acceptedFiltered.length > 0 ? acceptedFiltered : (['Bank Transfer'] as PaymentMethodOption[]);
 
   const incomingSocials =
     incoming.socialLinks && typeof incoming.socialLinks === 'object'
@@ -395,14 +395,19 @@ function mergeSettingsSafely(
       )
     : base.heroProductIds;
 
+  const mergedBank = {
+    ...base.bankTransferDetails,
+    ...(incoming.bankTransferDetails ?? {}),
+  };
+  if (/nayapay/i.test(mergedBank.bankName)) {
+    mergedBank.bankName = 'WISE';
+  }
+
   return {
     ...base,
     ...incoming,
-    acceptedPaymentMethods: accepted.length > 0 ? Array.from(new Set(accepted)) : ['Stripe'],
-    bankTransferDetails: {
-      ...base.bankTransferDetails,
-      ...(incoming.bankTransferDetails ?? {}),
-    },
+    acceptedPaymentMethods: accepted.length > 0 ? Array.from(new Set(accepted)) : ['Bank Transfer'],
+    bankTransferDetails: mergedBank,
     socialLinks,
     heroProductIds,
     metaShop: {

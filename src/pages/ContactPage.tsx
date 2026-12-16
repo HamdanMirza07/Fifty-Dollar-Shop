@@ -18,7 +18,7 @@ const FAQS = [
   {
     question: 'What payment methods and return guarantees do you offer?',
     answer:
-      'We accept all major cards and digital wallets via Stripe Checkout, as well as Wise / NayaPay transfers. Every purchase includes a 30-day home trial and a 24-month craftsmanship warranty.',
+      'We accept Direct Bank Transfer (WISE) payments. Every purchase includes a 30-day home trial.',
   },
   {
     question: 'Do you handle custom corporate or team gifting orders?',
@@ -76,7 +76,7 @@ export function ContactPage() {
     <PageTransition>
       <SeoHead
         title="Contact Us & Customer Care – Fifty Dollar Shop"
-        description="Contact Fifty Dollar Shop for order assistance, warranty claims, or corporate gifting inquiries. Fast human studio support within 4 business hours."
+        description="Contact Fifty Dollar Shop for order assistance, return inquiries, or corporate gifting inquiries. Fast human studio support within 4 business hours."
         keywords={[
           'Contact Fifty Dollar Shop',
           'Fifty Dollar Shop support',
@@ -96,7 +96,7 @@ export function ContactPage() {
             Contact Fifty Dollar Shop
           </h1>
           <p className="mt-3 text-base leading-relaxed text-slate-600">
-            Questions about sizing, order tracking, warranty coverage, or bulk studio gifting? Reach our team directly—no automated chatbots.
+            Questions about sizing, order tracking, or bulk studio gifting? Reach our team directly—no automated chatbots.
           </p>
         </div>
 
@@ -194,7 +194,7 @@ export function ContactPage() {
                           <option value="Order Support">Order Support</option>
                           <option value="Product Specifications">Product Specifications</option>
                           <option value="Corporate & Bulk Gifting">Corporate &amp; Bulk Gifting</option>
-                          <option value="Warranty & Returns">Warranty &amp; Returns</option>
+                          <option value="Returns & Exchanges">Returns &amp; Exchanges</option>
                           <option value="Press & Partnerships">Press &amp; Partnerships</option>
                         </select>
                       </div>

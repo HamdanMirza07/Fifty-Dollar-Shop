@@ -6,7 +6,6 @@ const SECTIONS: PolicySectionLink[] = [
   { id: 'acceptance', title: 'Acceptance of Terms' },
   { id: 'flat-pricing', title: 'The $50.00 Flat Pricing Rule' },
   { id: 'orders-dispatch', title: 'Orders, Payments & Dispatch' },
-  { id: 'warranty-returns', title: '30-Day Trial & 24-Month Warranty' },
   { id: 'intellectual-property', title: 'Intellectual Property & Content' },
   { id: 'liability-law', title: 'Limitation of Liability & Governing Law' },
 ];
@@ -16,10 +15,10 @@ export function TermsPage() {
     <PolicyLayout
       title="Terms & Conditions"
       eyebrow="Storefront Agreement · Fifty Dollar Shop"
-      subtitle="Clear, plain-language terms governing your use of the Fifty Dollar Shop storefront, $50.00 flat pricing, payments, shipping, and studio hardware coverage."
+      subtitle="Clear, plain-language terms governing your use of the Fifty Dollar Shop storefront, $50.00 flat pricing, payments, and shipping."
       effectiveDate="December 1, 2026"
       canonicalPath="/terms-and-conditions"
-      seoDescription="Review the Terms and Conditions for Fifty Dollar Shop including $50 flat pricing, express shipping thresholds, Stripe and Wise / NayaPay payments, and 24-month warranty coverage."
+      seoDescription="Review the Terms and Conditions for Fifty Dollar Shop including $50 flat pricing, express shipping thresholds, and Direct Bank Transfer payments."
       sections={SECTIONS}
     >
       {/* Quick Terms Summary Cards */}
@@ -31,15 +30,6 @@ export function TermsPage() {
           </h3>
           <p className="mt-1 text-xs leading-relaxed text-slate-600">
             Every core product release is priced at $50.00 flat with zero hidden markups.
-          </p>
-        </div>
-        <div className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-2xs">
-          <Award className="h-5 w-5 text-[#0047B3]" />
-          <h3 className="mt-3 font-display text-sm font-bold text-slate-950">
-            24-Month Coverage
-          </h3>
-          <p className="mt-1 text-xs leading-relaxed text-slate-600">
-            Every mechanical, acoustic, leather, ceramic, and lighting release includes 2-year warranty.
           </p>
         </div>
         <div className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-2xs">
@@ -91,18 +81,18 @@ export function TermsPage() {
             03. Orders, Payments &amp; Dispatch
           </h2>
           <ul className="mt-3 list-disc space-y-2 pl-5 text-sm leading-relaxed text-slate-600">
-            <li>We accept major credit/debit cards and digital wallets via Stripe Checkout as well as direct Wise / NayaPay transfers.</li>
+            <li>We accept Direct Bank Transfer (WISE) payments verified directly on checkout.</li>
             <li>In-stock releases dispatch within 24 business hours. Limited-run drops are allocated on a first-completed-order basis.</li>
             <li>We reserve the right to cancel or refund orders flagged for automated bot bulk-buying, mismatched fraud checks, or obvious pricing/system errors.</li>
           </ul>
         </section>
 
-        <section id="warranty-returns" className="scroll-mt-28 border-t border-slate-100 pt-7">
+        <section id="returns" className="scroll-mt-28 border-t border-slate-100 pt-7">
           <h2 className="font-display text-xl font-bold text-slate-950">
-            04. 30-Day Trial &amp; 24-Month Warranty
+            04. 30-Day Easy Returns
           </h2>
           <p className="mt-3 text-sm leading-relaxed text-slate-600">
-            Every object may be returned within 30 calendar days of delivery in clean, original condition with packaging for a full $50.00 per-item refund with zero restocking fees. Additionally, every hardware object carries a 24-month studio warranty covering manufacturing defects, watch movements, wireless drivers, hardware clasps, and LED arrays. Normal cosmetic patina or accidental breakage is excluded. See full terms on our{' '}
+            Every object may be returned within 30 calendar days of delivery in clean, original condition with packaging for a full $50.00 per-item refund with zero restocking fees. See full terms on our{' '}
             <Link to="/shipping-and-returns" className="font-semibold text-[#0047B3] hover:underline">
               Shipping &amp; Returns
             </Link>{' '}
