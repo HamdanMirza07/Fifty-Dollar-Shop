@@ -11,18 +11,18 @@ import { sanitizeSafeClientUrl } from '../utils/wooMapper';
 
 export function Footer() {
   const { currency, setCurrency, formatPrice } = useCart();
-  const { categories, products, storeSettings, getCategoryPath } = useStore();
+  const { categories, storeSettings, getCategoryPath } = useStore();
 
   const footerHighlights = [
     {
       index: '01',
       label: `${formatPrice(50)} Flat Standard`,
-      detail: 'Every piece, every category',
+      detail: 'Every item, every category',
     },
     {
       index: '02',
-      label: 'Direct Workshop Craft',
-      detail: 'Zero middleman retail markups',
+      label: 'Curated Seasonal & Home',
+      detail: 'Direct value with zero markups',
     },
     {
       index: '03',
@@ -30,8 +30,6 @@ export function Footer() {
       detail: 'Encrypted Stripe Card Checkout',
     },
   ];
-
-  const featuredFooterProducts = products.slice(0, 2);
 
   const activeFooterSocials = (
     [
@@ -127,7 +125,7 @@ export function Footer() {
             </Link>
 
             <p className="mt-4 max-w-sm text-sm font-semibold leading-relaxed text-[#0047B3]/90">
-              Curated timepieces, hybrid ANC audio, French parfum, vitrified stoneware, leather carry, and cordless lighting—engineered directly with workshops and priced strictly at {formatPrice(50)}.
+              Curated gifts, cozy home upgrades, heated winter wear, smart wellness gadgets, and festive seasonal decor—every item priced strictly at {formatPrice(50)} flat.
             </p>
 
             <div className="mt-5 space-y-2.5 text-sm font-bold text-[#0047B3]">
@@ -268,26 +266,18 @@ export function Footer() {
                 </Link>
               </li>
               <li>
-                <Link
-                  to="/shop?saved=1"
-                  className="text-[#0047B3] transition-colors hover:text-[#EA580C]"
-                >
-                  Saved Wishlist
+                <Link to="/shipping-and-returns" className="text-[#0047B3] transition-colors hover:text-[#EA580C]">
+                  Shipping &amp; Returns
                 </Link>
               </li>
-              {featuredFooterProducts.map((item) => (
-                <li key={item.id}>
-                  <Link
-                    to={`/product/${item.slug}`}
-                    className="block truncate text-[#0047B3] transition-colors hover:text-[#EA580C]"
-                  >
-                    {item.name}
-                  </Link>
-                </li>
-              ))}
+              <li>
+                <Link to="/contact" className="text-[#0047B3] transition-colors hover:text-[#EA580C]">
+                  Contact Support
+                </Link>
+              </li>
               <li>
                 <Link to="/blogs" className="text-[#0047B3] transition-colors hover:text-[#EA580C]">
-                  Studio Blogs
+                  Store Journal
                 </Link>
               </li>
             </ul>

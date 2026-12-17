@@ -189,7 +189,7 @@ export function ShopCatalogCard({
           <p className="truncate text-[11px] font-semibold uppercase tracking-wider text-[#0052CC]">
             {categoryLabel}
           </p>
-          <h3 className="mt-1 line-clamp-2 font-display text-sm font-bold leading-snug text-slate-950">
+          <h3 className="mt-1 font-display text-sm font-bold leading-snug text-slate-950">
             <Link
               to={`/product/${product.slug}`}
               className="transition-colors hover:text-[#0052CC]"

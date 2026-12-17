@@ -366,15 +366,24 @@ export function sanitizeStoreSettings(
     const baseItem = base.socialLinks[platform] ?? DEFAULT_SOCIAL_LINKS[platform];
     if (incoming && typeof incoming === 'object') {
       const obj = incoming as Record<string, unknown>;
+      let cleanUrl =
+        typeof obj.url === 'string'
+          ? sanitizeExternalHttpUrl(obj.url)
+          : baseItem.url;
+      let cleanHandle =
+        typeof obj.handle === 'string' && sanitizeText(obj.handle, 60)
+          ? sanitizeText(obj.handle, 60)
+          : baseItem.handle;
+      if (
+        platform === 'instagram' &&
+        /^https?:\/\/(www\.)?instagram\.com\/fiftydollarshop\/?(\?.*)?$/i.test(cleanUrl)
+      ) {
+        cleanUrl = 'https://www.instagram.com/fiftydollarshop1/';
+        cleanHandle = '@fiftydollarshop1';
+      }
       socialLinks[platform] = {
-        url:
-          typeof obj.url === 'string'
-            ? sanitizeExternalHttpUrl(obj.url)
-            : baseItem.url,
-        handle:
-          typeof obj.handle === 'string' && sanitizeText(obj.handle, 60)
-            ? sanitizeText(obj.handle, 60)
-            : baseItem.handle,
+        url: cleanUrl,
+        handle: cleanHandle,
         followers:
           typeof obj.followers === 'string' && sanitizeText(obj.followers, 40)
             ? sanitizeText(obj.followers, 40)
@@ -687,8 +696,11 @@ function sanitizeProductRecord(raw: unknown, fallbackId?: string): Product | nul
     colorHex: sanitizeText(obj.colorHex ?? '#021B4D', 20) || '#021B4D',
     price,
     compareAtPrice,
-    rating: Number.isFinite(Number(obj.rating)) ? Math.min(5, Math.max(1, Number(obj.rating))) : 4.9,
-    reviewCount: Number.isFinite(Number(obj.reviewCount)) ? Math.max(0, Math.round(Number(obj.reviewCount))) : 12,
+    reviewCount: Number.isFinite(Number(obj.reviewCount)) ? Math.max(0, Math.round(Number(obj.reviewCount))) : 0,
+    rating:
+      Number.isFinite(Number(obj.reviewCount)) && Number(obj.reviewCount) > 0 && Number.isFinite(Number(obj.rating))
+        ? Math.min(5, Math.max(1, Number(obj.rating)))
+        : 0,
     statusLabel,
     image,
     galleryImages,

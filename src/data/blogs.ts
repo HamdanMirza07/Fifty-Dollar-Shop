@@ -19,83 +19,85 @@ export interface BlogPost {
 export const SEED_BLOGS: BlogPost[] = [
   {
     id: 'blog-01',
-    slug: 'why-every-studio-object-costs-fifty-dollars',
-    title: 'Inside the Fifty Dollar Standard: Engineering $180 Craft at $50 Flat',
+    slug: 'fifty-dollar-holiday-and-new-year-gift-guide',
+    title: '50-Dollar Gift Guide: Thoughtful Holiday & New Year Favorites at $50 Flat',
     excerpt:
-      'How removing wholesale markups, distributor tiers, and seasonal markdowns lets us pair 316L marine steel, French oils, and full-grain hides at one honest price.',
-    content: `Most retail objects cost three to four times their workshop production cost by the time they reach a storefront shelf. Distributor margins, boutique lease overhead, and seasonal clearance buffers force brands to inflate everyday essentials.
+      'From cozy chunky-knit throws and LED Christmas villages to heated winter gear and boxed gift sets, every find ships at one simple $50 price.',
+    content: `Holiday shopping gets complicated fast when prices swing across dozens of tiers. At Fifty Dollar Shop, every gift across seasonal decor, cozy home textiles, and everyday wellness gear stays priced strictly at $50.00 flat.
 
-## Direct Workshop Commissioning
+## Seasonal Home & Festive Picks
 
-At Fifty Dollar Shop, every release begins on the factory floor. Whether we are milling 316L brushed stainless steel watch cases or compounding 22% Eau de Parfum in small batches, we book dedicated production runs directly with partner studios.
+Create a warm holiday centerpiece with our Wooden House Christmas Advent Calendar, 9 ft Lighted Norfolk Pine Garland, or Flocked Christmas Tree Village Set. Each piece delivers lasting seasonal charm without boutique price inflation.
 
-## Materials Without Compromise
+## Thoughtful Gifts Ready to Wrap
 
-Instead of trimming material weight to hit a price point, we standardize packaging, keep a focused capsule catalog, and pass every dollar of wholesale savings directly into sapphire-coated lenses, Miyota quartz movements, and solid brass hardware.
+Looking for practical gifts anyone will use all winter? Pair our Women's Smart Heated Vest or Rechargeable Heated Socks with a Plush Faux Rabbit Fur Throw Blanket—two items automatically unlock free express US shipping at $100+.
 
-Every piece across all studio disciplines carries the same transparent flat price and a 30-day easy return window.`,
-    category: 'Design Craft',
-    author: 'Hamdan Mirza',
-    publishedAt: 'Dec 02, 2026',
+Every order includes transparent pricing, fast dispatch, and a 30-day return window.`,
+    category: 'Gift Guides',
+    author: 'Fifty Dollar Shop Editorial',
+    publishedAt: 'Dec 12, 2026',
     readTime: '4 min read',
-    coverImage: '/src/assets/images/product_chrono_watch_1796252227508.jpg',
-    imageAlt: 'Sovereign 40mm Sunray Watch resting on travertine stone',
-    tags: ['Studio Standard', 'Timepieces', 'Craftsmanship'],
+    coverImage:
+      'https://glassy-cornflowerblue-meerkat-95.hostingersite.com/wp-content/uploads/2026/12/ab754a5f-2171-4255-9e3d-64ed39e20810.jpg',
+    imageAlt: 'Merry Christmas gift collection and seasonal decor priced at $50 flat',
+    tags: ['Holiday Gifts', 'Christmas Decor', 'Gift Guide', '$50 Flat'],
     featured: true,
   },
   {
     id: 'blog-02',
-    slug: 'the-anatomy-of-22-percent-extrait-fragrance',
-    title: 'The Anatomy of a 22% Eau de Parfum: Smoked Labdanum & Cedar',
+    slug: 'cozy-home-and-seasonal-hosting-for-fifty-dollars',
+    title: 'Cozy Home Upgrades: Throws, Ceramic Dinnerware & Festive Lighting Under $50',
     excerpt:
-      'Understanding fragrance oil concentration, maceration timelines, and why heavy smoked glass protects botanical warmth all day.',
-    content: `Department store fragrances often dilute aromatic oils down to 10–12% while spending the majority of their budget on celebrity licensing and ornate outer cartons.
+      'Upgrade your living room and holiday table with soft faux fur blankets, embossed 16-piece ceramic sets, and flameless remote candles.',
+    content: `Refreshing your home for winter gatherings does not require splurging across high-end home boutiques. Our Home & Seasonal collection brings statement textures and table-ready pieces together at a single $50 rate.
 
-## Concentration Matters
+## Soft Layers for Bedroom & Sofa
 
-Formulated at a rich 22% concentration, our Amber Nocturne blend opens with cracked black cardamom and settles steadily over 10+ hours into smoked labdanum resin and dry Atlas cedarwood.
+Our Handmade Chunky Chenille Knit Blanket and Plush Faux Rabbit Fur Throw add instant warmth to sofas, reading chairs, and guest beds—offered in generous sizes and neutral seasonal tones.
 
-## Bottled for Longevity
+## Warm Ambience for Dinner Hosting
 
-We bottle exclusively in thick smoked UV-shielding glass topped with a turned solid brass magnetic cap—keeping light degradation out and aromatic warmth intact from morning commute to late evening.`,
-    category: 'Materials',
-    author: 'Nadia Patel',
-    publishedAt: 'Nov 24, 2026',
+Set an effortless winter table with Embossed Ceramic Dinnerware Sets, Decorative Home Pillow Covers, and Remote-Controlled Flameless LED Candles for soft, worry-free evening glow.`,
+    category: 'Home & Living',
+    author: 'Fifty Dollar Shop Editorial',
+    publishedAt: 'Dec 08, 2026',
     readTime: '3 min read',
-    coverImage: '/src/assets/images/product_amber_fragrance_1796252227791.jpg',
-    imageAlt: 'Amber Nocturne 22% Eau de Parfum bottle in smoked glass',
-    tags: ['Fragrance', 'Botanicals', 'Ingredients'],
+    coverImage:
+      'https://glassy-cornflowerblue-meerkat-95.hostingersite.com/wp-content/uploads/2026/12/ed15-aedf-45b8-94da-216e817be96b.jpg',
+    imageAlt: 'Plush throw blankets and cozy seasonal home decor from Fifty Dollar Shop',
+    tags: ['Home Decor', 'Throw Blankets', 'Hosting'],
     featured: false,
   },
   {
     id: 'blog-03',
-    slug: 'morning-pour-over-rituals-in-vitrified-stoneware',
-    title: 'Morning Rituals: Why 1,280°C Vitrified Stoneware Brews Cleaner Coffee',
+    slug: 'everyday-wellness-and-smart-gadgets-2027',
+    title: 'Smart Daily Upgrades for 2027: Wellness, Audio & Self-Care Essentials',
     excerpt:
-      'Thermal stability during extraction changes sweetness and clarity in your cup. Here is why high-fired ceramic beats thin glass.',
-    content: `Temperature drops during a three-minute pour-over extraction quickly turn bright single-origin coffee sour or flat. Thin glass servers radiate heat within seconds of contact.
+      'Start the new year with bone conduction headphones, hot-cold therapy massage guns, silk pillowcases, and portable coffee sets—all $50 each.',
+    content: `Whether you are refreshing your daily routine for New Year 2027 or picking up a practical self-care gift, small upgrades make a noticeable difference every day.
 
-## High-Fired Thermal Mass
+## Active & Recovery Favorites
 
-Kiln-fired at 1,280°C, our vitrified stoneware carafe maintains steady thermal equilibrium from initial bloom to final pour—delivering repeatable sweetness without metallic aftertaste.
+Choose waterproof Bluetooth 5.4 bone conduction headphones for workouts, a Professional Hot-Cold Therapy Massage Gun for post-gym recovery, or a Mini Portable EMS Neck Massager for desk breaks.
 
-## Paired With American Walnut
+## Morning & Evening Comfort
 
-A removable oiled black walnut collar keeps your hand cool while pouring, and detaches cleanly in seconds when rinsing the stoneware body.`,
-    category: 'Studio Notes',
-    author: 'Daniel Park',
-    publishedAt: 'Nov 16, 2026',
+Wind down better with a 22 Momme Mulberry Silk Pillowcase Set or brew fresh pour-over coffee anywhere with our 10-Piece Portable Coffee Gift Set—every item strictly $50 flat with free shipping when you grab two or more.`,
+    category: 'New Year 2027',
+    author: 'Fifty Dollar Shop Editorial',
+    publishedAt: 'Dec 02, 2026',
     readTime: '3 min read',
-    coverImage: '/src/assets/images/product_ceramic_carafe_1796252228036.jpg',
-    imageAlt: 'Kanso Stoneware Pour-Over Carafe on warm stone',
-    tags: ['Home & Coffee', 'Stoneware', 'Brew Guide'],
+    coverImage:
+      'https://glassy-cornflowerblue-meerkat-95.hostingersite.com/wp-content/uploads/2026/12/9ff11e22-2709-44dc-8a69-bbda6f620c9c.jpg',
+    imageAlt: 'Wireless bone conduction headphones and wellness essentials for 2027',
+    tags: ['New Year 2027', 'Wellness', 'Tech Gifts'],
     featured: false,
   },
 ];
 
 export const SAMPLE_BLOG_CSV = `title,slug,category,author,publishedAt,readTime,excerpt,content,coverImage,tags,featured
-"Curated $50 Gift Pairing Guide for 2027","curated-gift-pairing-guide-2027","Gift Guides","Studio Editorial","Dec 08, 2026","4 min read","Thoughtful two-piece combinations engineered to look cohesive on any desk, wrist, or nightstand.","Pairing two everyday studio objects creates an instant heirloom gift set at $100 flat.\n\n## The Architect Desk Pairing\n\nCombine the Atelier Machined Brass Fountain Pen with the Meridian Cordless Brass Table Lamp for warm, glare-free focus.\n\n## The Everyday Carry Set\n\nMatch the Sovereign 40mm Sunray Watch with the Matte Navy Insulated Travel Flask for effortless daily travel.","product_brass_desk_pen_1796430514065.jpg","Gift Guides, Brass, Curated Sets","true"
-"Choosing Polarized Acetate & Titanium Eyewear","choosing-polarized-acetate-eyewear","Materials","Tariq Mahmood","Dec 05, 2026","3 min read","Why cured cellulose acetate and beta-titanium temples outlast injection-molded frames.","Not all sunglasses hold their bridge alignment after a summer of travel.\n\n## Cured Acetate vs Plastic\n\nOur 8mm Japanese cellulose acetate is tumbled for 72 hours so color depth runs cleanly through the frame rather than flaking off.","product_acetate_eyewear_1796430514437.jpg","Eyewear, Titanium, Optics","false"
+"Winter Warmth Trio: Heated Vests, Socks & Fleece Throws","winter-warmth-trio-fifty-dollars","Seasonal Finds","Fifty Dollar Shop Editorial","Dec 14, 2026","3 min read","Stay warm all season with smart heated outerwear, battery-powered socks, and ultra-soft fleece throws priced at $50 flat.","Cold mornings call for practical comfort without bulky retail markups.\n\n## Layer With Heated Apparel\n\nPair the Women's Smart Heated Vest with our Rechargeable Heated Socks for outdoor commutes and winter travel.\n\n## Add Soft Living Room Warmth\n\nFinish with a Plush Faux Rabbit Fur Throw Blanket and unlock free express shipping at $100+.","https://glassy-cornflowerblue-meerkat-95.hostingersite.com/wp-content/uploads/2026/12/e79d9075-a37e-4ade-8002-ecf38def0dea.jpg","Winter, Heated Gear, $50 Flat","true"
 `;
 
 export function normalizeImageFileName(pathOrName: string): string {

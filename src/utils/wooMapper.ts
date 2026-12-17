@@ -195,8 +195,181 @@ function extractAttrOptions(attr: WcProductAttributeRaw): string[] {
   return Array.from(new Set(rawList.map((v) => v.trim()).filter(Boolean)));
 }
 
+function cleanProductTitle(rawTitle: string, wooId?: number): string {
+  const byWooId: Record<number, string> = {
+    1911: 'Wireless Bone Conduction Headphones (IP68 Waterproof)',
+    1868: 'Women’s Smart Heated Vest',
+    1858: 'Handheld Filtered Shower Head with Pressure Booster',
+    1828: 'LED Neck Light Therapy Device',
+    1760: 'Rechargeable Electric Heated Socks (3-Level Temp)',
+    1749: 'Portable Wireless Electric Juicer Cup (400ml)',
+    1736: 'Mini Portable EMS Heated Neck Massager',
+    1683: 'Diamond-Encrusted Evening Clutch & Crossbody Bag',
+    1674: 'Women’s Black Sequin Velvet Mini Dress',
+    1657: 'Men’s Leather Wallet, Belt & Sunglasses Gift Set',
+    1613: 'Men’s Electric Hair Clipper',
+    1562: 'Plush Faux Rabbit Fur Warm Throw Blanket',
+    1479: 'Flower Tea Gift Box – Artisan Herbal Tea Set',
+    1456: '10-Piece Pour-Over Coffee Set with Manual Grinder',
+    1302: 'Soft Bubble Fleece Faux Fur Throw Blanket',
+    1085: 'Handmade Chunky Chenille Knit Throw Blanket',
+    984: 'Personalized Nativity Advent Calendar Blind Box',
+    950: 'Wooden Folding House Advent Calendar with LED Lights',
+    858: 'Christmas Santa Coat & Festive Suit Set',
+    734: 'Red Knitted Alphabet Christmas Stocking',
+    677: 'Family Matching Christmas Pajamas Set',
+    633: '9 ft Lighted Norfolk Pine Christmas Garland',
+    576: 'Flameless LED Candle Lights with Remote Control',
+    517: 'Christmas Village Snowscape Town Figurines',
+  };
+
+  if (typeof wooId === 'number' && byWooId[wooId]) {
+    return byWooId[wooId];
+  }
+
+  let title = decodeHtmlEntities(rawTitle)
+    .replace(/^(amazon|cross-border\s*hot-selling(\s*202\d)?|hot-selling(\s*202\d)?)\s+/i, '')
+    .replace(/,\s*Fashionable\s+Dress.*$/i, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  if (!title) return rawTitle;
+
+  // Fix all-lowercase or lowercase-started titles
+  if (/^[a-z]/.test(title) || title === title.toLowerCase()) {
+    title = title.replace(/\b([a-z])([a-z']*)/g, (_m, first: string, rest: string) =>
+      `${first.toUpperCase()}${rest}`
+    );
+  }
+
+  return title;
+}
+
+function isInternalCodeOption(val: string): boolean {
+  return /^(0674|[A-Z]{2,}\d{3,})$/i.test(val.trim());
+}
+
+function cleanVariantOptionValue(rawVal: string): string {
+  let val = decodeHtmlEntities(rawVal).replace(/\s+/g, ' ').trim();
+  if (!val) return '';
+
+  // Specific dirty supplier strings
+  val = val
+    .replace(/^usb cable$/i, 'USB Cable')
+    .replace(/^1m usb cable$/i, '1m USB Cable')
+    .replace(/^neck led with packaging$/i, 'With Gift Box')
+    .replace(/^neck led without packaging$/i, 'Standard Pack')
+    .replace(/^9\s*zone heating\s+blue$/i, 'Blue (9-Zone Heated)')
+    .replace(/^zone\s*9\s*heating\s+black$/i, 'Black (9-Zone Heated)')
+    .replace(/^(orange|pink)\s+single\s+socks$/i, (_m, c: string) => `${c[0].toUpperCase()}${c.slice(1).toLowerCase()} (Socks Only)`)
+    .replace(
+      /^(orange|pink)\s*(\d{3,4})\s*mah\s*battery$/i,
+      (_m, c: string, cap: string) =>
+        `${c[0].toUpperCase()}${c.slice(1).toLowerCase()} (${cap}mAh Battery)`
+    )
+    .replace(
+      /^(orange|pink)\s*app\s*(\d{3,4})\s*mah\s*battery$/i,
+      (_m, c: string, cap: string) =>
+        `${c[0].toUpperCase()}${c.slice(1).toLowerCase()} (${cap}mAh App Battery)`
+    )
+    .replace(/\bMother['’]?s\s+Day\b/gi, "Mother's Day")
+    .replace(/\bNurses\s+Day\b/gi, "Nurse's Day")
+    .replace(/^white heat$/i, 'White (Heated)')
+    .replace(/^pink heat$/i, 'Pink (Heated)')
+    .replace(/^pink heat voice$/i, 'Pink (Heated + Voice)')
+    .replace(/^720\s+(high-spec|premium)\s+([a-z]+)$/i, (_m, _t: string, c: string) => `${c[0].toUpperCase()}${c.slice(1).toLowerCase()}`)
+    .replace(/^lcd touch model$/i, 'LCD Touch Model')
+    .replace(/^5pcs default$/i, '5-Piece Gift Set')
+    .replace(/^advent calendar christmas blind box$/i, '24-Day Surprise Box')
+    .replace(/^lotus root color$/i, 'Dusty Rose')
+    .replace(/^two trees$/i, '2-Piece Tree Set')
+    .replace(/^9ft light$/i, '9 ft (Pre-Lit)')
+    .replace(/^lmkswjy0*(\d+)$/i, (_m, num: string) => `Style ${num.padStart(2, '0')}`)
+    .replace(/^new arrival\s*(\d+)$/i, (_m, num: string) => `Festive Edition ${num}`)
+    .replace(/^E1-37cat claw$/i, 'Cat Claw')
+    .replace(/^E1-38snowflake$/i, 'Snowflake')
+    .replace(/^E1-\d+([A-Z])$/i, (_m, letter: string) => `Letter ${letter.toUpperCase()}`)
+    .replace(/^christmas town[-\s]*(\d+)$/i, (_m, n: string) => `Christmas Town ${n}`)
+    .replace(/^ten-piece set-hand punch basic gift box$/i, '10-Piece Basic Set')
+    .replace(/^ten-piece set-hand tasting gift box$/i, '10-Piece Tasting Set')
+    .replace(/^ten-piece set-hand gift box$/i, '10-Piece Gift Box')
+    .replace(/^ten-piece set-hand punch player gift box$/i, '10-Piece Enthusiast Set')
+    .replace(/^ten-piece set-hand brewing master gift box$/i, '10-Piece Master Set')
+    .replace(/^English Manual$/i, 'Standard Edition')
+    .replace(/^(Mom|Dad)\s+(xs|s|m|l|xl|2xl|3xl|xxl)$/i, (_m, p: string, sz: string) => `${p[0].toUpperCase()}${p.slice(1).toLowerCase()} ${sz.toUpperCase()}`)
+    .replace(/^Children\s+(\d+)$/i, (_m, age: string) => `Kids ${age}`)
+    .replace(/^Baby\s+(\d+)$/i, (_m, mo: string) => `Baby ${mo}M`)
+    .replace(/([a-z])(Square|Rectangular)\b/g, '$1 $2')
+    .replace(/\bCreamSquare\b/g, 'Cream · Square')
+    .replace(/\bBloRectangular\b/g, 'Block · Rectangular');
+
+  if (/^[a-z]/.test(val)) {
+    val = val.charAt(0).toUpperCase() + val.slice(1);
+  }
+  return val;
+}
+
+function cleanAttributeGroupInfo(
+  rawLabel: string,
+  cleanedOptions: string[]
+): { label: string; isColor: boolean; skipDisplay?: boolean } {
+  const trimmed = decodeHtmlEntities(rawLabel).replace(/\s+/g, ' ').trim();
+  if (cleanedOptions.length === 1 && isInternalCodeOption(cleanedOptions[0])) {
+    return { label: trimmed, isColor: false, skipDisplay: true };
+  }
+
+  const lower = trimmed.toLowerCase();
+  const joined = cleanedOptions.join(' ').toLowerCase();
+
+  // Fix "Length" used for plug adapters
+  if (lower === 'length' && /plug|usb/i.test(joined)) {
+    return { label: 'Plug Type', isColor: false };
+  }
+
+  // Fix generic dimensions / height groups
+  if (lower === 'suitable for height') return { label: 'Size', isColor: false };
+  if (lower === 'dimensions and specifications') return { label: 'Size', isColor: false };
+  if (lower === 'flower pattern') return { label: 'Pattern', isColor: false };
+  if (lower === 'style') return { label: 'Style', isColor: false };
+  if (/^(packaging|product)\s+specifications$/i.test(lower)) {
+    return { label: 'Edition', isColor: false };
+  }
+
+  // Fix mislabeled "Color" / "Color classification" holding non-color values (e.g., "Color: Usb cable")
+  if (/colou?r/i.test(lower)) {
+    if (/usb cable|plug/i.test(joined) && cleanedOptions.every((o) => /usb|cable|plug/i.test(o))) {
+      return { label: 'Power / Cable', isColor: false };
+    }
+    if (/english manual|standard edition/i.test(joined)) {
+      return { label: 'Edition', isColor: false };
+    }
+    if (
+      /eye device|gift box|gift set|2-piece tree set|10-piece|two trees|surprise box|christmas town|cat claw|letter a|style 01/i.test(
+        joined
+      )
+    ) {
+      return { label: /style 01/i.test(joined) ? 'Style' : 'Edition', isColor: false };
+    }
+    if (/lcd touch model/i.test(joined)) {
+      return { label: 'Edition', isColor: false };
+    }
+    if (/snow globe|projector|ripple/i.test(joined)) {
+      return { label: 'Projection Style', isColor: false };
+    }
+    return { label: 'Color', isColor: true };
+  }
+
+  if (/^specifications?$/i.test(lower)) {
+    if (/plug|usb/i.test(joined)) return { label: 'Plug Type', isColor: false };
+    if (/candle|9 ft/i.test(joined)) return { label: 'Set / Size', isColor: false };
+    return { label: 'Edition', isColor: false };
+  }
+
+  return { label: trimmed, isColor: false };
+}
+
 export function mapWooProduct(raw: WcProductRaw): Product {
-  const name = decodeHtmlEntities((raw.name ?? '').trim()) || `Product #${raw.id}`;
+  const name = cleanProductTitle(raw.name ?? '', raw.id) || `Product #${raw.id}`;
   const slug = (raw.slug ?? '').trim() || `product-${raw.id}`;
   const sku = (raw.sku ?? '').trim() || `WC-${raw.id}`;
 
@@ -224,7 +397,7 @@ export function mapWooProduct(raw: WcProductRaw): Product {
   const shortDesc = stripHtmlCleanly(raw.short_description);
   const fullDesc = stripHtmlCleanly(raw.description);
   const description =
-    fullDesc || shortDesc || `${name} — Studio curated edition priced at $50.00 flat.`;
+    fullDesc || shortDesc || `${name} — Priced at $50.00 flat.`;
   const tagline =
     shortDesc ||
     (description.length > 130 ? `${description.slice(0, 127).trim()}...` : description);
@@ -240,10 +413,11 @@ export function mapWooProduct(raw: WcProductRaw): Product {
       ? parsedRegular
       : WOO_FLAT_PRICE_USD;
 
-  const avgRating = Number(raw.average_rating);
-  const rating = Number.isFinite(avgRating) && avgRating > 0 ? avgRating : 5.0;
   const rawReviews = raw.rating_count ?? raw.review_count ?? 0;
   const reviewCount = Number.isFinite(rawReviews) && rawReviews > 0 ? rawReviews : 0;
+  const avgRating = Number(raw.average_rating);
+  const rating =
+    reviewCount > 0 && Number.isFinite(avgRating) && avgRating > 0 ? avgRating : 0;
 
   const tags = (Array.isArray(raw.tags) ? raw.tags : [])
     .map((t) => decodeHtmlEntities((t.name ?? '').trim()))
@@ -256,7 +430,7 @@ export function mapWooProduct(raw: WcProductRaw): Product {
     (typeof raw.low_stock_remaining === 'number' && raw.low_stock_remaining > 0);
 
   const specs: Array<{ label: string; value: string }> = [
-    { label: 'Studio Price', value: '$50.00 Flat' },
+    { label: 'Flat Price', value: '$50.00 Flat' },
     { label: 'Category', value: normalizedCategories.join(', ') },
     { label: 'SKU', value: sku },
     {
@@ -265,33 +439,50 @@ export function mapWooProduct(raw: WcProductRaw): Product {
     },
   ];
 
+  // Map raw attribute label/value -> cleaned label/value consistently across optionGroups & variants
+  const attrKeyRename = new Map<string, { label: string; isColor: boolean; skipDisplay?: boolean }>();
+  const attrValRename = new Map<string, Map<string, string>>();
   const allAttrGroups: ProductOptionGroup[] = [];
+
   if (Array.isArray(raw.attributes)) {
     for (const attr of raw.attributes) {
-      const label = decodeHtmlEntities((attr.name ?? '').trim());
-      const options = extractAttrOptions(attr);
-      if (label && options.length > 0) {
-        specs.push({ label, value: options.join(', ') });
-        allAttrGroups.push({
-          name: label,
-          options,
-          isColor: /colou?r/i.test(label) && !/classification/i.test(label)
-            ? true
-            : /colou?r/i.test(label),
-        });
-      }
+      const rawLabel = decodeHtmlEntities((attr.name ?? '').trim());
+      const rawOpts = extractAttrOptions(attr);
+      if (!rawLabel || rawOpts.length === 0) continue;
+
+      const cleanedOpts = rawOpts.map(cleanVariantOptionValue).filter(Boolean);
+      const uniqueCleanedOpts = Array.from(new Set(cleanedOpts));
+      const groupInfo = cleanAttributeGroupInfo(rawLabel, uniqueCleanedOpts);
+
+      const valMap = new Map<string, string>();
+      rawOpts.forEach((orig, idx) => {
+        valMap.set(orig.toLowerCase(), cleanedOpts[idx] ?? orig);
+      });
+
+      attrKeyRename.set(rawLabel.toLowerCase(), groupInfo);
+      attrValRename.set(rawLabel.toLowerCase(), valMap);
+
+      if (groupInfo.skipDisplay) continue;
+
+      specs.push({ label: groupInfo.label, value: uniqueCleanedOpts.join(', ') });
+      allAttrGroups.push({
+        name: groupInfo.label,
+        options: uniqueCleanedOpts,
+        isColor: groupInfo.isColor,
+      });
     }
   }
 
-  // Filter option groups: prioritize multi-option groups, but retain size/color single-option
-  // groups if that's the only option (e.g., Size: M, Color: Black)
+  // Retain multi-option groups plus single-option Size/Color/Plug/Edition groups
   const multiOptionGroups = allAttrGroups.filter((g) => g.options.length > 1);
   const optionGroups: ProductOptionGroup[] =
     multiOptionGroups.length > 0
       ? allAttrGroups.filter(
-          (g) => g.options.length > 1 || /^(size|colou?r)$/i.test(g.name)
+          (g) => g.options.length > 1 || /^(size|colou?r|plug type)$/i.test(g.name)
         )
-      : allAttrGroups.filter((g) => /^(size|colou?r|specification)/i.test(g.name));
+      : allAttrGroups.filter(
+          (g) => /^(size|colou?r|edition|power \/ cable|plug type|set)$/i.test(g.name)
+        );
 
   const variants: ProductVariant[] = [];
   const objectVariations = Array.isArray(raw.variations)
@@ -309,19 +500,33 @@ export function mapWooProduct(raw: WcProductRaw): Product {
 
       if (Array.isArray(v.attributes)) {
         for (const a of v.attributes) {
-          const aName = decodeHtmlEntities((a.name ?? '').trim());
-          const aVal = decodeHtmlEntities((a.value ?? '').trim());
-          if (aName && aVal) {
-            attrMap[aName] = aVal;
-            if (
-              optionGroups.some((g) => g.name.toLowerCase() === aName.toLowerCase()) ||
-              v.attributes.length <= 2
-            ) {
-              labelParts.push(aVal);
-            }
-            if (/colou?r/i.test(aName)) {
-              colorValue = aVal;
-            }
+          const rawAttrName = decodeHtmlEntities((a.name ?? '').trim());
+          const rawAttrVal = decodeHtmlEntities((a.value ?? '').trim());
+          if (!rawAttrName || !rawAttrVal) continue;
+
+          const groupMeta =
+            attrKeyRename.get(rawAttrName.toLowerCase()) ??
+            cleanAttributeGroupInfo(rawAttrName, [cleanVariantOptionValue(rawAttrVal)]);
+
+          if (groupMeta.skipDisplay || isInternalCodeOption(rawAttrVal)) {
+            continue;
+          }
+
+          const mappedVal =
+            attrValRename.get(rawAttrName.toLowerCase())?.get(rawAttrVal.toLowerCase()) ??
+            cleanVariantOptionValue(rawAttrVal);
+
+          if (!mappedVal || mappedVal === 'Standard Edition') continue;
+
+          attrMap[groupMeta.label] = mappedVal;
+          if (
+            optionGroups.some((g) => g.name.toLowerCase() === groupMeta.label.toLowerCase()) ||
+            v.attributes.length <= 2
+          ) {
+            labelParts.push(mappedVal);
+          }
+          if (groupMeta.isColor) {
+            colorValue = mappedVal;
           }
         }
       }
@@ -344,7 +549,6 @@ export function mapWooProduct(raw: WcProductRaw): Product {
       });
     }
   } else if (optionGroups.length > 0) {
-    // Build combinations from optionGroups when variations array isn't provided (e.g. wc/v3)
     let combos: Array<Record<string, string>> = [{}];
     for (const group of optionGroups) {
       const next: Array<Record<string, string>> = [];
@@ -382,7 +586,7 @@ export function mapWooProduct(raw: WcProductRaw): Product {
   if (variants.length === 0) {
     variants.push({
       id: 'standard',
-      name: 'Studio Standard',
+      name: 'Standard',
       swatchHex: '#0047B3',
       editionNote: primaryCategory,
     });
@@ -412,17 +616,17 @@ export function mapWooProduct(raw: WcProductRaw): Product {
     imageAlt,
     description,
     craftStory:
-      'Every edition in the Fifty Dollar Shop catalog is priced strictly at $50.00 flat, with free express shipping on orders over $100 (2+ items) and direct workshop sourcing.',
+      'Every product at Fifty Dollar Shop is priced strictly at $50.00 flat, with free express US shipping on orders $100+ (2+ items) and $8 flat under $100.',
     highlights: [
-      'Flat studio release price: $50.00',
+      'Flat price: $50.00',
       `Category: ${normalizedCategories.join(', ')}`,
-      `Direct verified release (SKU ${sku})`,
+      `SKU: ${sku}`,
     ],
     optionGroups: optionGroups.length > 0 ? optionGroups : undefined,
     variants,
     specs,
     careInstructions:
-      'Inspect care details enclosed with your shipment or contact studio support at support@fiftydollarshop.com.',
+      'Inspect product care instructions included in your package or contact support@fiftydollarshop.com.',
     shippingSummary: 'Free Express on $100+ (2+ items) · $8 flat under $100',
     seoTitle: `${name} ($50.00) – Fifty Dollar Shop`,
     seoDescription: tagline,
@@ -435,7 +639,7 @@ export function mapWooCategories(
   rawCategories: WcCategoryRaw[],
   mappedProducts: Product[]
 ): CategoryDefinition[] {
-  const orderedPriority = ['merry christmas', 'new year 2027', 'curated gifts'];
+  const orderedPriority = ['merry christmas', 'new year 2027', 'curated gifts', 'new arrivals'];
 
   const filtered = rawCategories.filter((cat) => {
     const cleanName = decodeHtmlEntities((cat.name ?? '').trim());
@@ -452,25 +656,48 @@ export function mapWooCategories(
     return (cat.count ?? 0) > 0 || matchingCount > 0;
   });
 
-  const mapped: CategoryDefinition[] = filtered.map((cat) => {
+  // Sort first so category image deduplication is deterministic across renders
+  const sortedRaw = [...filtered].sort((a, b) => {
+    const nameA = decodeHtmlEntities((a.name ?? '').trim()).toLowerCase();
+    const nameB = decodeHtmlEntities((b.name ?? '').trim()).toLowerCase();
+    const idxA = orderedPriority.indexOf(nameA);
+    const idxB = orderedPriority.indexOf(nameB);
+    if (idxA !== -1 && idxB !== -1) return idxA - idxB;
+    if (idxA !== -1) return -1;
+    if (idxB !== -1) return 1;
+    return (b.count ?? 0) - (a.count ?? 0);
+  });
+
+  const usedCategoryImages = new Set<string>();
+
+  return sortedRaw.map((cat) => {
     const cleanName = decodeHtmlEntities((cat.name ?? '').trim());
     const cleanSlug =
       (cat.slug ?? '').trim() || cleanName.toLowerCase().replace(/[^a-z0-9]+/g, '-');
-    const firstProductInCat = mappedProducts.find(
+    const matchingProducts = mappedProducts.filter(
       (p) =>
         p.categories?.some((c) => c.toLowerCase() === cleanName.toLowerCase()) ||
         p.categorySlugs?.includes(cleanSlug.toLowerCase())
     );
-    const liveCount = mappedProducts.filter(
-      (p) =>
-        p.categories?.some((c) => c.toLowerCase() === cleanName.toLowerCase()) ||
-        p.categorySlugs?.includes(cleanSlug.toLowerCase())
-    ).length;
+    const liveCount = matchingProducts.length;
 
-    const image = sanitizeImageUrl(cat.image?.src) || firstProductInCat?.image || '';
+    const explicitImg = sanitizeImageUrl(cat.image?.src);
+    let image = '';
+    if (explicitImg && !usedCategoryImages.has(explicitImg)) {
+      image = explicitImg;
+    } else {
+      const uniqueProduct = matchingProducts.find(
+        (p) => p.image && !usedCategoryImages.has(p.image)
+      );
+      image = uniqueProduct?.image || explicitImg || matchingProducts[0]?.image || '';
+    }
+    if (image) {
+      usedCategoryImages.add(image);
+    }
+
     const desc =
       stripHtmlCleanly(cat.description) ||
-      `Explore all ${cleanName} studio releases priced strictly at $50.00 flat.`;
+      `Explore all ${cleanName} favorites priced strictly at $50.00 flat.`;
 
     return {
       id: cleanName,
@@ -479,20 +706,11 @@ export function mapWooCategories(
       label: cleanName,
       image,
       shortNote: `${liveCount} ${liveCount === 1 ? 'Product' : 'Products'} · $50 Flat`,
-      headline: `${cleanName} — curated releases at $50 flat.`,
+      headline: `${cleanName} — curated finds at $50 flat.`,
       description: desc,
-      highlightSpec: `$50.00 Flat · ${liveCount} Live Releases`,
+      highlightSpec: `$50.00 Flat · ${liveCount} Available`,
       wooCount: liveCount,
     };
-  });
-
-  return mapped.sort((a, b) => {
-    const idxA = orderedPriority.indexOf(a.label.toLowerCase());
-    const idxB = orderedPriority.indexOf(b.label.toLowerCase());
-    if (idxA !== -1 && idxB !== -1) return idxA - idxB;
-    if (idxA !== -1) return -1;
-    if (idxB !== -1) return 1;
-    return (b.wooCount ?? 0) - (a.wooCount ?? 0);
   });
 }
 

@@ -308,7 +308,7 @@ export function ProductPage() {
             <div className="flex items-center gap-4">
               <div>
                 <p className="font-display text-sm font-bold text-[#021B4D] sm:text-base">
-                  Studio Fitting &amp; Spec View
+                  Product Gallery &amp; Details
                 </p>
                 <Link
                   to={`/shop?category=${encodeURIComponent(product.category)}`}
@@ -382,8 +382,8 @@ export function ProductPage() {
                     onClick={() =>
                       setStageMode((m) => (m === 'studio' ? 'blueprint' : 'studio'))
                     }
-                    aria-label="Toggle spec blueprint view"
-                    title={stageMode === 'studio' ? 'Spec Blueprint' : 'Studio View'}
+                    aria-label="Toggle product specifications view"
+                    title={stageMode === 'studio' ? 'Product Specifications' : 'Photo View'}
                     className={`flex h-9 w-9 items-center justify-center rounded-full border shadow-sm transition-colors ${
                       stageMode === 'blueprint'
                         ? 'border-[#0047B3] bg-[#0047B3] text-white'
@@ -680,12 +680,14 @@ export function ProductPage() {
               <div className="rounded-[22px] border border-slate-200/80 bg-white p-5 shadow-sm sm:p-6">
                 <div className="flex items-center justify-between gap-2">
                   <h2 className="font-display text-base font-bold text-[#021B4D]">
-                    Object Parameters
+                    Product Specifications
                   </h2>
-                  <span className="inline-flex items-center gap-1 font-mono text-xs font-semibold text-slate-600 tabular-nums">
-                    <Star className="h-3.5 w-3.5 fill-[#FFC20E] text-[#FFC20E]" />
-                    {product.rating.toFixed(1)} ({product.reviewCount})
-                  </span>
+                  {product.reviewCount > 0 && product.rating > 0 && (
+                    <span className="inline-flex items-center gap-1 font-mono text-xs font-semibold text-slate-600 tabular-nums">
+                      <Star className="h-3.5 w-3.5 fill-[#FFC20E] text-[#FFC20E]" />
+                      {product.rating.toFixed(1)} ({product.reviewCount})
+                    </span>
+                  )}
                 </div>
 
                 {/* 2-Column Pill Spec Cells */}
@@ -722,14 +724,14 @@ export function ProductPage() {
                       <Check className="h-4 w-4" />
                       <span>
                         {stageMode === 'blueprint'
-                          ? 'Blueprint Active — Tap for Photo View'
-                          : 'Specs Verified — Tap for Blueprint'}
+                          ? 'Specifications View — Switch to Photos'
+                          : 'Specifications Ready — View Spec Sheet'}
                       </span>
                     </>
                   ) : (
                     <>
                       <Layers className="h-4 w-4" />
-                      <span>Confirm Specs &amp; Inspect Blueprint</span>
+                      <span>View Product Specifications</span>
                     </>
                   )}
                 </button>

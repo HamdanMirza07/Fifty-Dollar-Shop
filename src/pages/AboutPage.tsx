@@ -109,7 +109,7 @@ export function AboutPage() {
       '@type': 'AboutPage',
       name: 'About Fifty Dollar Shop',
       description:
-        'Learn how Fifty Dollar Shop eliminates traditional retail markups to deliver 316L steel watches, ANC audio, fragrances, leather goods, stoneware, and lighting at $50 flat.',
+        'Learn how Fifty Dollar Shop simplifies online gifting by offering seasonal decor, cozy home textiles, wellness gear, and gift sets at one $50 flat price.',
     }),
     []
   );
@@ -398,13 +398,13 @@ export function AboutPage() {
             {[
               {
                 num: '01.',
-                title: 'Verified Material Benchmarks',
-                body: 'No hollow zinc alloys, split-grain leather, or brittle plastics. We specify 316L stainless steel, full-grain pebble cowhide, 1,280°C vitrified stoneware, and anodized aluminum.',
+                title: 'Carefully Vetted Selection',
+                body: 'From 22 momme mulberry silk pillowcases and embossed ceramic dinnerware to smart heated outerwear and waterproof audio, every release is selected for real daily usefulness.',
               },
               {
                 num: '02.',
-                title: 'Direct Foundry Commissioning',
-                body: 'We work directly with specialist workshops across watchmaking, acoustic tuning, perfumery, and ceramics—eliminating distributor margins that triple consumer pricing.',
+                title: 'Direct Studio Sourcing',
+                body: 'We source directly from vetted manufacturing partners across home decor, cozy textiles, seasonal gifting, and wellness gadgets—avoiding inflated retail price tiers.',
               },
               {
                 num: '03.',

@@ -131,7 +131,7 @@ export interface StoreOrder {
   wooOrderId?: number;
 }
 
-const BLOGS_KEY = 'fds_studio_blogs_v1';
+const BLOGS_KEY = 'fds_studio_blogs_v2';
 const SETTINGS_KEY = 'fds_store_settings_v3';
 const CATALOG_OVERRIDES_KEY = 'fds_catalog_overrides_v1';
 
@@ -139,8 +139,9 @@ const LEGACY_KEYS_TO_PURGE = [
   'fds_admin_password_v1',
   'fds_admin_session_v1',
   'fds_store_orders_v2',
-  'fds_account_email',
   'fds_store_settings_v2',
+  'fds_studio_blogs_v1',
+  'fds_account_email',
 ];
 
 export const DEFAULT_SOCIAL_LINKS: SocialLinksMap = {
@@ -359,21 +360,31 @@ function mergeSettingsSafely(
     : base.acceptedPaymentMethods;
 
   const acceptedFiltered = rawMethods.filter(
-    (m): m is PaymentMethodOption => m === 'Bank Transfer'
+    (m): m is PaymentMethodOption => m === 'Stripe'
   );
-  const accepted =
-    acceptedFiltered.length > 0 ? acceptedFiltered : (['Bank Transfer'] as PaymentMethodOption[]);
+  const accepted: PaymentMethodOption[] =
+    acceptedFiltered.length > 0 ? ['Stripe'] : ['Stripe'];
 
   const incomingSocials =
     incoming.socialLinks && typeof incoming.socialLinks === 'object'
       ? incoming.socialLinks
       : undefined;
 
+  const rawInstagram = {
+    ...base.socialLinks.instagram,
+    ...(incomingSocials?.instagram ?? {}),
+  };
+  if (
+    /^https?:\/\/(www\.)?instagram\.com\/fiftydollarshop\/?(\?.*)?$/i.test(
+      rawInstagram.url.trim()
+    )
+  ) {
+    rawInstagram.url = 'https://www.instagram.com/fiftydollarshop1/';
+    rawInstagram.handle = '@fiftydollarshop1';
+  }
+
   const socialLinks: SocialLinksMap = {
-    instagram: {
-      ...base.socialLinks.instagram,
-      ...(incomingSocials?.instagram ?? {}),
-    },
+    instagram: rawInstagram,
     facebook: {
       ...base.socialLinks.facebook,
       ...(incomingSocials?.facebook ?? {}),
@@ -409,7 +420,7 @@ function mergeSettingsSafely(
   return {
     ...base,
     ...incoming,
-    acceptedPaymentMethods: accepted.length > 0 ? Array.from(new Set(accepted)) : ['Bank Transfer'],
+    acceptedPaymentMethods: accepted,
     bankTransferDetails: mergedBank,
     socialLinks,
     heroProductIds,

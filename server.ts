@@ -47,6 +47,7 @@ import {
   syncLiveCatalogToMetaShop,
   verifyMetaCatalogConnection,
 } from './lib/metaCatalog.ts';
+import { buildSitemapXml } from './lib/sitemap.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -188,6 +189,18 @@ async function startServer() {
         ok: false,
         error: 'Unable to build Meta product feed right now.',
       });
+    }
+  });
+
+  // Dynamic XML Sitemap with absolute https://www.fiftydollarshop.com URLs
+  app.get('/sitemap.xml', async (_req: Request, res: Response) => {
+    try {
+      const xml = await buildSitemapXml();
+      res.setHeader('Content-Type', 'application/xml; charset=utf-8');
+      res.setHeader('Cache-Control', 'public, max-age=300');
+      res.status(200).send(xml);
+    } catch {
+      res.status(500).send('Unable to generate sitemap right now.');
     }
   });
 

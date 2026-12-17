@@ -236,9 +236,9 @@ export function ShopPage() {
     () => ({
       '@context': 'https://schema.org',
       '@type': 'CollectionPage',
-      name: 'Shop Live Catalog – Fifty Dollar Shop',
+      name: 'Shop All Products – Fifty Dollar Shop',
       description:
-        'Browse all live products synced from our WooCommerce store, every item priced strictly at $50.00 flat.',
+        'Browse our curated catalog of gifts, home finds, and seasonal essentials — every item priced strictly at $50.00 flat.',
       mainEntity: {
         '@type': 'ItemList',
         numberOfItems: products.length,
@@ -342,12 +342,12 @@ export function ShopPage() {
 
           <h1 className="mt-3.5 font-display text-3xl font-bold tracking-tight text-white sm:text-4xl lg:text-[44px] lg:leading-[1.12]">
             {selectedCategory === 'All'
-              ? 'Shop Live Collection'
+              ? 'Shop the $50 Collection'
               : selectedCategory}
           </h1>
 
           <p className="mx-auto mt-3 max-w-2xl text-sm leading-relaxed text-blue-100/90 sm:text-base">
-            Synced live from our WooCommerce store. Every single product across all categories is fixed strictly at{' '}
+            Every single product across all categories is priced strictly at{' '}
             <span className="font-semibold text-[#FFC20E]">{formatPrice(50)} flat</span>.
           </p>
         </div>
@@ -373,7 +373,7 @@ export function ShopPage() {
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <span className="font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-[#0047B3]">
-                    Live Categories · $50 Flat
+                    Shop Categories · $50 Flat
                   </span>
                   <h2 className="mt-0.5 font-display text-lg font-bold tracking-tight text-slate-950 sm:text-xl">
                     Browse Categories
@@ -381,15 +381,6 @@ export function ShopPage() {
                 </div>
 
                 <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => void refreshCatalog(true)}
-                    disabled={catalogLoading}
-                    className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1 text-xs font-semibold text-slate-700 hover:border-[#0047B3] hover:text-[#0047B3] disabled:opacity-50"
-                  >
-                    <RefreshCw className={`h-3.5 w-3.5 ${catalogLoading ? 'animate-spin' : ''}`} />
-                    <span>Sync Live</span>
-                  </button>
                   {selectedCategory !== 'All' && (
                     <button
                       type="button"
@@ -606,8 +597,8 @@ export function ShopPage() {
                   <AlertCircle className="mx-auto h-8 w-8 text-amber-600" />
                   <h3 className="mt-3 font-display text-lg font-bold text-slate-950">
                     {missingCredentials
-                      ? 'WooCommerce Store Connection Waiting on Secrets'
-                      : 'Unable to Reach WooCommerce Store'}
+                      ? 'Store Collection Refreshing'
+                      : 'Catalog Temporarily Unavailable'}
                   </h3>
                   <p className="mx-auto mt-2 max-w-lg text-sm text-slate-600">
                     {catalogError}
@@ -618,7 +609,7 @@ export function ShopPage() {
                     className="mt-5 inline-flex min-h-[40px] items-center gap-2 rounded-lg bg-[#0047B3] px-5 py-2 text-xs font-semibold text-white hover:bg-[#0052CC]"
                   >
                     <RefreshCw className="h-3.5 w-3.5" />
-                    <span>Retry Live Sync</span>
+                    <span>Refresh Store</span>
                   </button>
                 </motion.div>
               ) : filteredProducts.length > 0 ? (
@@ -661,12 +652,12 @@ export function ShopPage() {
                 >
                   <h3 className="font-display text-lg font-bold text-slate-950">
                     {products.length === 0
-                      ? 'No live products returned from WooCommerce'
+                      ? 'Catalog is temporarily unavailable'
                       : 'No products match the current filters'}
                   </h3>
                   <p className="mt-2 text-sm text-slate-600">
                     {products.length === 0
-                      ? 'Check your WooCommerce published products and try syncing again.'
+                      ? 'Please refresh the page in a moment to view our $50 collection.'
                       : 'Clear one or more active filters to explore the full $50 lineup.'}
                   </p>
                   <button

@@ -121,7 +121,7 @@ export function CategoryPage() {
         <div className="mx-auto max-w-7xl px-4 py-20 sm:px-6 lg:px-8">
           <div className="flex items-center justify-center gap-3 text-sm font-medium text-slate-600">
             <RefreshCw className="h-5 w-5 animate-spin text-[#0047B3]" />
-            <span>Loading category from WooCommerce store...</span>
+            <span>Loading category collection...</span>
           </div>
         </div>
       </PageTransition>
@@ -144,7 +144,7 @@ export function CategoryPage() {
               className="inline-flex min-h-[40px] items-center gap-2 rounded-lg bg-[#0047B3] px-5 py-2 text-xs font-semibold text-white hover:bg-[#0052CC]"
             >
               <RefreshCw className="h-3.5 w-3.5" />
-              <span>Retry Live Sync</span>
+              <span>Try Again</span>
             </button>
             <Link
               to="/shop"
