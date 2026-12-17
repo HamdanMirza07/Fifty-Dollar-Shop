@@ -230,8 +230,8 @@ export function CategoryPage() {
   const structuredData = {
     '@context': 'https://schema.org',
     '@type': 'CollectionPage',
-    name: `${categoryDef.label} – Fifty Dollar Shop`,
-    description: categoryDef.description,
+    name: categoryDef.heroTitle ?? `${categoryDef.label} – Fifty Dollar Shop`,
+    description: categoryDef.seoDescription ?? categoryDef.description,
     mainEntity: {
       '@type': 'ItemList',
       numberOfItems: categoryProducts.length,
@@ -265,8 +265,8 @@ export function CategoryPage() {
   return (
     <PageTransition>
       <SeoHead
-        title={`${categoryDef.label} ($50 Flat) – Fifty Dollar Shop`}
-        description={categoryDef.description}
+        title={categoryDef.seoTitle ?? `${categoryDef.label} ($50 Flat) – Fifty Dollar Shop`}
+        description={categoryDef.seoDescription ?? categoryDef.description}
         keywords={[
           categoryDef.label,
           `Fifty Dollar Shop ${categoryDef.label}`,
@@ -300,7 +300,7 @@ export function CategoryPage() {
           </nav>
 
           <h1 className="mt-3.5 font-display text-3xl font-bold tracking-tight text-white sm:text-4xl lg:text-[44px] lg:leading-[1.12]">
-            {categoryDef.label}
+            {categoryDef.heroTitle ?? categoryDef.label}
           </h1>
 
           <p className="mx-auto mt-3 max-w-2xl text-sm leading-relaxed text-blue-100/90 sm:text-base">

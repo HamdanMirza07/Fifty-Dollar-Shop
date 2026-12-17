@@ -80,9 +80,9 @@ const WHY_CHOOSE_FEATURES = [
   {
     num: '02',
     id: 'fast-delivery',
-    title: 'Fast studio dispatch',
+    title: 'Free studio dispatch',
     description:
-      'Orders leave our studio within 24 hours, with free express shipping on orders $100+ (2+ items) and $8 flat under $100.',
+      'Orders leave our studio within 24 hours with completely free US shipping on every order—no minimum required.',
     to: '/shipping-and-returns',
   },
   {
@@ -120,34 +120,60 @@ interface ArrivalSlot {
 
 const ABOUT_PILLARS = [
   {
-    id: 'materials',
-    tab: 'Curated Materials',
-    headline: '22 momme silk, embossed ceramics, plush fleece & heated textiles.',
-    body: 'Instead of cutting corners to hit a price point, we focus on tactile everyday upgrades—soft chunky knits, stainless steel insulation, waterproof audio, and warm seasonal decor.',
-    statLeftLabel: 'Typical Retail Value',
-    statLeftValue: '$95–$150',
-    statRightLabel: 'Fifty Dollar Flat',
-    statRightValue: '$50.00',
+    id: 'why-fifty',
+    tab: 'Why $50 Flat?',
+    headline: 'One price, honest value, no fake discounts.',
+    body: 'Most gift shops make you compare prices for an hour. We did the comparing for you. Each product here is chosen because it solves a real problem or upgrades a real moment — a cold couch, a tired neck after work, a party outfit that needs one finishing piece — and it earns its $50.',
+    statLeftLabel: 'US Shipping',
+    statLeftValue: 'FREE',
+    statRightLabel: 'Every Item Price',
+    statRightValue: '$50.00 Flat',
   },
   {
-    id: 'foundry',
-    tab: 'Direct Sourcing',
-    headline: 'Sourcing directly without bloated retail markups.',
-    body: 'Traditional stores layer distributor margins and seasonal price swings on top of everyday gifts. By keeping a focused seasonal and home catalog, every release stays fixed at $50 flat.',
-    statLeftLabel: 'Hidden Tiers',
-    statLeftValue: 'None',
+    id: 'occasions',
+    tab: 'Shop by Occasion',
+    headline: 'Cozy throws, party pieces & wellness favorites.',
+    body: 'Browse New Year 2027 party looks and resolution gifts, Merry Christmas lighted villages and decor, Curated Gifts for her and him, and New Arrivals added weekly — all priced identically at $50 flat with free shipping.',
+    statLeftLabel: 'Curated Collections',
+    statLeftValue: '4 Occasions',
     statRightLabel: 'Easy Returns',
     statRightValue: '30 Days',
   },
   {
-    id: 'discipline',
-    tab: 'One Flat Price',
-    headline: 'Holiday gifts, home comforts & wellness. Zero price games.',
-    body: 'Whether you are picking up wireless headphones, a smart heated vest, a luxury faux fur throw, silk bedding, or festive Christmas decor—every item is $50.00 flat.',
+    id: 'shipping',
+    tab: '100% Free Shipping',
+    headline: 'Every order ships completely free across the USA.',
+    body: 'Every item ships free anywhere in the USA — no minimum spend, no shipping fee, no surprises at checkout. Whether you buy one gift or five, shipping is always free.',
     statLeftLabel: 'Store Pricing',
     statLeftValue: '$50.00 Flat',
-    statRightLabel: 'Free Express Unlock',
-    statRightValue: '$100 (2+)',
+    statRightLabel: 'US Shipping',
+    statRightValue: '100% Free',
+  },
+];
+
+const SHOP_BY_OCCASION = [
+  {
+    slug: 'new-year-2027',
+    title: 'New Year 2027',
+    description:
+      "Sequin dresses, rhinestone clutches and party lights for New Year's Eve, plus January wellness gifts to start the year right.",
+  },
+  {
+    slug: 'merry-christmas',
+    title: 'Merry Christmas',
+    description:
+      'Lighted villages, lanterns and cozy decor that make a home feel like the holidays.',
+  },
+  {
+    slug: 'curated-gifts',
+    title: 'Curated Gifts',
+    description:
+      'Hand-picked gifts for her and him: silk pillowcases, massage tools, heated socks and more.',
+  },
+  {
+    slug: 'new-arrivals',
+    title: 'New Arrivals',
+    description: 'Our newest finds, added every week, always $50 flat.',
   },
 ];
 
@@ -588,14 +614,15 @@ export function HomePage() {
   return (
     <PageTransition>
       <SeoHead
-        title="Fifty Dollar Shop – Curated Gifts, Home & Seasonal Finds at $50"
-        description="Shop curated gifts, cozy home throws, heated winter essentials, smart wellness gadgets, and holiday decor—every item priced strictly at $50 flat."
+        title="Best Gifts for $50 | $50 Gift Ideas for Her, Him & Home – Fifty Dollar Shop"
+        description="Shop $50 gift ideas that look and feel worth more — cozy throws, party outfits, wellness gifts and home decor. Everything $50 flat with free shipping across the USA."
         keywords={[
+          'best gifts for $50',
+          '$50 gift ideas',
           'Fifty Dollar Shop',
-          'curated $50 store',
-          'holiday gifts $50',
+          'gifts for her $50',
+          'gifts for him $50',
           'home decor $50',
-          'seasonal gifts',
         ]}
         canonicalPath="/"
         structuredData={homeStructuredData}
@@ -667,84 +694,74 @@ export function HomePage() {
             <div className="relative z-10 mx-auto flex min-h-[560px] max-w-7xl flex-col justify-between px-4 py-8 sm:px-6 lg:min-h-[600px] lg:px-8 lg:py-10">
               {/* Main 3-Column Kinetic Stage */}
               <div className="my-auto grid grid-cols-1 items-center gap-10 lg:grid-cols-12 lg:gap-8">
-                {/* Left Column: Prev/Next Arrows, Product Name, Description, CTA */}
-                <div className="order-2 flex flex-col items-start lg:order-1 lg:col-span-4">
-                  <div className="flex items-center gap-2.5">
+                {/* Left Column: Brand Hero H1, Subtext, Primary CTA + Featured Switcher */}
+                <div className="order-2 flex flex-col items-start lg:order-1 lg:col-span-5">
+                  <span className="inline-block rounded-full border border-white/25 bg-white/10 px-3 py-1 font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-[#FFC20E]">
+                    $50 Flat · Free Shipping on Every Order
+                  </span>
+
+                  <h1 className="mt-4 font-display text-3xl font-bold leading-[1.08] tracking-tight text-white sm:text-4xl lg:text-[44px]">
+                    Gifts That Feel Worth More. Everything Just $50.
+                  </h1>
+
+                  <p className="mt-4 max-w-md text-sm leading-relaxed text-white/90 sm:text-base">
+                    No guessing, no price games. Every product at Fifty Dollar Shop is $50 flat — cozy home finds, New Year&apos;s Eve party pieces, and wellness gifts people actually use. Every order ships completely free anywhere in the USA.
+                  </p>
+
+                  <div className="mt-7 flex flex-wrap items-center gap-3">
+                    <Link
+                      to="/shop"
+                      className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-[#FFC20E] px-6 py-2.5 text-sm font-bold text-[#021B4D] shadow-lg transition-transform hover:-translate-y-0.5 hover:bg-[#FFD13B] whitespace-nowrap"
+                    >
+                      <span>Shop $50 Gifts</span>
+                      <ArrowRight className="h-4 w-4 text-[#021B4D]" />
+                    </Link>
+
+                    <motion.button
+                      type="button"
+                      whileTap={{ scale: 0.96 }}
+                      onClick={handleHeroAdd}
+                      className="inline-flex min-h-[44px] items-center gap-2 rounded-full border border-white/35 bg-white/10 px-5 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-white/20 whitespace-nowrap"
+                    >
+                      {justAdded ? (
+                        <>
+                          <Check className="h-4 w-4 text-[#FFC20E]" />
+                          <span>Added Featured Item</span>
+                        </>
+                      ) : (
+                        <>
+                          <span>Quick Add — {formatPrice(product.price, { compact: true })}</span>
+                        </>
+                      )}
+                    </motion.button>
+                  </div>
+
+                  <div className="mt-6 flex items-center gap-2.5">
                     <button
                       type="button"
                       onClick={goPrev}
-                      aria-label="Previous product"
-                      className="flex h-10 w-10 items-center justify-center rounded-full border border-white/30 bg-white/5 text-white transition-colors hover:border-white hover:bg-white/15"
+                      aria-label="Previous featured product"
+                      className="flex h-9 w-9 items-center justify-center rounded-full border border-white/30 bg-white/5 text-white transition-colors hover:border-white hover:bg-white/15"
                     >
                       <ChevronLeft className="h-4 w-4" />
                     </button>
                     <button
                       type="button"
                       onClick={goNext}
-                      aria-label="Next product"
-                      className="flex h-10 w-10 items-center justify-center rounded-full border border-white/30 bg-white/5 text-white transition-colors hover:border-white hover:bg-white/15"
+                      aria-label="Next featured product"
+                      className="flex h-9 w-9 items-center justify-center rounded-full border border-white/30 bg-white/5 text-white transition-colors hover:border-white hover:bg-white/15"
                     >
                       <ChevronRight className="h-4 w-4" />
                     </button>
-                    <span className="ml-2 font-mono text-xs text-white/70 tabular-nums">
-                      {String(activeIndex + 1).padStart(2, '0')} /{' '}
+                    <span className="ml-1 font-mono text-xs text-white/75 tabular-nums">
+                      Featured {String(activeIndex + 1).padStart(2, '0')} /{' '}
                       {String(heroProducts.length).padStart(2, '0')}
                     </span>
-                  </div>
-
-                  <AnimatePresence mode="wait">
-                    <motion.div
-                      key={`left-${product.id}`}
-                      initial={{ opacity: 0, y: 14 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      exit={{ opacity: 0, y: -10 }}
-                      transition={{ duration: 0.35, ease: STUDIO_EASE }}
-                      className="mt-6"
-                    >
-                      <span className="inline-block rounded-full border border-white/25 bg-white/10 px-3 py-1 font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-[#FFC20E]">
-                        {product.category}
-                      </span>
-                      <h1 className="mt-3 line-clamp-3 font-display text-3xl font-bold leading-[1.1] tracking-tight text-white sm:text-4xl lg:text-[42px]">
-                        {product.name}
-                      </h1>
-
-                      <p className="mt-4 line-clamp-3 max-w-sm text-sm leading-relaxed text-white/85">
-                        {product.description}
-                      </p>
-                    </motion.div>
-                  </AnimatePresence>
-
-                  <div className="mt-7 flex flex-wrap items-center gap-3">
-                    <motion.button
-                      type="button"
-                      whileTap={{ scale: 0.96 }}
-                      onClick={handleHeroAdd}
-                      className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-white px-6 py-2.5 text-sm font-bold text-[#021B4D] shadow-lg transition-transform hover:-translate-y-0.5 hover:bg-blue-50 whitespace-nowrap"
-                    >
-                      {justAdded ? (
-                        <>
-                          <Check className="h-4 w-4 text-emerald-700" />
-                          <span>Added to Bag</span>
-                        </>
-                      ) : (
-                        <>
-                          <span>Add to Bag — {formatPrice(product.price, { compact: true })}</span>
-                          <ArrowRight className="h-4 w-4 text-[#0052CC]" />
-                        </>
-                      )}
-                    </motion.button>
-
-                    <Link
-                      to={`/product/${product.slug}`}
-                      className="inline-flex min-h-[44px] items-center rounded-full border border-white/35 bg-white/10 px-5 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-white/20 whitespace-nowrap"
-                    >
-                      View Product
-                    </Link>
                   </div>
                 </div>
 
                 {/* Center Stage: Arc-Transitioning Floating Product */}
-                <div className="order-1 flex flex-col items-center justify-center lg:order-2 lg:col-span-5">
+                <div className="order-1 flex flex-col items-center justify-center lg:order-2 lg:col-span-4">
                   <div className="relative flex h-[270px] w-full max-w-[390px] items-center justify-center sm:h-[340px]">
                     <AnimatePresence mode="popLayout" custom={direction}>
                       <motion.div
@@ -794,16 +811,24 @@ export function HomePage() {
                   </div>
 
                   <AnimatePresence mode="wait">
-                    <motion.p
+                    <motion.div
                       key={`poetic-${product.id}`}
                       initial={{ opacity: 0, y: 6 }}
                       animate={{ opacity: 1, y: 0 }}
                       exit={{ opacity: 0, y: -6 }}
                       transition={{ duration: 0.3 }}
-                      className="mt-3 text-center font-display text-sm font-medium tracking-wide text-white/90 sm:text-base"
+                      className="mt-3 text-center"
                     >
-                      {product.category} · Fixed at {formatPrice(50)} Flat
-                    </motion.p>
+                      <Link
+                        to={`/product/${product.slug}`}
+                        className="block max-w-xs truncate font-display text-sm font-bold tracking-wide text-white hover:text-[#FFC20E] sm:text-base"
+                      >
+                        {product.name}
+                      </Link>
+                      <span className="mt-0.5 block font-mono text-xs text-blue-100/80">
+                        {product.category} · {formatPrice(50)} Flat
+                      </span>
+                    </motion.div>
                   </AnimatePresence>
                 </div>
 
@@ -890,6 +915,115 @@ export function HomePage() {
             </div>
           </>
         )}
+      </section>
+
+      {/* Section 2A: Why $50 Flat? + Shop by Occasion + Free Shipping on Every Order */}
+      <section className="border-b border-slate-200/70 bg-white py-12 sm:py-16">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:items-start">
+            <div className="rounded-3xl border border-slate-200/90 bg-[#F8FAFD] p-6 sm:p-8 lg:col-span-7">
+              <span className="font-mono text-[11px] font-bold uppercase tracking-[0.18em] text-[#0047B3]">
+                Why $50 Flat?
+              </span>
+              <h2 className="mt-2 font-display text-2xl font-bold tracking-tight text-slate-950 sm:text-3xl">
+                Why $50 Flat?
+              </h2>
+              <p className="mt-3 text-sm leading-relaxed text-slate-600 sm:text-base">
+                Most gift shops make you compare prices for an hour. We did the comparing for you. Each product here is chosen because it solves a real problem or upgrades a real moment — a cold couch, a tired neck after work, a party outfit that needs one finishing piece — and it earns its $50. One price, honest value, no fake discounts.
+              </p>
+            </div>
+
+            <div className="rounded-3xl border border-[#0047B3]/20 bg-gradient-to-br from-[#021B4D] to-[#0047B3] p-6 text-white shadow-md sm:p-8 lg:col-span-5">
+              <span className="font-mono text-[11px] font-bold uppercase tracking-[0.18em] text-[#FFC20E]">
+                100% Free US Delivery
+              </span>
+              <h2 className="mt-2 font-display text-2xl font-bold tracking-tight text-white">
+                Shipping Is Always Free
+              </h2>
+              <p className="mt-3 text-sm leading-relaxed text-blue-100/95">
+                Every order ships completely free anywhere in the USA — whether you pick up one gift or five. No shipping fees, no minimum spend, and no surprise charges at checkout.
+              </p>
+              <div className="mt-5">
+                <Link
+                  to="/shop"
+                  className="inline-flex items-center gap-1.5 text-xs font-bold text-[#FFC20E] hover:underline"
+                >
+                  <span>Shop $50 Gifts</span>
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </Link>
+              </div>
+            </div>
+          </div>
+
+          <div className="mt-10">
+            <div className="flex flex-wrap items-end justify-between gap-3">
+              <div>
+                <span className="font-mono text-[11px] font-bold uppercase tracking-[0.18em] text-[#0047B3]">
+                  4 Collections · $50 Flat
+                </span>
+                <h2 className="mt-1 font-display text-2xl font-bold tracking-tight text-slate-950 sm:text-3xl">
+                  Shop by Occasion
+                </h2>
+              </div>
+              <Link
+                to="/shop"
+                className="inline-flex items-center gap-1 text-xs font-semibold text-[#0052CC] hover:text-[#00358A] sm:text-sm"
+              >
+                <span>Shop $50 Gifts</span>
+                <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
+            </div>
+
+            <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              {SHOP_BY_OCCASION.map((occ) => {
+                const liveCat = categories.find(
+                  (c) => c.slug.toLowerCase() === occ.slug
+                );
+                const imgUrl = liveCat?.image ?? '';
+                const count = liveCat?.wooCount;
+                return (
+                  <Link
+                    key={occ.slug}
+                    to={`/category/${occ.slug}`}
+                    className="group flex flex-col justify-between overflow-hidden rounded-2xl border border-slate-200/90 bg-white transition-all duration-200 hover:-translate-y-1 hover:border-[#0047B3]/45 hover:shadow-md"
+                  >
+                    {imgUrl && (
+                      <div className="aspect-[16/10] w-full overflow-hidden bg-[#F1F4F9]">
+                        <ProductImage
+                          src={imgUrl}
+                          alt={occ.title}
+                          title={occ.title}
+                          className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                        />
+                      </div>
+                    )}
+                    <div className="flex flex-1 flex-col justify-between p-5">
+                      <div>
+                        <div className="flex items-center justify-between gap-2">
+                          <h3 className="font-display text-lg font-bold text-slate-950 group-hover:text-[#0047B3]">
+                            {occ.title}
+                          </h3>
+                          {typeof count === 'number' && count > 0 && (
+                            <span className="font-mono text-[11px] font-semibold text-[#0047B3]">
+                              {count} items
+                            </span>
+                          )}
+                        </div>
+                        <p className="mt-2 text-xs leading-relaxed text-slate-600 sm:text-sm">
+                          {occ.description}
+                        </p>
+                      </div>
+                      <span className="mt-4 inline-flex items-center gap-1 text-xs font-bold text-[#0047B3]">
+                        <span>Browse {occ.title}</span>
+                        <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
+                      </span>
+                    </div>
+                  </Link>
+                );
+              })}
+            </div>
+          </div>
+        </div>
       </section>
 
       {/* Section 2B: New Arrivals — Live WooCommerce Releases */}

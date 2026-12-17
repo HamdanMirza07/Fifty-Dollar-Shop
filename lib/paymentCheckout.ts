@@ -681,16 +681,13 @@ export async function processServerCheckout(
     });
   }
 
-  // Server-enforced flat $50 pricing & shipping calculation (>= $100 free, else $8)
+  // Server-enforced flat $50 pricing & 100% free shipping on every order
   const subtotal = verifiedItems.reduce(
     (sum, item) => sum + WOO_FLAT_PRICE_USD * item.quantity,
     0
   );
-  const shippingFee =
-    subtotal === 0 || subtotal >= settings.freeShippingThreshold
-      ? 0
-      : settings.flatShippingFee;
-  const total = subtotal + shippingFee;
+  const shippingFee = 0;
+  const total = subtotal;
 
   const websiteRef = `FDS-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
   const placedAt = new Date().toLocaleDateString('en-US', {

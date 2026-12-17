@@ -61,7 +61,7 @@ export function NotFoundPage() {
               Shipping &amp; Returns
             </p>
             <p className="mt-1 text-xs text-slate-500">
-              $100+ free express shipping, $8 flat under $100, 30-day returns.
+              100% free shipping on every order, 30-day returns.
             </p>
           </Link>
 

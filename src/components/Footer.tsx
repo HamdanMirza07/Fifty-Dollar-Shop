@@ -60,7 +60,7 @@ export function Footer() {
                 Every curated object, one honest {formatPrice(50)} price.
               </h2>
               <p className="mt-2 text-sm font-medium leading-relaxed text-blue-100/85">
-                Hand-picked releases shipped within 24 hours, with complimentary express delivery on orders over {formatPrice(storeSettings.freeShippingThreshold, { compact: true })}.
+                Hand-picked releases shipped within 24 hours with completely free US shipping on every order—no minimum required.
               </p>
             </div>
 

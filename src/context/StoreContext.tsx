@@ -131,17 +131,22 @@ export interface StoreOrder {
   wooOrderId?: number;
 }
 
-const BLOGS_KEY = 'fds_studio_blogs_v2';
-const SETTINGS_KEY = 'fds_store_settings_v3';
+const BLOGS_KEY = 'fds_studio_blogs_v4';
+const SETTINGS_KEY = 'fds_store_settings_v4';
 const CATALOG_OVERRIDES_KEY = 'fds_catalog_overrides_v1';
-const CATALOG_CACHE_KEY = 'fds_catalog_cache_v2';
+const CATALOG_CACHE_KEY = 'fds_catalog_cache_v4';
 
 const LEGACY_KEYS_TO_PURGE = [
   'fds_admin_password_v1',
   'fds_admin_session_v1',
   'fds_store_orders_v2',
   'fds_store_settings_v2',
+  'fds_store_settings_v3',
   'fds_studio_blogs_v1',
+  'fds_studio_blogs_v2',
+  'fds_studio_blogs_v3',
+  'fds_catalog_cache_v2',
+  'fds_catalog_cache_v3',
   'fds_account_email',
 ];
 
@@ -187,8 +192,8 @@ export const DEFAULT_STORE_SETTINGS: StoreSettings = {
   storeName: 'Fifty Dollar Shop',
   supportEmail: 'support@fiftydollarshop.com',
   defaultCurrency: 'USD',
-  freeShippingThreshold: 100,
-  flatShippingFee: 8,
+  freeShippingThreshold: 0,
+  flatShippingFee: 0,
   acceptedPaymentMethods: ['Stripe'],
   cardProviderLabel: 'Stripe Checkout (Card, Apple Pay & Google Pay)',
   stripePaymentLinkUrl: '',

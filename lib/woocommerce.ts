@@ -386,7 +386,7 @@ export async function createWooOrder(
         : [
             {
               method_id: 'free_shipping',
-              method_title: 'Free Express Shipping',
+              method_title: 'Free Shipping',
               total: '0.00',
             },
           ],

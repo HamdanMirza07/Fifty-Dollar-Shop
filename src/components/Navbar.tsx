@@ -244,7 +244,7 @@ export function Navbar() {
                 </span>{' '}
                 flat —{' '}
                 <span className="font-semibold text-white">
-                  Free Express Shipping on {formatPrice(storeSettings.freeShippingThreshold, { compact: true })}+ (2+ items)
+                  Free Shipping on Every Order — No Minimum
                 </span>
                 .
               </p>

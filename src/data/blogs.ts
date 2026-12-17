@@ -31,7 +31,7 @@ Create a warm holiday centerpiece with our Wooden House Christmas Advent Calenda
 
 ## Thoughtful Gifts Ready to Wrap
 
-Looking for practical gifts anyone will use all winter? Pair our Women's Smart Heated Vest or Rechargeable Heated Socks with a Plush Faux Rabbit Fur Throw Blanket—two items automatically unlock free express US shipping at $100+.
+Looking for practical gifts anyone will use all winter? Pair our Women's Smart Heated Vest or Rechargeable Heated Socks with a Plush Faux Rabbit Fur Throw Blanket—every order ships 100% free in the USA.
 
 Every order includes transparent pricing, fast dispatch, and a 30-day return window.`,
     category: 'Gift Guides',
@@ -47,7 +47,7 @@ Every order includes transparent pricing, fast dispatch, and a 30-day return win
   {
     id: 'blog-02',
     slug: 'cozy-home-and-seasonal-hosting-for-fifty-dollars',
-    title: 'Cozy Home Upgrades: Throws, Ceramic Dinnerware & Festive Lighting Under $50',
+    title: 'Cozy Home Upgrades: Throws, Ceramic Dinnerware & Festive Lighting at $50 Flat',
     excerpt:
       'Upgrade your living room and holiday table with soft faux fur blankets, embossed 16-piece ceramic sets, and flameless remote candles.',
     content: `Refreshing your home for winter gatherings does not require splurging across high-end home boutiques. Our Home & Seasonal collection brings statement textures and table-ready pieces together at a single $50 rate.
@@ -83,7 +83,7 @@ Choose waterproof Bluetooth 5.4 bone conduction headphones for workouts, a Profe
 
 ## Morning & Evening Comfort
 
-Wind down better with a 22 Momme Mulberry Silk Pillowcase Set or brew fresh pour-over coffee anywhere with our 10-Piece Portable Coffee Gift Set—every item strictly $50 flat with free shipping when you grab two or more.`,
+Wind down better with a 22 Momme Mulberry Silk Pillowcase Set or brew fresh pour-over coffee anywhere with our 10-Piece Portable Coffee Gift Set—every item strictly $50 flat with free shipping on every order.`,
     category: 'New Year 2027',
     author: 'Fifty Dollar Shop Editorial',
     publishedAt: 'Dec 02, 2026',
@@ -97,7 +97,7 @@ Wind down better with a 22 Momme Mulberry Silk Pillowcase Set or brew fresh pour
 ];
 
 export const SAMPLE_BLOG_CSV = `title,slug,category,author,publishedAt,readTime,excerpt,content,coverImage,tags,featured
-"Winter Warmth Trio: Heated Vests, Socks & Fleece Throws","winter-warmth-trio-fifty-dollars","Seasonal Finds","Fifty Dollar Shop Editorial","Dec 14, 2026","3 min read","Stay warm all season with smart heated outerwear, battery-powered socks, and ultra-soft fleece throws priced at $50 flat.","Cold mornings call for practical comfort without bulky retail markups.\n\n## Layer With Heated Apparel\n\nPair the Women's Smart Heated Vest with our Rechargeable Heated Socks for outdoor commutes and winter travel.\n\n## Add Soft Living Room Warmth\n\nFinish with a Plush Faux Rabbit Fur Throw Blanket and unlock free express shipping at $100+.","https://glassy-cornflowerblue-meerkat-95.hostingersite.com/wp-content/uploads/2026/12/e79d9075-a37e-4ade-8002-ecf38def0dea.jpg","Winter, Heated Gear, $50 Flat","true"
+"Winter Warmth Trio: Heated Vests, Socks & Fleece Throws","winter-warmth-trio-fifty-dollars","Seasonal Finds","Fifty Dollar Shop Editorial","Dec 14, 2026","3 min read","Stay warm all season with smart heated outerwear, battery-powered socks, and ultra-soft fleece throws priced at $50 flat.","Cold mornings call for practical comfort without bulky retail markups.\n\n## Layer With Heated Apparel\n\nPair the Women's Smart Heated Vest with our Rechargeable Heated Socks for outdoor commutes and winter travel.\n\n## Add Soft Living Room Warmth\n\nFinish with a Plush Faux Rabbit Fur Throw Blanket—all with free shipping on every order.","https://glassy-cornflowerblue-meerkat-95.hostingersite.com/wp-content/uploads/2026/12/e79d9075-a37e-4ade-8002-ecf38def0dea.jpg","Winter, Heated Gear, $50 Flat","true"
 `;
 
 export function normalizeImageFileName(pathOrName: string): string {

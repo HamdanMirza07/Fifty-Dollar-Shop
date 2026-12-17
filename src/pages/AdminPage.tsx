@@ -480,13 +480,13 @@ export function AdminPage() {
           ],
           highlights: [
             'Direct foundry pricing with zero distributor markups',
-            'Complimentary express shipping unlocked on 2+ items',
+            'Complimentary free shipping included on every order',
             'Backed by 30-day easy returns',
           ],
           careInstructions: 'Wipe clean with a dry microfiber cloth. Avoid prolonged submersion.',
           craftStory:
             'Traditional retail multiplies manufacturing cost by 3.5x across distributors and department stores. We partner directly with specialist foundries to deliver flagship quality for $50.',
-          shippingSummary: 'Dispatched within 24 hours · Free express delivery on 2+ items ($100+)',
+          shippingSummary: 'Dispatched within 24 hours · 100% Free US Shipping',
           seoTitle: `${trimmedName} ($${resolvedPrice}) – Fifty Dollar Shop`,
           seoDescription: `Buy the ${trimmedName} for $${resolvedPrice} flat. Direct workshop engineering at one flat price.`,
           seoKeywords: ['$50 design', trimmedName],
@@ -2842,19 +2842,13 @@ export function AdminPage() {
 
                       <div>
                         <label className="block text-xs font-semibold text-slate-700">
-                          Free Shipping Threshold ($)
+                          Storewide Shipping Policy
                         </label>
                         <input
-                          type="number"
-                          min={0}
-                          step={10}
-                          value={storeSettings.freeShippingThreshold}
-                          onChange={(e) =>
-                            updateStoreSettings({
-                              freeShippingThreshold: Number(e.target.value) || 0,
-                            })
-                          }
-                          className="mt-1.5 min-h-[42px] w-full rounded-xl border border-slate-300 px-3.5 text-sm text-slate-900 focus:border-[#0047B3] focus:outline-none"
+                          type="text"
+                          readOnly
+                          value="100% Free Shipping ($0.00)"
+                          className="mt-1.5 min-h-[42px] w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 text-sm font-medium text-emerald-700"
                         />
                       </div>
 
@@ -2863,16 +2857,10 @@ export function AdminPage() {
                           Flat Shipping Fee ($)
                         </label>
                         <input
-                          type="number"
-                          min={0}
-                          step={1}
-                          value={storeSettings.flatShippingFee}
-                          onChange={(e) =>
-                            updateStoreSettings({
-                              flatShippingFee: Number(e.target.value) || 0,
-                            })
-                          }
-                          className="mt-1.5 min-h-[42px] w-full rounded-xl border border-slate-300 px-3.5 text-sm text-slate-900 focus:border-[#0047B3] focus:outline-none"
+                          type="text"
+                          readOnly
+                          value="$0.00 (Free on all orders)"
+                          className="mt-1.5 min-h-[42px] w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 text-sm font-medium text-emerald-700"
                         />
                       </div>
                     </div>

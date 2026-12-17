@@ -72,7 +72,7 @@ export function TermsPage() {
               All core catalog items on Fifty Dollar Shop are priced uniformly at <strong className="font-mono text-slate-900">$50.00 USD</strong> per unit regardless of color, size, or edition. Where regular comparison prices are shown, they reflect typical retail figures for comparable gifts, home textiles, and everyday essentials sold outside our flat-rate store.
             </p>
             <p>
-              Orders of $100.00 or more (2 or more objects) automatically qualify for complimentary express courier shipping. Single-item orders under $100.00 incur a flat standard shipping fee disclosed clearly prior to checkout confirmation.
+              Every order qualifies automatically for 100% free shipping with no minimum purchase threshold and zero hidden delivery fees at checkout.
             </p>
           </div>
         </section>

@@ -144,8 +144,8 @@ export const DEFAULT_SERVER_STORE_SETTINGS: ServerStoreSettings = {
   storeName: 'Fifty Dollar Shop',
   supportEmail: 'support@fiftydollarshop.com',
   defaultCurrency: 'USD',
-  freeShippingThreshold: 100,
-  flatShippingFee: 8,
+  freeShippingThreshold: 0,
+  flatShippingFee: 0,
   acceptedPaymentMethods: ['Stripe'],
   cardProviderLabel: 'Stripe Checkout (Card, Apple Pay & Google Pay)',
   stripePaymentLinkUrl: '',
@@ -290,21 +290,8 @@ export function sanitizeStoreSettings(
     ? (input.defaultCurrency as StoreCurrencyCode)
     : base.defaultCurrency;
 
-  const freeShippingThresholdRaw = Number(input.freeShippingThreshold);
-  const freeShippingThreshold =
-    Number.isFinite(freeShippingThresholdRaw) &&
-    freeShippingThresholdRaw >= 0 &&
-    freeShippingThresholdRaw <= 10000
-      ? Math.round(freeShippingThresholdRaw)
-      : base.freeShippingThreshold;
-
-  const flatShippingFeeRaw = Number(input.flatShippingFee);
-  const flatShippingFee =
-    Number.isFinite(flatShippingFeeRaw) &&
-    flatShippingFeeRaw >= 0 &&
-    flatShippingFeeRaw <= 500
-      ? Math.round(flatShippingFeeRaw)
-      : base.flatShippingFee;
+  const freeShippingThreshold = 0;
+  const flatShippingFee = 0;
 
   const acceptedPaymentMethods: PaymentMethodOption[] = ['Stripe'];
 

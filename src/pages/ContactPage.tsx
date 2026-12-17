@@ -11,9 +11,9 @@ const FAQS = [
       'We commission production runs directly from specialist workshops and skip wholesale distributors, department stores, and paid celebrity campaigns. That discipline keeps $140–$180 equivalent objects at an honest $50 flat price.',
   },
   {
-    question: 'How does shipping work and when is delivery free?',
+    question: 'How does shipping work and how much does it cost?',
     answer:
-      'All orders dispatch within 24 hours on business days. Orders of $100.00 or more (any 2+ objects) qualify automatically for complimentary express courier shipping; single-item orders ship for a flat $8.00 fee.',
+      'All orders dispatch within 24 hours on business days, and shipping is 100% free on every order with no minimum spend required.',
   },
   {
     question: 'What payment methods and return guarantees do you offer?',

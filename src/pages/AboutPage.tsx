@@ -38,7 +38,7 @@ const MILESTONES = [
     year: '2027',
     title: 'Fast US Dispatch & Stripe Checkout',
     summary:
-      'Upgraded checkout with encrypted Stripe card payments and free express delivery automatically unlocked on every $100+ (2+ items) order.',
+      'Upgraded checkout with encrypted Stripe card payments and 100% free shipping on every order.',
   },
 ];
 
@@ -59,7 +59,7 @@ const STUDIO_FAQS = [
     id: 'shipping',
     question: 'How fast is delivery and how does free shipping work?',
     answer:
-      'In-stock orders dispatch within 24 business hours. Single-item orders ship for an $8.00 flat fee, while combining any two or more $50 items ($100+ subtotal) automatically unlocks free express shipping at checkout.',
+      'In-stock orders dispatch within 24 business hours, and every order ships completely free—whether you order one item or several.',
   },
   {
     id: 'corporate',
@@ -173,7 +173,7 @@ export function AboutPage() {
                 <span className="font-mono font-bold text-[#FFC20E] tabular-nums">
                   {formatPrice(50)}
                 </span>{' '}
-                flat, with free express shipping unlocked automatically at $100+ (any 2 items).
+                flat, with 100% free shipping included on every order.
               </p>
 
               <div className="mt-7 flex flex-wrap items-center gap-3.5">
@@ -234,9 +234,9 @@ export function AboutPage() {
               note: 'Every item, every category',
             },
             {
-              value: `${formatPrice(100, { compact: true })}+`,
-              label: 'Free Express Shipping',
-              note: 'Automatic on any 2+ items',
+              value: 'FREE',
+              label: 'Free Shipping',
+              note: 'On every order, no minimum',
             },
             {
               value: '24 Hours',
@@ -419,7 +419,7 @@ export function AboutPage() {
               {
                 num: '03.',
                 title: '30-Day Easy Returns',
-                body: 'Every Fifty Dollar Shop order carries a 30-day return window with transparent shipping rules ($8 flat under $100, free express at $100+).',
+                body: 'Every Fifty Dollar Shop order carries a 30-day return window with 100% free shipping included on every order.',
               },
             ].map((item, idx) => (
               <motion.div
@@ -505,8 +505,8 @@ export function AboutPage() {
               <div className="mt-6 space-y-3">
                 {[
                   'Uniform $50.00 flat pricing across every category',
-                  'Free express shipping automatically unlocked at $100+ (2+ items)',
-                  '$8.00 flat standard US shipping on single-item orders',
+                  '100% Free US shipping on every order—no minimum spend',
+                  'Zero shipping fees or surprise checkout charges',
                   'Encrypted Card Checkout via Stripe (Visa, Mastercard & Apple Pay)',
                   '30-day no-questions return policy',
                   'Dedicated support for holiday and bulk gift orders',
@@ -645,7 +645,7 @@ export function AboutPage() {
               <div className="flex flex-wrap items-center gap-4 text-xs font-medium text-blue-100">
                 <span className="inline-flex items-center gap-1.5">
                   <Truck className="h-4 w-4 text-[#FFC20E]" />
-                  Free Express Over {formatPrice(100, { compact: true })}
+                  Free Shipping on Every Order
                 </span>
                 <span aria-hidden="true">·</span>
                 <span className="inline-flex items-center gap-1.5">

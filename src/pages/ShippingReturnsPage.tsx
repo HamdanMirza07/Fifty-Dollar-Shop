@@ -5,7 +5,7 @@ import { useCart } from '../context/CartContext';
 import { useStore } from '../context/StoreContext';
 
 const SECTIONS: PolicySectionLink[] = [
-  { id: 'shipping', title: '24h Dispatch & Free Express ($100+)' },
+  { id: 'shipping', title: '24h Dispatch & 100% Free Shipping' },
   { id: 'payments', title: 'Stripe Card Checkout & Apple Pay' },
   { id: 'returns', title: '30-Day Prepaid Easy Returns' },
   { id: 'corporate-gifting', title: 'Corporate & Batch Gifting' },
@@ -14,17 +14,15 @@ const SECTIONS: PolicySectionLink[] = [
 export function ShippingReturnsPage() {
   const { formatPrice } = useCart();
   const { storeSettings } = useStore();
-  const thresholdLabel = formatPrice(storeSettings.freeShippingThreshold, { compact: true });
-  const flatFeeLabel = formatPrice(storeSettings.flatShippingFee);
 
   return (
     <PolicyLayout
       title="Shipping & Returns"
       eyebrow="Logistics & Guarantees · Fifty Dollar Shop"
-      subtitle={`Every $50 object is dispatched within 24 business hours, with free express shipping on ${thresholdLabel}+ (2+ items) and a 30-day prepaid return window.`}
+      subtitle="Every $50 item ships 100% free with no minimum order required, dispatched within 24 business hours and backed by a 30-day prepaid return window."
       effectiveDate="December 1, 2026"
       canonicalPath="/shipping-and-returns"
-      seoDescription="Learn about Fifty Dollar Shop's 24-hour dispatch, free express delivery on $100+ orders, $8 flat shipping on single items, encrypted Stripe card payments, and 30-day returns."
+      seoDescription="Learn about Fifty Dollar Shop's 100% free shipping on every order, 24-hour dispatch, encrypted Stripe card payments, and 30-day returns."
       sections={SECTIONS}
     >
       {/* 3 Promise Highlight Cards */}
@@ -32,10 +30,10 @@ export function ShippingReturnsPage() {
         <div className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-2xs">
           <Truck className="h-5 w-5 text-[#0047B3]" />
           <h3 className="mt-3 font-display text-sm font-bold text-slate-950">
-            Free Express {thresholdLabel}+
+            100% Free Shipping
           </h3>
           <p className="mt-1 text-xs leading-relaxed text-slate-600">
-            Automatically unlocked when adding 2 or more {formatPrice(50, { compact: true })} items to your bag.
+            Every order ships free anywhere in the USA—whether you order one {formatPrice(50, { compact: true })} item or more.
           </p>
         </div>
         <div className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-2xs">
@@ -62,33 +60,33 @@ export function ShippingReturnsPage() {
       <article className="space-y-8 rounded-2xl border border-slate-200/90 bg-white p-6 shadow-xs sm:p-9">
         <section id="shipping" className="scroll-mt-28">
           <h2 className="font-display text-xl font-bold text-slate-950">
-            01. 24h Dispatch &amp; Free Express ({thresholdLabel}+)
+            01. 24h Dispatch &amp; 100% Free Shipping
           </h2>
           <div className="mt-3 space-y-3 text-sm leading-relaxed text-slate-600">
             <p>
-              Orders placed Monday through Saturday before 2:00 PM studio time leave our fulfillment hub the same or next business day with full tracking links emailed immediately upon courier scan.
+              Orders placed Monday through Saturday before 2:00 PM studio time leave our fulfillment hub the same or next business day with full tracking links emailed immediately upon courier scan. Shipping is completely free on every order.
             </p>
             <div className="grid grid-cols-1 gap-3 pt-2 sm:grid-cols-2">
-              <div className="rounded-xl border border-slate-200 bg-[#F8FAFD] p-4">
-                <p className="font-mono text-xs font-bold uppercase tracking-wider text-slate-500">
+              <div className="rounded-xl border border-[#0047B3]/30 bg-[#EEF4FF]/60 p-4">
+                <p className="font-mono text-xs font-bold uppercase tracking-wider text-[#0047B3]">
                   Single Item ({formatPrice(50)})
                 </p>
                 <p className="mt-1 font-display text-sm font-bold text-slate-950">
-                  Standard Tracked Courier (3–5 Business Days)
+                  Tracked US Delivery — {formatPrice(0)}
                 </p>
                 <p className="mt-1 text-xs text-slate-600">
-                  Flat {flatFeeLabel} standard parcel fee displayed cleanly at checkout.
+                  100% free shipping with zero parcel charges at checkout.
                 </p>
               </div>
               <div className="rounded-xl border border-[#0047B3]/30 bg-[#EEF4FF]/60 p-4">
                 <p className="font-mono text-xs font-bold uppercase tracking-wider text-[#0047B3]">
-                  2+ Items ({thresholdLabel}+)
+                  Multiple Items
                 </p>
                 <p className="mt-1 font-display text-sm font-bold text-slate-950">
-                  Complimentary Express Air (1–3 Business Days)
+                  Consolidated Priority Shipping — {formatPrice(0)}
                 </p>
                 <p className="mt-1 text-xs text-slate-600">
-                  {formatPrice(0)} express priority shipping automatically applied in your bag.
+                  Always free shipping across every quantity—just {formatPrice(50)} flat per item.
                 </p>
               </div>
             </div>

@@ -12,6 +12,9 @@ export interface CategoryDefinition {
   wooId?: number;
   slug: string;
   label: string;
+  heroTitle?: string;
+  seoTitle?: string;
+  seoDescription?: string;
   image: string;
   shortNote: string;
   headline: string;

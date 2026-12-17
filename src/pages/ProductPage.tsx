@@ -237,8 +237,7 @@ export function ProductPage() {
 
   const selectedUnitCount = quantity + pairedIds.length;
   const totalSelectedPrice = selectedUnitCount * product.price;
-  const freeShippingUnlocked =
-    totalSelectedPrice >= storeSettings.freeShippingThreshold;
+  const freeShippingUnlocked = true;
 
   const toggleCompanionPair = (id: string) => {
     setPairedIds((prev) =>
@@ -782,7 +781,7 @@ export function ProductPage() {
                           title={
                             isPaired
                               ? `Remove paired ${comp.name}`
-                              : `Pair +${comp.name} ($50) for Free Express Shipping`
+                              : `Pair +${comp.name} ($50)`
                           }
                           className={`group relative aspect-square w-20 shrink-0 overflow-hidden rounded-xl border transition-all sm:w-full ${
                             isPaired
@@ -837,9 +836,17 @@ export function ProductPage() {
                         </span>
                       </div>
 
-                      <p className="mt-3 text-xs leading-relaxed text-slate-600">
-                        {product.description}
-                      </p>
+                      {product.tagline && (
+                        <p className="mt-3 text-xs font-medium leading-relaxed text-slate-800">
+                          {product.tagline}
+                        </p>
+                      )}
+
+                      {product.description && product.description !== product.tagline && (
+                        <p className="mt-2 text-xs leading-relaxed text-slate-600">
+                          {product.description}
+                        </p>
+                      )}
 
                       {(product.variants.length > 1 || (product.optionGroups?.length ?? 0) > 0) && (
                         <div className="mt-4">
@@ -858,9 +865,7 @@ export function ProductPage() {
                             Quantity
                           </span>
                           <span className="font-mono text-[11px] font-medium text-[#0047B3]">
-                            {freeShippingUnlocked
-                              ? 'Free Express Shipping Unlocked'
-                              : 'Select 2+ for Free Shipping'}
+                            Free Shipping Included
                           </span>
                         </div>
                         <div className="mt-2 flex items-center gap-2">
@@ -1037,7 +1042,7 @@ export function ProductPage() {
             <div className="flex items-end justify-between gap-4">
               <div>
                 <p className="text-xs font-medium text-[#0047B3]">
-                  Free Express on $100+ (2+ Items) · $50.00 Flat
+                  100% Free US Shipping · $50.00 Flat
                 </p>
                 <h2 className="mt-1 font-display text-2xl font-bold text-slate-950">
                   More {formatPrice(50)} Products

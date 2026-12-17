@@ -482,8 +482,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
     [savedIds]
   );
 
-  const freeShippingThreshold = storeSettings.freeShippingThreshold;
-  const flatShippingFee = storeSettings.flatShippingFee;
+  const freeShippingThreshold = 0;
 
   const metrics = useMemo(() => {
     const totalCount = items.reduce((sum, item) => sum + item.quantity, 0);
@@ -493,11 +492,10 @@ export function CartProvider({ children }: { children: ReactNode }) {
       0
     );
     const totalSavings = Math.max(0, totalRetailValue - subtotal);
-    const shippingFee =
-      subtotal === 0 || subtotal >= freeShippingThreshold ? 0 : flatShippingFee;
-    const total = subtotal + shippingFee;
+    const shippingFee = 0;
+    const total = subtotal;
     return { totalCount, subtotal, shippingFee, total, totalRetailValue, totalSavings };
-  }, [items, freeShippingThreshold, flatShippingFee]);
+  }, [items]);
 
   const value: CartContextValue = {
     items,

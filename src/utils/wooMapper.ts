@@ -215,7 +215,7 @@ function extractAttrOptions(attr: WcProductAttributeRaw): string[] {
 function cleanProductTitle(rawTitle: string, wooId?: number): string {
   const byWooId: Record<number, string> = {
     1911: 'Wireless Bone Conduction Headphones (IP68 Waterproof)',
-    1868: 'Women’s Smart Heated Vest',
+    1868: 'Women’s Rechargeable Heated Vest (Battery Not Included)',
     1858: 'Handheld Filtered Shower Head with Pressure Booster',
     1828: 'LED Neck Light Therapy Device',
     1760: 'Rechargeable Electric Heated Socks (3-Level Temp)',
@@ -633,7 +633,7 @@ export function mapWooProduct(raw: WcProductRaw): Product {
     imageAlt,
     description,
     craftStory:
-      'Every product at Fifty Dollar Shop is priced strictly at $50.00 flat, with free express US shipping on orders $100+ (2+ items) and $8 flat under $100.',
+      'Every product at Fifty Dollar Shop is priced strictly at $50.00 flat with completely free US shipping on every order.',
     highlights: [
       'Flat price: $50.00',
       `Category: ${normalizedCategories.join(', ')}`,
@@ -644,7 +644,7 @@ export function mapWooProduct(raw: WcProductRaw): Product {
     specs,
     careInstructions:
       'Inspect product care instructions included in your package or contact support@fiftydollarshop.com.',
-    shippingSummary: 'Free Express on $100+ (2+ items) · $8 flat under $100',
+    shippingSummary: 'Free US Shipping on Every Order · $50.00 Flat',
     seoTitle: `${name} ($50.00) – Fifty Dollar Shop`,
     seoDescription: tagline,
     seoKeywords: [name, ...normalizedCategories, '$50 flat', 'Fifty Dollar Shop'],
@@ -687,10 +687,44 @@ export function mapWooCategories(
 
   const usedCategoryImages = new Set<string>();
 
+  const CATEGORY_EDITORIAL_OVERRIDES: Record<
+    string,
+    {
+      heroTitle?: string;
+      seoTitle?: string;
+      seoDescription?: string;
+      description?: string;
+      shortNote?: string;
+    }
+  > = {
+    'new-year-2027': {
+      heroTitle: 'New Year 2027: Party Ready, Resolution Ready',
+      seoTitle: "New Year's Eve Party Outfit & Decor for $50 | New Year 2027 Gifts",
+      seoDescription:
+        'Sequin mini dresses, rhinestone clutches, party lights and January wellness gifts — everything $50 flat with free shipping in the USA.',
+      description:
+        'New Year\'s Eve is one night, but the photos last all year. Our New Year 2027 collection starts with the pieces that finish a party look — a black sequin mini dress that catches every light in the room, a rhinestone clutch with a chain so your hands stay free, and RGB party lights that turn a living room into the venue. Then January arrives, and the same collection turns practical: a hot and cold therapy massage gun for post-workout recovery, a UV self-cleaning water bottle for the gym bag, a portable blender for morning smoothies, and heated socks for cold feet on winter walks. Party or resolution, every item is $50 flat — no inflated "holiday pricing", no guessing what checkout will say, and shipping is completely free across the USA on every order.',
+      shortNote:
+        "Sequin dresses, rhinestone clutches and party lights for New Year's Eve, plus January wellness gifts to start the year right.",
+    },
+    'merry-christmas': {
+      shortNote:
+        'Lighted villages, lanterns and cozy decor that make a home feel like the holidays.',
+    },
+    'curated-gifts': {
+      shortNote:
+        'Hand-picked gifts for her and him: silk pillowcases, massage tools, heated socks and more.',
+    },
+    'new-arrivals': {
+      shortNote: 'Our newest finds, added every week, always $50 flat.',
+    },
+  };
+
   return sortedRaw.map((cat) => {
     const cleanName = decodeHtmlEntities((cat.name ?? '').trim());
     const cleanSlug =
       (cat.slug ?? '').trim() || cleanName.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+    const override = CATEGORY_EDITORIAL_OVERRIDES[cleanSlug.toLowerCase()];
     const matchingProducts = mappedProducts.filter(
       (p) =>
         p.categories?.some((c) => c.toLowerCase() === cleanName.toLowerCase()) ||
@@ -713,6 +747,7 @@ export function mapWooCategories(
     }
 
     const desc =
+      override?.description ||
       stripHtmlCleanly(cat.description) ||
       `Explore all ${cleanName} favorites priced strictly at $50.00 flat.`;
 
@@ -721,9 +756,14 @@ export function mapWooCategories(
       wooId: cat.id,
       slug: cleanSlug,
       label: cleanName,
+      heroTitle: override?.heroTitle,
+      seoTitle: override?.seoTitle,
+      seoDescription: override?.seoDescription,
       image,
-      shortNote: `${liveCount} ${liveCount === 1 ? 'Product' : 'Products'} · $50 Flat`,
-      headline: `${cleanName} — curated finds at $50 flat.`,
+      shortNote:
+        override?.shortNote ||
+        `${liveCount} ${liveCount === 1 ? 'Product' : 'Products'} · $50 Flat`,
+      headline: override?.heroTitle ?? `${cleanName} — curated finds at $50 flat.`,
       description: desc,
       highlightSpec: `$50.00 Flat · ${liveCount} Available`,
       wooCount: liveCount,

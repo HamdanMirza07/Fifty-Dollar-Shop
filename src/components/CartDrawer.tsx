@@ -220,23 +220,13 @@ export function CartDrawer() {
               </button>
             </div>
 
-            {/* Free Shipping Progress */}
+            {/* Free Shipping Banner */}
             {!lastOrder && items.length > 0 && (
               <div className="border-b border-slate-200/80 bg-slate-50 px-6 py-3">
                 <div className="flex items-center justify-between gap-2 text-xs font-medium text-slate-700">
                   <div className="flex items-center gap-2">
                     <Truck className="h-4 w-4 text-[#0047B3]" />
-                    {remainingForFreeShipping === 0 ? (
-                      <span>Complimentary express shipping unlocked.</span>
-                    ) : (
-                      <span>
-                        Add{' '}
-                        <span className="font-mono font-semibold text-slate-950 tabular-nums">
-                          {formatPrice(remainingForFreeShipping)}
-                        </span>{' '}
-                        more for free express shipping.
-                      </span>
-                    )}
+                    <span>100% Free shipping unlocked on every order.</span>
                   </div>
                   {totalSavings > 0 && (
                     <span className="font-mono text-[11px] text-emerald-700 tabular-nums">
@@ -245,12 +235,7 @@ export function CartDrawer() {
                   )}
                 </div>
                 <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-slate-200">
-                  <motion.div
-                    initial={false}
-                    animate={{ scaleX: freeShippingProgress }}
-                    transition={{ duration: 0.35, ease: STUDIO_EASE }}
-                    className="h-full w-full origin-left bg-[#0047B3]"
-                  />
+                  <div className="h-full w-full bg-[#0047B3]" />
                 </div>
               </div>
             )}
@@ -597,8 +582,8 @@ export function CartDrawer() {
                     <span className="font-mono tabular-nums">{formatPrice(subtotal)}</span>
                   </div>
                   <div className="flex justify-between text-slate-600">
-                    <span>Express Shipping</span>
-                    <span className="font-mono tabular-nums">
+                    <span>Shipping</span>
+                    <span className="font-mono font-semibold text-emerald-700 tabular-nums">
                       {shippingFee === 0 ? 'FREE' : formatPrice(shippingFee)}
                     </span>
                   </div>
