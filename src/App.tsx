@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect } from 'react';
+import { Suspense, lazy, useEffect, useRef } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { MotionConfig } from 'motion/react';
 import { StoreProvider } from './context/StoreContext';
@@ -53,11 +53,27 @@ const NotFoundPage = lazy(() =>
   import('./pages/NotFoundPage').then((m) => ({ default: m.NotFoundPage }))
 );
 
+declare global {
+  interface Window {
+    gtag?: (...args: unknown[]) => void;
+  }
+}
+
 function ScrollToTop() {
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
+  const isFirstMount = useRef(true);
+
   useEffect(() => {
     window.scrollTo(0, 0);
-  }, [pathname]);
+    if (isFirstMount.current) {
+      isFirstMount.current = false;
+      return;
+    }
+    window.gtag?.('config', 'G-R2WPZGN0QF', {
+      page_path: `${pathname}${search}`,
+    });
+  }, [pathname, search]);
+
   return null;
 }
 
