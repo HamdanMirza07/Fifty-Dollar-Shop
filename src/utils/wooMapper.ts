@@ -120,6 +120,23 @@ export function decodeHtmlEntities(input: string): string {
     });
 }
 
+export function cleanSupplierDescription(text: string): string {
+  if (!text) return '';
+  let cleaned = text
+    // Remove bracketed or inline Chinese supplier specification blocks (e.g., 【产品名称】：... , 品名：...)
+    .replace(/【[^】]*[\u4e00-\u9fff\u3400-\u4dbf][^】]*】\s*[:：]?[^【\n]*?(?=(\s*【|$))/g, ' ')
+    .replace(/\b品名\s*[:：][^\n]*/g, ' ')
+    .replace(/[^\s.;,]*[\u4e00-\u9fff\u3400-\u4dbf]+[^\n]*/g, ' ')
+    // Strip leading supplier "Overview" label
+    .replace(/^overview\b[\s:—–-]*/i, '')
+    // Clean any leftover supplier marketplace keywords inside body copy
+    .replace(/\b(cross-border\s*hot-selling(\s*202\d)?|amazon\s*hot[- ]?selling)\b/gi, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  return cleaned;
+}
+
 export function stripHtmlCleanly(rawHtml: string | undefined): string {
   if (!rawHtml) return '';
   const withoutScripts = rawHtml
@@ -129,7 +146,7 @@ export function stripHtmlCleanly(rawHtml: string | undefined): string {
     .replace(/<\s*br\s*\/?>/gi, '\n')
     .replace(/<\/\s*(p|div|li|h[1-6]|tr)\s*>/gi, ' ')
     .replace(/<[^>]+>/g, ' ');
-  return decodeHtmlEntities(withBreaks).replace(/\s+/g, ' ').trim();
+  return cleanSupplierDescription(decodeHtmlEntities(withBreaks).replace(/\s+/g, ' ').trim());
 }
 
 export function sanitizeImageUrl(raw: unknown): string {

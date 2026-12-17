@@ -434,7 +434,7 @@ export function CartDrawer() {
                           maxLength={60}
                           value={firstName}
                           onChange={(e) => setFirstName(e.target.value)}
-                          placeholder="Jordan"
+                          placeholder="First name"
                           className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-950 placeholder:text-slate-400 focus:border-[#0047B3] focus:outline-none"
                         />
                       </div>
@@ -448,7 +448,7 @@ export function CartDrawer() {
                           maxLength={60}
                           value={lastName}
                           onChange={(e) => setLastName(e.target.value)}
-                          placeholder="Miller"
+                          placeholder="Last name"
                           className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-950 placeholder:text-slate-400 focus:border-[#0047B3] focus:outline-none"
                         />
                       </div>
@@ -577,9 +577,7 @@ export function CartDrawer() {
                               {storeSettings.cardProviderLabel}
                             </p>
                             <p className="mt-0.5 text-[11px] leading-relaxed text-slate-600">
-                              {gatewayStatus.stripeConfigured
-                                ? 'Redirects safely to encrypted Stripe Checkout—card numbers never touch this browser.'
-                                : 'Stripe Checkout (Visa, Mastercard, Amex, Apple Pay) activates once STRIPE_SECRET_KEY is configured on the server.'}
+                              Redirects safely to encrypted Stripe Checkout—card numbers never touch this browser.
                             </p>
                           </div>
                         </div>

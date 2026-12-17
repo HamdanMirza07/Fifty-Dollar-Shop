@@ -155,7 +155,10 @@ async function startServer() {
     const forceRefresh = req.query.refresh === '1';
     try {
       const catalog = await getEffectiveCatalog(forceRefresh);
-      res.setHeader('Cache-Control', 'no-store');
+      res.setHeader(
+        'Cache-Control',
+        forceRefresh ? 'no-store' : 'public, max-age=60, s-maxage=300, stale-while-revalidate=600'
+      );
       res.json({
         ok: true,
         source: catalog.source,

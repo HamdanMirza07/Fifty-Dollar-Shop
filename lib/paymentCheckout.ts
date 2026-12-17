@@ -115,7 +115,7 @@ async function createStripeCheckoutSession(params: {
   if (!stripeKey) {
     return {
       ok: false,
-      error: 'Stripe card payments are not configured yet (STRIPE_SECRET_KEY missing).',
+      error: 'Online card checkout is temporarily unavailable. Please try again shortly or contact support@fiftydollarshop.com.',
     };
   }
 

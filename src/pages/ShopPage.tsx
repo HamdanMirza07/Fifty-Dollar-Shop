@@ -463,8 +463,9 @@ export function ShopPage() {
                 ))}
 
                 <span className="font-mono text-xs text-slate-500 tabular-nums">
-                  Showing {filteredProducts.length > 0 ? 1 : 0}–{filteredProducts.length} of{' '}
-                  {products.length} Results
+                  {selectedCategory === 'All'
+                    ? `Showing ${filteredProducts.length} of ${products.length} Results`
+                    : `Showing ${filteredProducts.length} of ${getCategoryCount(selectedCategory)} in ${selectedCategory}`}
                 </span>
               </div>
 

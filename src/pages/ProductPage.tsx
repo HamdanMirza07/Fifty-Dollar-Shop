@@ -599,7 +599,7 @@ export function ProductPage() {
                         type="search"
                         value={benchQuery}
                         onChange={(e) => setBenchQuery(e.target.value)}
-                        placeholder="Find object..."
+                        placeholder="Search more $50 finds..."
                         aria-label="Filter studio bench objects"
                         className="w-36 rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-xs text-slate-900 focus:border-[#0047B3] focus:outline-none"
                       />

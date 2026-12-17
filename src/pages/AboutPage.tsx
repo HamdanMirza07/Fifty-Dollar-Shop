@@ -12,60 +12,60 @@ import {
 import { SeoHead } from '../components/SeoHead';
 import { ProductImage } from '../components/ProductImage';
 import { useCart } from '../context/CartContext';
-import { useStore } from '../context/StoreContext';
+import { productBelongsToCategory, useStore } from '../context/StoreContext';
 import { PageTransition, RevealBlock, STUDIO_EASE } from '../components/MotionPrimitives';
 
 const MILESTONES = [
   {
-    year: '2023',
-    title: 'The Flat-Price Thesis',
-    summary:
-      'Founded with a single rule: strip away luxury retail markups and cap every design release strictly at $50.00.',
-  },
-  {
     year: '2024',
-    title: 'Direct Foundry Network',
+    title: 'The Flat-Price Rule',
     summary:
-      'Established direct batch agreements with specialist workshops for 316L horology, acoustic tuning, and Grasse-sourced perfumery.',
+      'Started Fifty Dollar Shop with one simple promise: remove confusing price tiers and price every product at $50.00 flat.',
   },
   {
     year: '2025',
-    title: 'Six Disciplines Standardized',
+    title: 'Direct Supplier Partnerships',
     summary:
-      'Expanded the catalog across six core everyday categories—Watches, Audio, Fragrance, Coffee Ware, Leather Carry, and Lighting.',
+      'Partnered directly with manufacturers across cozy home textiles, seasonal decor, heated winter apparel, and daily wellness gadgets.',
   },
   {
-    year: '2026–27',
-    title: 'Global Studio Dispatch',
+    year: '2026',
+    title: 'Curated $50 Collections',
     summary:
-      'Launched 24-hour dispatch hubs with free express delivery over $100 and streamlined collector support.',
+      'Organized the catalog across Merry Christmas, New Year 2027, Curated Gifts, and New Arrivals—each backed by live inventory.',
+  },
+  {
+    year: '2027',
+    title: 'Fast US Dispatch & Stripe Checkout',
+    summary:
+      'Upgraded checkout with encrypted Stripe card payments and free express delivery automatically unlocked on every $100+ (2+ items) order.',
   },
 ];
 
 const STUDIO_FAQS = [
   {
     id: 'how-fifty',
-    question: 'How does Fifty Dollar Shop keep flagship materials strictly at $50?',
+    question: 'Why is every product at Fifty Dollar Shop priced at $50.00 flat?',
     answer:
-      'Traditional retail multiplies manufacturing cost by 3.5× to 5× across distributors, department stores, licensing fees, and flagship leases. By commissioning small runs straight from partner workshops and shipping directly to collectors, we invest the budget into 316L steel, full-grain cowhide, and solid brass while capping the final price at $50.00.',
+      'Instead of cycling through inflated list prices and confusing holiday markups, we curate gifts, home textiles, heated outerwear, and wellness essentials that fit cleanly under one honest $50.00 flat price.',
   },
   {
     id: 'returns',
-    question: 'Do $50 objects include a 30-day return window?',
+    question: 'Do $50 items include a 30-day return window?',
     answer:
-      'Yes. Every item leaves our studio with an individual inspection card and a 30-day no-questions return guarantee serviced directly by our support team.',
+      'Yes. Every order includes a 30-day easy return guarantee serviced directly by our support team at support@fiftydollarshop.com.',
   },
   {
     id: 'shipping',
     question: 'How fast is delivery and how does free shipping work?',
     answer:
-      'Orders placed before 2:00 PM ship within 24 hours from our nearest fulfillment hub. Combining any two $50 releases ($100+ total) automatically unlocks complimentary express shipping at checkout.',
+      'In-stock orders dispatch within 24 business hours. Single-item orders ship for an $8.00 flat fee, while combining any two or more $50 items ($100+ subtotal) automatically unlocks free express shipping at checkout.',
   },
   {
     id: 'corporate',
-    question: 'Do you fulfill bulk corporate gifting or studio welcome kits?',
+    question: 'Do you fulfill bulk holiday or team gifting orders?',
     answer:
-      'Yes. Because every object across all six categories costs the same $50.00 flat, teams and agencies can mix watches, ANC headphones, leather slings, and brass lamps effortlessly for client or employee gifting via our Contact page.',
+      'Yes. Because every product across all collections costs $50.00 flat, teams and families can mix cozy throws, tea & coffee gift boxes, festive decor, and winter gear easily through our Contact page.',
   },
 ];
 
@@ -77,22 +77,38 @@ export function AboutPage() {
   );
   const [openFaqId, setOpenFaqId] = useState<string>(STUDIO_FAQS[0].id);
 
+  const featuredByCategory = useMemo(() => {
+    const picks: Array<{ categoryLabel: string; product: (typeof products)[number] }> = [];
+    const seenIds = new Set<string>();
+    for (const cat of categories) {
+      const match =
+        products.find((p) => !seenIds.has(p.id) && productBelongsToCategory(p, cat.id)) ??
+        products.find((p) => productBelongsToCategory(p, cat.id));
+      if (match) {
+        seenIds.add(match.id);
+        picks.push({ categoryLabel: cat.label, product: match });
+      }
+    }
+    return picks;
+  }, [categories, products]);
+
   const inspectedProduct = useMemo(
-    () => products.find((p) => p.id === selectedProdId) ?? products[0],
-    [products, selectedProdId]
+    () =>
+      products.find((p) => p.id === selectedProdId) ??
+      featuredByCategory[0]?.product ??
+      products[0],
+    [products, selectedProdId, featuredByCategory]
   );
 
   const montageProducts = useMemo(() => {
-    const picks = [products[0], products[1], products[4], products[5]].filter(
-      Boolean
-    );
+    const picks = featuredByCategory.map((entry) => entry.product).slice(0, 4);
     return picks.length >= 2 ? picks : products.slice(0, 4);
-  }, [products]);
+  }, [featuredByCategory, products]);
 
   const featuredQuotes = useMemo(
     () =>
       products
-        .filter((prod) => prod.reviews.length > 0)
+        .filter((prod) => prod.reviewCount > 0 && prod.reviews.length > 0)
         .slice(0, 3)
         .map((prod) => ({
           ...prod.reviews[0],
@@ -118,12 +134,12 @@ export function AboutPage() {
     <PageTransition>
       <SeoHead
         title="About Us – Our $50 Flat-Price Standard | Fifty Dollar Shop"
-        description="Discover how Fifty Dollar Shop partners directly with specialist foundries and ateliers to deliver $150+ flagship everyday objects strictly at $50.00."
+        description="Learn how Fifty Dollar Shop makes thoughtful gifting and cozy home shopping simple: seasonal decor, throws, heated wear, and daily wellness finds strictly at $50.00 flat."
         keywords={[
           'About Fifty Dollar Shop',
-          'direct to consumer luxury',
-          'zero markup retail',
-          '$50 design brand',
+          'fifty dollar gifts',
+          '$50 flat price store',
+          'home decor and gifts $50',
         ]}
         canonicalPath="/about"
         structuredData={aboutStructuredData}
@@ -141,23 +157,23 @@ export function AboutPage() {
             {/* Left Story Proposition */}
             <div className="lg:col-span-6">
               <span className="font-mono text-[11px] font-bold uppercase tracking-[0.2em] text-[#FFC20E]">
-                Our Philosophy &amp; Studio
+                About Fifty Dollar Shop
               </span>
 
               <h1 className="mt-3 font-display text-3xl font-bold tracking-tight text-white sm:text-5xl text-balance">
-                One honest price. Zero retail theater.
+                One honest price. Thoughtful gifts &amp; home finds.
               </h1>
 
               <p className="mt-5 text-base leading-relaxed text-blue-100/90 sm:text-lg">
-                Fifty Dollar Shop started with a clear question: what happens when you commission directly from the factories behind $160 watches, $180 leather carry, and $150 brass lamps—and cap every object on the shelf at fifty dollars?
+                Fifty Dollar Shop started with a simple idea: online shopping shouldn&rsquo;t require comparing dozens of markups. Every item across cozy throws, heated winter essentials, ceramic dinnerware, wellness gadgets, and festive decor sits at one clear price.
               </p>
 
               <p className="mt-3.5 text-sm leading-relaxed text-blue-100/80 sm:text-base">
-                No fake holiday markdowns, no middleman layers, and no seasonal clearance games. Every studio release maximizes material density strictly under our{' '}
+                No confusing price tiers and no surprise markups at checkout. Everything in the catalog is priced strictly at{' '}
                 <span className="font-mono font-bold text-[#FFC20E] tabular-nums">
                   {formatPrice(50)}
                 </span>{' '}
-                ceiling.
+                flat, with free express shipping unlocked automatically at $100+ (any 2 items).
               </p>
 
               <div className="mt-7 flex flex-wrap items-center gap-3.5">
@@ -172,7 +188,7 @@ export function AboutPage() {
                   to="/contact"
                   className="inline-flex min-h-[44px] items-center rounded-full border border-white/30 bg-white/10 px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-white/20 whitespace-nowrap"
                 >
-                  Contact Our Studio
+                  Contact Support
                 </Link>
               </div>
             </div>
@@ -180,13 +196,11 @@ export function AboutPage() {
             {/* Right Asymmetric 2x2 Visual Proof Montage */}
             <div className="lg:col-span-6">
               <div className="grid grid-cols-2 gap-3.5 sm:gap-4">
-                {montageProducts.map((item, idx) => (
+                {montageProducts.map((item) => (
                   <Link
                     key={item.id}
                     to={`/product/${item.slug}`}
-                    className={`group relative overflow-hidden rounded-2xl border border-white/20 bg-white/10 shadow-xl ${
-                      idx === 0 || idx === 3 ? 'aspect-[4/3]' : 'aspect-[4/3]'
-                    }`}
+                    className="group relative aspect-[4/3] overflow-hidden rounded-2xl border border-white/20 bg-white/10 shadow-xl"
                   >
                     <ProductImage
                       src={item.image}
@@ -210,29 +224,29 @@ export function AboutPage() {
         </div>
       </section>
 
-      {/* Section 2: Studio Benchmark Metrics */}
+      {/* Section 2: Store Benchmark Metrics */}
       <section className="border-b border-slate-200 bg-white py-10 sm:py-12">
         <div className="mx-auto grid max-w-7xl grid-cols-2 gap-6 px-4 sm:px-6 lg:grid-cols-4 lg:gap-8 lg:px-8">
           {[
             {
               value: formatPrice(50),
-              label: 'Strict Price Ceiling',
-              note: 'Every item, every season',
+              label: 'Flat Price Storewide',
+              note: 'Every item, every category',
             },
             {
-              value: `${formatPrice(165, { compact: true })}+`,
-              label: 'Avg. Retail Value',
-              note: 'Independent tier equivalence',
+              value: `${formatPrice(100, { compact: true })}+`,
+              label: 'Free Express Shipping',
+              note: 'Automatic on any 2+ items',
             },
             {
-              value: '0 Tiers',
-              label: 'Distributor Markups',
-              note: 'Foundry-to-door model',
+              value: '24 Hours',
+              label: 'Fast US Dispatch',
+              note: 'Mon–Sat fulfillment turnaround',
             },
             {
               value: '30 Days',
               label: 'Easy Returns',
-              note: 'Prepaid return labels',
+              note: 'Hassle-free return support',
             },
           ].map((stat) => (
             <div key={stat.label} className="border-slate-200 sm:pr-4">
@@ -248,52 +262,50 @@ export function AboutPage() {
         </div>
       </section>
 
-      {/* Section 3: Interactive Material & Price Transparency Explorer */}
+      {/* Section 3: Interactive Collection Spotlight */}
       <section className="border-b border-slate-200/70 bg-[#F6F8FC] py-14 sm:py-16">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="max-w-2xl">
             <span className="font-mono text-[11px] font-bold uppercase tracking-[0.2em] text-[#0047B3]">
-              Open Material Ledger
+              Inside the $50 Catalog
             </span>
             <h2 className="mt-1.5 font-display text-2xl font-bold tracking-tight text-slate-950 sm:text-3xl">
-              Inspect what goes into a $50 release
+              Explore featured picks across every collection
             </h2>
             <p className="mt-2 text-sm text-slate-600 sm:text-base">
-              Select any studio discipline below to compare traditional department-store pricing against our direct foundry release.
+              Select any collection below to preview a featured release—all priced strictly at $50.00 flat.
             </p>
           </div>
 
           {inspectedProduct && (
             <>
-              {/* Interactive Discipline Tabs */}
               <div className="mt-7 flex flex-wrap gap-2">
-                {products.map((item) => {
-                  const active = item.id === inspectedProduct.id;
+                {featuredByCategory.map(({ categoryLabel, product }) => {
+                  const active = product.id === inspectedProduct.id;
                   return (
                     <button
-                      key={item.id}
+                      key={categoryLabel}
                       type="button"
-                      onClick={() => setSelectedProdId(item.id)}
+                      onClick={() => setSelectedProdId(product.id)}
                       className={`rounded-full px-4 py-2 text-xs font-semibold transition-colors whitespace-nowrap ${
                         active
                           ? 'bg-[#0047B3] text-white shadow-sm'
                           : 'border border-slate-200 bg-white text-slate-700 hover:border-[#0047B3] hover:text-[#0047B3]'
                       }`}
                     >
-                      {item.category}
+                      {categoryLabel}
                     </button>
                   );
                 })}
               </div>
 
-              {/* Dynamic Specification Card */}
               <AnimatePresence mode="wait">
                 <motion.div
                   key={inspectedProduct.id}
                   initial={{ opacity: 0, y: 10 }}
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, y: -6 }}
-                  transition={{ duration: 0.24, ease: STUDIO_EASE }}
+                  transition={{ duration: 0.2, ease: STUDIO_EASE }}
                   className="mt-6 grid grid-cols-1 items-stretch overflow-hidden rounded-3xl border border-slate-200/90 bg-white shadow-sm lg:grid-cols-12"
                 >
                   <div className="relative aspect-[4/3] bg-[#F1F4F9] lg:col-span-5 lg:aspect-auto">
@@ -321,11 +333,10 @@ export function AboutPage() {
                       <h3 className="mt-2 font-display text-2xl font-bold text-slate-950">
                         {inspectedProduct.name}
                       </h3>
-                      <p className="mt-2 text-sm leading-relaxed text-slate-600">
+                      <p className="mt-2 line-clamp-3 text-sm leading-relaxed text-slate-600">
                         {inspectedProduct.description}
                       </p>
 
-                      {/* 3 Real Engineering Specs from the Product */}
                       <div className="mt-6 grid grid-cols-1 gap-3 border-t border-slate-100 pt-5 sm:grid-cols-3">
                         {inspectedProduct.specs.slice(0, 3).map((spec) => (
                           <div
@@ -343,13 +354,12 @@ export function AboutPage() {
                       </div>
                     </div>
 
-                    {/* Price Comparison Footer */}
                     <div className="mt-6 flex flex-wrap items-center justify-between gap-4 border-t border-slate-100 pt-5">
                       <div className="flex items-center gap-6">
                         {inspectedProduct.compareAtPrice > inspectedProduct.price && (
                           <div>
                             <span className="block text-[11px] font-medium text-slate-500">
-                              Typical Retail
+                              Regular Value
                             </span>
                             <span className="font-mono text-base font-semibold text-slate-400 line-through tabular-nums">
                               {formatPrice(inspectedProduct.compareAtPrice)}
@@ -358,7 +368,7 @@ export function AboutPage() {
                         )}
                         <div>
                           <span className="block text-[11px] font-semibold text-[#0047B3]">
-                            Studio Direct
+                            Flat Price
                           </span>
                           <span className="font-mono text-2xl font-bold text-slate-950 tabular-nums">
                             {formatPrice(inspectedProduct.price)}
@@ -370,7 +380,7 @@ export function AboutPage() {
                         to={`/product/${inspectedProduct.slug}`}
                         className="inline-flex min-h-[40px] items-center gap-2 rounded-full bg-[#0047B3] px-5 py-2 text-xs font-bold text-white transition-colors hover:bg-[#021B4D]"
                       >
-                        <span>Inspect {inspectedProduct.name}</span>
+                        <span>View Product</span>
                         <ArrowRight className="h-3.5 w-3.5" />
                       </Link>
                     </div>
@@ -387,10 +397,10 @@ export function AboutPage() {
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <RevealBlock className="max-w-2xl">
             <span className="font-mono text-[11px] font-bold uppercase tracking-[0.2em] text-[#0047B3]">
-              How We Build
+              How We Curate
             </span>
             <h2 className="mt-1.5 font-display text-2xl font-bold tracking-tight text-slate-950 sm:text-3xl">
-              Three rules behind every object we release
+              Three rules behind every item in our store
             </h2>
           </RevealBlock>
 
@@ -403,13 +413,13 @@ export function AboutPage() {
               },
               {
                 num: '02.',
-                title: 'Direct Studio Sourcing',
+                title: 'Direct Supplier Sourcing',
                 body: 'We source directly from vetted manufacturing partners across home decor, cozy textiles, seasonal gifting, and wellness gadgets—avoiding inflated retail price tiers.',
               },
               {
                 num: '03.',
-                title: '30-Day Studio Returns',
-                body: 'Every Fifty Dollar Shop edition carries a 30-day no-questions return window serviced directly by our studio team.',
+                title: '30-Day Easy Returns',
+                body: 'Every Fifty Dollar Shop order carries a 30-day return window with transparent shipping rules ($8 flat under $100, free express at $100+).',
               },
             ].map((item, idx) => (
               <motion.div
@@ -417,7 +427,7 @@ export function AboutPage() {
                 initial={{ opacity: 0, y: 16 }}
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true, amount: 0.16 }}
-                transition={{ duration: 0.4, delay: idx * 0.08, ease: STUDIO_EASE }}
+                transition={{ duration: 0.35, delay: idx * 0.06, ease: STUDIO_EASE }}
                 whileHover={{ y: -3 }}
                 className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-[#F8FAFD] p-6 transition-all duration-200 hover:border-[#0047B3]/35 hover:bg-white hover:shadow-md"
               >
@@ -433,7 +443,7 @@ export function AboutPage() {
                   </p>
                 </div>
                 <div className="mt-6 border-t border-slate-200/70 pt-3 font-mono text-[11px] font-semibold text-slate-500">
-                  Standardized across all {categories.length} disciplines
+                  Available across all {categories.length || 4} collections
                 </div>
               </motion.div>
             ))}
@@ -441,15 +451,15 @@ export function AboutPage() {
         </div>
       </section>
 
-      {/* Section 5: Studio Journey & Milestones */}
+      {/* Section 5: Store Milestones */}
       <section className="border-b border-slate-200/70 bg-gradient-to-b from-[#FAF7F2] via-[#F7F3EB] to-[#FAF8F4] py-14 sm:py-16">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="max-w-2xl">
             <span className="font-mono text-[11px] font-bold uppercase tracking-[0.2em] text-[#0047B3]">
-              Studio Timeline
+              Store Story
             </span>
             <h2 className="mt-1.5 font-display text-2xl font-bold tracking-tight text-slate-950 sm:text-3xl">
-              From a single sketch to six design studios
+              How Fifty Dollar Shop keeps every gift $50 flat
             </h2>
           </div>
 
@@ -476,30 +486,30 @@ export function AboutPage() {
         </div>
       </section>
 
-      {/* Section 6: Collector Commitments + Interactive FAQ Accordion */}
+      {/* Section 6: Store Commitments + Interactive FAQ Accordion */}
       <section className="border-b border-slate-200/70 bg-white py-14 sm:py-16">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="grid grid-cols-1 gap-10 lg:grid-cols-12 lg:gap-12">
             {/* Left Commitments & Corporate Gifting */}
             <div className="lg:col-span-5">
               <span className="font-mono text-[11px] font-bold uppercase tracking-[0.2em] text-[#0047B3]">
-                Collector Standards
+                Customer Promise
               </span>
               <h2 className="mt-1.5 font-display text-2xl font-bold tracking-tight text-slate-950 sm:text-3xl">
-                Built for gifting, daily carry, and thoughtful spaces.
+                Built for thoughtful gifts, cozy homes, and everyday value.
               </h2>
               <p className="mt-3 text-sm leading-relaxed text-slate-600">
-                Whether ordering a single watch or curating studio welcome kits for an entire team, our flat $50 pricing keeps planning simple and quality consistent.
+                Whether picking up a single holiday gift or ordering seasonal bundles for family and coworkers, our flat $50 pricing keeps shopping effortless.
               </p>
 
               <div className="mt-6 space-y-3">
                 {[
-                  'Uniform $50.00 pricing across every category',
-                  'Complimentary express shipping on orders $100+',
-                  'Protective studio packaging ready for gifting',
-                  'Direct Bank Transfer (WISE) checkout',
-                  'Individually serialized inspection cards',
-                  'Dedicated corporate & bulk studio inquiries',
+                  'Uniform $50.00 flat pricing across every category',
+                  'Free express shipping automatically unlocked at $100+ (2+ items)',
+                  '$8.00 flat standard US shipping on single-item orders',
+                  'Encrypted Card Checkout via Stripe (Visa, Mastercard & Apple Pay)',
+                  '30-day no-questions return policy',
+                  'Dedicated support for holiday and bulk gift orders',
                 ].map((point) => (
                   <div key={point} className="flex items-start gap-2.5 text-sm text-slate-700">
                     <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#0047B3]" />
@@ -526,7 +536,7 @@ export function AboutPage() {
                   Common Questions
                 </h3>
                 <p className="mt-1 text-xs text-slate-500">
-                  Clear answers about materials, returns, and fulfillment.
+                  Clear answers about pricing, shipping, and returns.
                 </p>
 
                 <div className="mt-5 divide-y divide-slate-200/80">
@@ -572,61 +582,65 @@ export function AboutPage() {
         </div>
       </section>
 
-      {/* Section 7: Verified Buyer Proof + Final Conversion Callout */}
+      {/* Section 7: Verified Reviews (only when real reviews exist) + Closing Banner */}
       <section className="bg-[#F6F8FC] py-14 sm:py-16">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <div className="flex flex-wrap items-end justify-between gap-4">
-            <div>
-              <span className="font-mono text-[11px] font-bold uppercase tracking-[0.2em] text-[#0047B3]">
-                Verified Collectors
-              </span>
-              <h2 className="mt-1 font-display text-2xl font-bold tracking-tight text-slate-950 sm:text-3xl">
-                What owners notice first
-              </h2>
-            </div>
-            <Link
-              to="/shop"
-              className="inline-flex items-center gap-1 text-xs font-semibold text-[#0052CC] hover:text-[#00358A] sm:text-sm"
-            >
-              <span>Shop All Releases</span>
-              <ArrowRight className="h-3.5 w-3.5" />
-            </Link>
-          </div>
-
-          <div className="mt-7 grid grid-cols-1 gap-5 md:grid-cols-3">
-            {featuredQuotes.map((rev) => (
-              <article
-                key={rev.id}
-                className="flex flex-col justify-between rounded-2xl border border-slate-200/90 bg-white p-5 shadow-2xs"
-              >
+          {featuredQuotes.length > 0 && (
+            <div className="mb-12">
+              <div className="flex flex-wrap items-end justify-between gap-4">
                 <div>
-                  <Quote className="h-6 w-6 text-[#0047B3]/25" />
-                  <p className="mt-3 text-sm leading-relaxed text-slate-700">
-                    “{rev.comment}”
-                  </p>
+                  <span className="font-mono text-[11px] font-bold uppercase tracking-[0.2em] text-[#0047B3]">
+                    Customer Feedback
+                  </span>
+                  <h2 className="mt-1 font-display text-2xl font-bold tracking-tight text-slate-950 sm:text-3xl">
+                    Verified buyer reviews
+                  </h2>
                 </div>
-                <div className="mt-5 flex items-center justify-between border-t border-slate-100 pt-3 text-xs">
-                  <div>
-                    <span className="block font-display font-bold text-slate-950">
-                      {rev.author}
-                    </span>
-                    <span className="text-[11px] text-slate-500">
-                      {rev.role} · {rev.verifiedVariant}
-                    </span>
-                  </div>
-                  <Link
-                    to={`/product/${rev.slug}`}
-                    className="font-semibold text-[#0047B3] hover:underline"
+                <Link
+                  to="/shop"
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-[#0052CC] hover:text-[#00358A] sm:text-sm"
+                >
+                  <span>Shop All $50 Finds</span>
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </Link>
+              </div>
+
+              <div className="mt-7 grid grid-cols-1 gap-5 md:grid-cols-3">
+                {featuredQuotes.map((rev) => (
+                  <article
+                    key={rev.id}
+                    className="flex flex-col justify-between rounded-2xl border border-slate-200/90 bg-white p-5 shadow-2xs"
                   >
-                    {rev.category} →
-                  </Link>
-                </div>
-              </article>
-            ))}
-          </div>
+                    <div>
+                      <Quote className="h-6 w-6 text-[#0047B3]/25" />
+                      <p className="mt-3 text-sm leading-relaxed text-slate-700">
+                        “{rev.comment}”
+                      </p>
+                    </div>
+                    <div className="mt-5 flex items-center justify-between border-t border-slate-100 pt-3 text-xs">
+                      <div>
+                        <span className="block font-display font-bold text-slate-950">
+                          {rev.author}
+                        </span>
+                        <span className="text-[11px] text-slate-500">
+                          {rev.role} · {rev.verifiedVariant}
+                        </span>
+                      </div>
+                      <Link
+                        to={`/product/${rev.slug}`}
+                        className="font-semibold text-[#0047B3] hover:underline"
+                      >
+                        {rev.category} →
+                      </Link>
+                    </div>
+                  </article>
+                ))}
+              </div>
+            </div>
+          )}
 
           {/* Closing Royal Blue Callout Banner */}
-          <div className="mt-12 flex flex-col items-start justify-between gap-6 rounded-3xl bg-gradient-to-r from-[#021B4D] via-[#033A9E] to-[#0052CC] p-7 text-white shadow-xl sm:flex-row sm:items-center sm:p-10">
+          <div className="flex flex-col items-start justify-between gap-6 rounded-3xl bg-gradient-to-r from-[#021B4D] via-[#033A9E] to-[#0052CC] p-7 text-white shadow-xl sm:flex-row sm:items-center sm:p-10">
             <div className="max-w-xl">
               <div className="flex flex-wrap items-center gap-4 text-xs font-medium text-blue-100">
                 <span className="inline-flex items-center gap-1.5">
@@ -640,7 +654,7 @@ export function AboutPage() {
                 </span>
               </div>
               <h2 className="mt-2.5 font-display text-2xl font-bold tracking-tight sm:text-3xl">
-                Ready to browse every object at {formatPrice(50, { compact: true })} flat?
+                Ready to browse every item at {formatPrice(50, { compact: true })} flat?
               </h2>
             </div>
 

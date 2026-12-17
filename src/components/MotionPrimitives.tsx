@@ -23,10 +23,9 @@ export function ScrollProgressBar() {
 export function PageTransition({ children }: { children: ReactNode }) {
   return (
     <motion.div
-      initial={{ opacity: 0 }}
+      initial={{ opacity: 0.94 }}
       animate={{ opacity: 1 }}
-      exit={{ opacity: 0 }}
-      transition={{ duration: 0.24, ease: STUDIO_EASE }}
+      transition={{ duration: 0.12, ease: STUDIO_EASE }}
     >
       {children}
     </motion.div>

@@ -377,7 +377,7 @@ export function CheckoutPage() {
                     maxLength={60}
                     value={firstName}
                     onChange={(e) => setFirstName(e.target.value)}
-                    placeholder="Jordan"
+                    placeholder="First name"
                     className="mt-1.5 min-h-[42px] w-full rounded-xl border border-slate-300 px-3.5 text-sm text-slate-950 placeholder:text-slate-400 focus:border-[#0047B3] focus:outline-none"
                   />
                 </div>
@@ -392,7 +392,7 @@ export function CheckoutPage() {
                     maxLength={60}
                     value={lastName}
                     onChange={(e) => setLastName(e.target.value)}
-                    placeholder="Miller"
+                    placeholder="Last name"
                     className="mt-1.5 min-h-[42px] w-full rounded-xl border border-slate-300 px-3.5 text-sm text-slate-950 placeholder:text-slate-400 focus:border-[#0047B3] focus:outline-none"
                   />
                 </div>
@@ -533,9 +533,7 @@ export function CheckoutPage() {
                           {storeSettings.cardProviderLabel}
                         </p>
                         <p className="mt-1 text-xs leading-relaxed text-slate-600">
-                          {gatewayStatus.stripeConfigured
-                            ? 'Pay safely with Visa, Mastercard, American Express, Apple Pay, or Google Pay on Stripe’s encrypted checkout page.'
-                            : 'Stripe Checkout gateway (card payments) will open immediately once STRIPE_SECRET_KEY is active on the server.'}
+                          Pay safely with Visa, Mastercard, American Express, Apple Pay, or Google Pay on Stripe’s encrypted checkout page.
                         </p>
                       </div>
                     </div>

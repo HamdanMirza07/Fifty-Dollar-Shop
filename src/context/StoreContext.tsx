@@ -134,6 +134,7 @@ export interface StoreOrder {
 const BLOGS_KEY = 'fds_studio_blogs_v2';
 const SETTINGS_KEY = 'fds_store_settings_v3';
 const CATALOG_OVERRIDES_KEY = 'fds_catalog_overrides_v1';
+const CATALOG_CACHE_KEY = 'fds_catalog_cache_v2';
 
 const LEGACY_KEYS_TO_PURGE = [
   'fds_admin_password_v1',
@@ -432,12 +433,30 @@ function mergeSettingsSafely(
 }
 
 export function StoreProvider({ children }: { children: ReactNode }) {
-  const [products, setProducts] = useState<Product[]>([]);
-  const [categories, setCategories] = useState<CategoryDefinition[]>([]);
-  const [catalogLoading, setCatalogLoading] = useState<boolean>(true);
+  const initialCachedCatalog = (() => {
+    const cached = readJsonStorage<{
+      products?: Product[];
+      categories?: CategoryDefinition[];
+      cachedAt?: number;
+    }>(CATALOG_CACHE_KEY, {});
+    const validProds = Array.isArray(cached?.products) ? cached.products : [];
+    const validCats = Array.isArray(cached?.categories) ? cached.categories : [];
+    const validTs = typeof cached?.cachedAt === 'number' ? cached.cachedAt : null;
+    return { validProds, validCats, validTs };
+  })();
+
+  const [products, setProducts] = useState<Product[]>(() => initialCachedCatalog.validProds);
+  const [categories, setCategories] = useState<CategoryDefinition[]>(
+    () => initialCachedCatalog.validCats
+  );
+  const [catalogLoading, setCatalogLoading] = useState<boolean>(
+    () => initialCachedCatalog.validProds.length === 0
+  );
   const [catalogError, setCatalogError] = useState<string | null>(null);
   const [missingCredentials, setMissingCredentials] = useState<boolean>(false);
-  const [lastSyncedAt, setLastSyncedAt] = useState<number | null>(null);
+  const [lastSyncedAt, setLastSyncedAt] = useState<number | null>(
+    () => initialCachedCatalog.validTs
+  );
 
   const [blogs, setBlogs] = useState<BlogPost[]>(() => {
     const stored = readJsonStorage<BlogPost[]>(BLOGS_KEY, SEED_BLOGS);
@@ -693,19 +712,32 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, [adminToken, refreshOrders, refreshSecurityStatus]);
 
   const refreshCatalog = useCallback(async (force = false) => {
-    setCatalogLoading(true);
+    if (force) {
+      setCatalogLoading(true);
+    }
     setCatalogError(null);
 
     const localOverrides = normalizeCatalogOverrides(
       readJsonStorage<CatalogOverrides>(CATALOG_OVERRIDES_KEY, createEmptyCatalogOverrides())
     );
 
+    const persistCache = (nextProds: Product[], nextCats: CategoryDefinition[], syncedTs: number) => {
+      try {
+        localStorage.setItem(
+          CATALOG_CACHE_KEY,
+          JSON.stringify({ products: nextProds, categories: nextCats, cachedAt: syncedTs })
+        );
+      } catch {
+        // Ignore storage quota errors
+      }
+    };
+
     try {
       const apiUrl = force
         ? '/api/woocommerce/catalog?refresh=1'
         : '/api/woocommerce/catalog';
       try {
-        const response = await fetch(apiUrl, { cache: 'no-store' });
+        const response = await fetch(apiUrl, force ? { cache: 'no-store' } : undefined);
         const contentType = response.headers.get('content-type') ?? '';
         if (contentType.includes('application/json')) {
           const data = (await response.json()) as WooCatalogResponse;
@@ -713,6 +745,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             const serverOverrides = normalizeCatalogOverrides(data.overrides);
             const serverProds = data.products;
             const serverCats = Array.isArray(data.categories) ? data.categories : [];
+            const syncedAt = data.fetchedAt ?? Date.now();
 
             if (
               hasCatalogOverrides(localOverrides) &&
@@ -721,6 +754,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
               const merged = applyCatalogOverrides(serverProds, serverCats, localOverrides);
               setProducts(merged.products);
               setCategories(merged.categories);
+              persistCache(merged.products, merged.categories, syncedAt);
             } else {
               if (serverOverrides.updatedAt > localOverrides.updatedAt) {
                 try {
@@ -731,10 +765,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
               }
               setProducts(serverProds);
               setCategories(serverCats);
+              persistCache(serverProds, serverCats, syncedAt);
             }
             setMissingCredentials(false);
             setCatalogError(null);
-            setLastSyncedAt(data.fetchedAt ?? Date.now());
+            setLastSyncedAt(syncedAt);
             return;
           }
           if (data.missingCredentials) {

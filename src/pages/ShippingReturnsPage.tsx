@@ -127,7 +127,7 @@ export function ShippingReturnsPage() {
                 or message via Contact Us with your order number.
               </li>
               <li>Receive a prepaid drop-off return label within 4 business hours.</li>
-              <li>Pack the clean item inside its original studio box or sleeve (opened fragrance bottles must retain at least 95% volume).</li>
+              <li>Pack the unused item inside its original packaging with all accessories and tags intact.</li>
               <li>Full $50.00 per-item refunds issue back to your original payment method within 3 business days of parcel scan.</li>
             </ul>
           </div>
@@ -141,7 +141,7 @@ export function ShippingReturnsPage() {
             </h2>
           </div>
           <p className="mt-3 text-sm leading-relaxed text-slate-600">
-            Outfitting a design team, client summit, or holiday gift batch? Because every item across all six categories sits at a predictable $50.00 budget per recipient, ordering mixed bundles of 10+ units includes complimentary gift wrapping and consolidated express shipping.
+            Outfitting a team, client event, or holiday gift batch? Because every item across all store collections sits at a predictable $50.00 price per recipient, ordering mixed bundles of 10+ units includes coordinated gift packaging and consolidated express shipping.
           </p>
           <div className="mt-4">
             <Link

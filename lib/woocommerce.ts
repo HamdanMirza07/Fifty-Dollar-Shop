@@ -16,7 +16,7 @@ export const WOO_BASE_URL =
 export const WOO_STORE_BASE_URL =
   'https://glassy-cornflowerblue-meerkat-95.hostingersite.com/wp-json/wc/store/v1/';
 
-const CACHE_TTL_MS = 30_000;
+const CACHE_TTL_MS = 300_000;
 
 export interface CachedCatalogPayload {
   fetchedAt: number;

@@ -1,6 +1,6 @@
-import { useEffect } from 'react';
+import { Suspense, lazy, useEffect } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
-import { AnimatePresence, MotionConfig } from 'motion/react';
+import { MotionConfig } from 'motion/react';
 import { StoreProvider } from './context/StoreContext';
 import { CartProvider } from './context/CartContext';
 import { Navbar } from './components/Navbar';
@@ -9,20 +9,49 @@ import { CartDrawer } from './components/CartDrawer';
 import { QuickViewModal } from './components/QuickViewModal';
 import { ToastBanner } from './components/ToastBanner';
 import { HomePage } from './pages/HomePage';
-import { ShopPage } from './pages/ShopPage';
-import { CategoryPage } from './pages/CategoryPage';
-import { ProductPage } from './pages/ProductPage';
-import { AboutPage } from './pages/AboutPage';
-import { ContactPage } from './pages/ContactPage';
-import { PrivacyPolicyPage } from './pages/PrivacyPolicyPage';
-import { TermsPage } from './pages/TermsPage';
-import { CookiePolicyPage } from './pages/CookiePolicyPage';
-import { ShippingReturnsPage } from './pages/ShippingReturnsPage';
-import { AdminPage } from './pages/AdminPage';
-import { BlogsPage } from './pages/BlogsPage';
-import { BlogDetailPage } from './pages/BlogDetailPage';
-import { CheckoutPage } from './pages/CheckoutPage';
-import { NotFoundPage } from './pages/NotFoundPage';
+
+const ShopPage = lazy(() =>
+  import('./pages/ShopPage').then((m) => ({ default: m.ShopPage }))
+);
+const CategoryPage = lazy(() =>
+  import('./pages/CategoryPage').then((m) => ({ default: m.CategoryPage }))
+);
+const ProductPage = lazy(() =>
+  import('./pages/ProductPage').then((m) => ({ default: m.ProductPage }))
+);
+const AboutPage = lazy(() =>
+  import('./pages/AboutPage').then((m) => ({ default: m.AboutPage }))
+);
+const ContactPage = lazy(() =>
+  import('./pages/ContactPage').then((m) => ({ default: m.ContactPage }))
+);
+const PrivacyPolicyPage = lazy(() =>
+  import('./pages/PrivacyPolicyPage').then((m) => ({ default: m.PrivacyPolicyPage }))
+);
+const TermsPage = lazy(() =>
+  import('./pages/TermsPage').then((m) => ({ default: m.TermsPage }))
+);
+const CookiePolicyPage = lazy(() =>
+  import('./pages/CookiePolicyPage').then((m) => ({ default: m.CookiePolicyPage }))
+);
+const ShippingReturnsPage = lazy(() =>
+  import('./pages/ShippingReturnsPage').then((m) => ({ default: m.ShippingReturnsPage }))
+);
+const AdminPage = lazy(() =>
+  import('./pages/AdminPage').then((m) => ({ default: m.AdminPage }))
+);
+const BlogsPage = lazy(() =>
+  import('./pages/BlogsPage').then((m) => ({ default: m.BlogsPage }))
+);
+const BlogDetailPage = lazy(() =>
+  import('./pages/BlogDetailPage').then((m) => ({ default: m.BlogDetailPage }))
+);
+const CheckoutPage = lazy(() =>
+  import('./pages/CheckoutPage').then((m) => ({ default: m.CheckoutPage }))
+);
+const NotFoundPage = lazy(() =>
+  import('./pages/NotFoundPage').then((m) => ({ default: m.NotFoundPage }))
+);
 
 function ScrollToTop() {
   const { pathname } = useLocation();
@@ -32,15 +61,21 @@ function ScrollToTop() {
   return null;
 }
 
-function AppShell() {
-  const location = useLocation();
+function RouteFallback() {
+  return (
+    <div className="mx-auto flex min-h-[45vh] max-w-7xl items-center justify-center px-4 py-16">
+      <div className="h-7 w-7 animate-spin rounded-full border-2 border-[#0047B3]/25 border-t-[#0047B3]" />
+    </div>
+  );
+}
 
+function AppShell() {
   return (
     <div className="flex min-h-screen flex-col bg-[#FAFAFB] text-slate-900">
       <Navbar />
       <main className="flex-1">
-        <AnimatePresence mode="wait">
-          <Routes location={location} key={location.pathname}>
+        <Suspense fallback={<RouteFallback />}>
+          <Routes>
             <Route path="/" element={<HomePage />} />
             <Route path="/shop" element={<ShopPage />} />
             <Route path="/category" element={<Navigate to="/shop" replace />} />
@@ -70,7 +105,7 @@ function AppShell() {
             <Route path="/showcase" element={<Navigate to="/" replace />} />
             <Route path="*" element={<NotFoundPage />} />
           </Routes>
-        </AnimatePresence>
+        </Suspense>
       </main>
       <Footer />
       <CartDrawer />

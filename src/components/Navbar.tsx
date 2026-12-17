@@ -657,7 +657,7 @@ export function Navbar() {
                     type="search"
                     value={searchTerm}
                     onChange={(e) => setSearchTerm(e.target.value)}
-                    placeholder="Search watches, audio, fragrance, leather goods..."
+                    placeholder="Search gifts, home throws, heated gear, decor..."
                     className="min-h-[40px] w-full rounded-full border border-white/25 bg-white/10 pl-10 pr-4 text-sm text-white placeholder:text-blue-200 focus:border-white focus:outline-none"
                   />
                 </div>

@@ -154,7 +154,7 @@ export function ContactPage() {
                           required
                           value={name}
                           onChange={(e) => setName(e.target.value)}
-                          placeholder="Bilal Siddiqui"
+                          placeholder="Your full name"
                           className="mt-1.5 min-h-[42px] w-full rounded-lg border border-slate-300 px-3.5 py-2 text-sm text-slate-950 placeholder:text-slate-400 focus:border-[#0047B3] focus:outline-none"
                         />
                       </div>
@@ -257,7 +257,7 @@ export function ContactPage() {
                 <div className="flex items-start gap-3">
                   <Mail className="mt-0.5 h-4 w-4 shrink-0 text-[#0047B3]" />
                   <div>
-                    <dt className="font-semibold text-slate-900">Reach Out Us</dt>
+                    <dt className="font-semibold text-slate-900">Email Support</dt>
                     <dd className="mt-0.5">
                       <a
                         href="mailto:support@fiftydollarshop.com?subject=Fifty%20Dollar%20Shop%20Inquiry"
