@@ -116,7 +116,7 @@ export function VariantSelector({
               </div>
 
               <div
-                className={`mt-2 flex flex-wrap gap-1.5 ${
+                className={`mt-2 flex flex-wrap items-center gap-2 ${
                   isMany ? 'max-h-32 overflow-y-auto pr-1 shop-filter-scroll' : ''
                 }`}
               >
@@ -124,6 +124,37 @@ export function VariantSelector({
                   const isSelected =
                     currentValue.trim().toLowerCase() === opt.trim().toLowerCase();
                   const swatch = group.isColor ? getSwatchHex(opt) : null;
+
+                  if (group.isColor && swatch && !compact) {
+                    return (
+                      <button
+                        key={opt}
+                        type="button"
+                        onClick={() => {
+                          const next = resolveVariantForOptionClick(
+                            product,
+                            activeVariant,
+                            group.name,
+                            opt
+                          );
+                          onSelectVariant(next.id);
+                        }}
+                        aria-pressed={isSelected}
+                        aria-label={`Select ${group.name} ${opt}`}
+                        title={opt}
+                        className={`flex h-8 w-8 items-center justify-center rounded-full border-2 transition-all ${
+                          isSelected
+                            ? 'border-[#021B4D] p-0.5 shadow-xs'
+                            : 'border-transparent hover:border-slate-300'
+                        }`}
+                      >
+                        <span
+                          className="h-full w-full rounded-full border border-black/10"
+                          style={{ backgroundColor: swatch }}
+                        />
+                      </button>
+                    );
+                  }
 
                   return (
                     <button
@@ -140,10 +171,10 @@ export function VariantSelector({
                       }}
                       aria-pressed={isSelected}
                       aria-label={`Select ${group.name} ${opt}`}
-                      className={`inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-semibold transition-all ${
+                      className={`inline-flex min-h-[36px] min-w-[44px] items-center justify-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-all ${
                         isSelected
-                          ? 'border-[#0047B3] bg-[#021B4D] text-white shadow-xs'
-                          : 'border-slate-200 bg-white text-slate-700 hover:border-[#0047B3] hover:text-[#0047B3]'
+                          ? 'border-[#021B4D] bg-[#021B4D] text-white shadow-xs'
+                          : 'border-slate-200 bg-white text-slate-700 hover:border-[#021B4D] hover:text-[#021B4D]'
                       }`}
                     >
                       {swatch && (

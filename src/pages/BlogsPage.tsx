@@ -1,10 +1,12 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, BookOpen, Search } from 'lucide-react';
+import { ArrowUpRight, BookOpen, Search } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import { SeoHead } from '../components/SeoHead';
 import { ProductImage } from '../components/ProductImage';
 import { PageTransition } from '../components/MotionPrimitives';
+import { TimedCardsHero } from '../components/TimedCardsHero';
+import { NewBlogsShowcase } from '../components/NewBlogsShowcase';
 
 export function BlogsPage() {
   const { blogs } = useStore();
@@ -32,14 +34,7 @@ export function BlogsPage() {
     });
   }, [blogs, activeCategory, searchQuery]);
 
-  const showLeadSplit =
-    activeCategory === 'All' && !searchQuery.trim() && filteredBlogs.length > 0;
-  const leadPost = showLeadSplit
-    ? filteredBlogs.find((b) => b.featured) ?? filteredBlogs[0]
-    : null;
-  const gridPosts = showLeadSplit && leadPost
-    ? filteredBlogs.filter((b) => b.id !== leadPost.id)
-    : filteredBlogs;
+  const gridPosts = filteredBlogs;
 
   const blogListSchema = useMemo(
     () => ({
@@ -69,25 +64,16 @@ export function BlogsPage() {
         structuredData={blogListSchema}
       />
 
-      {/* Editorial Header */}
-      <section className="border-b border-slate-200/80 bg-white py-12 sm:py-16">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
-            <div className="max-w-2xl">
-              <p className="text-xs font-semibold tracking-wide text-[#0047B3]">
-                Studio Journal · {blogs.length} {blogs.length === 1 ? 'Article' : 'Articles'}
-              </p>
-              <h1 className="mt-2 font-display text-3xl font-bold tracking-tight text-slate-950 sm:text-5xl text-balance">
-                Stories, Craft Notes &amp; Gift Guides
-              </h1>
-              <p className="mt-3 text-base leading-relaxed text-slate-600">
-                Behind-the-scenes workshop dispatches, material breakdowns, and thoughtful pairing guides for everyday objects built at $50 flat.
-              </p>
-            </div>
-          </div>
+      {/* Timed Cards Opening Hero */}
+      <TimedCardsHero posts={blogs} />
 
-          {/* Filter & Search Toolbar */}
-          <div className="mt-8 flex flex-col gap-4 border-t border-slate-200/70 pt-6 md:flex-row md:items-center md:justify-between">
+      {/* 5-Panel Split Carousel for Latest 6-7 New Blogs */}
+      <NewBlogsShowcase posts={blogs} />
+
+      {/* Filter & Search Toolbar */}
+      <section className="border-b border-slate-200/80 bg-white py-5">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
             <div className="flex flex-wrap items-center gap-1.5" role="tablist" aria-label="Filter blogs by category">
               {categories.map((cat) => {
                 const isActive = activeCategory === cat;
@@ -110,30 +96,44 @@ export function BlogsPage() {
               })}
             </div>
 
-            <div className="relative w-full md:w-72">
-              <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-              <input
-                type="search"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search articles..."
-                aria-label="Search blog articles"
-                className="min-h-[40px] w-full rounded-lg border border-slate-200 bg-white pl-10 pr-4 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#0047B3] focus:outline-none"
-              />
+            <div className="flex items-center gap-3">
+              <span className="hidden text-xs font-semibold text-slate-500 whitespace-nowrap sm:inline">
+                {filteredBlogs.length} {filteredBlogs.length === 1 ? 'Article' : 'Articles'}
+              </span>
+              <div className="relative w-full md:w-72">
+                <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                <input
+                  type="search"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Search articles..."
+                  aria-label="Search blog articles"
+                  className="min-h-[40px] w-full rounded-lg border border-slate-200 bg-white pl-10 pr-4 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#0047B3] focus:outline-none"
+                />
+              </div>
             </div>
           </div>
         </div>
       </section>
 
-      {/* Main Editorial Content */}
-      <section className="bg-[#FAFAFB] py-12 sm:py-16">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+      {/* Main Editorial Bento Grid */}
+      <section className="bg-white py-14 sm:py-20">
+        <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
+          <div className="mx-auto max-w-xl text-center">
+            <h2 className="font-display text-3xl font-bold tracking-tight text-slate-950 sm:text-5xl">
+              Studio Journal
+            </h2>
+            <p className="mt-3 text-xs leading-relaxed text-slate-500 sm:text-sm">
+              Workshop stories, material breakdowns, and curated gift guides — thoughtfully written for everyday objects crafted at $50 flat.
+            </p>
+          </div>
+
           {filteredBlogs.length === 0 ? (
-            <div className="rounded-2xl border border-slate-200 bg-white p-12 text-center">
+            <div className="mt-10 rounded-2xl border border-slate-200 bg-slate-50/70 p-12 text-center">
               <BookOpen className="mx-auto h-10 w-10 text-slate-300" />
-              <h2 className="mt-4 font-display text-xl font-bold text-slate-950">
+              <h3 className="mt-4 font-display text-xl font-bold text-slate-950">
                 No articles match your filter
-              </h2>
+              </h3>
               <p className="mt-2 text-sm text-slate-500">
                 Try clearing your search term or switching back to all journal categories.
               </p>
@@ -149,112 +149,117 @@ export function BlogsPage() {
               </button>
             </div>
           ) : (
-            <div className="space-y-12">
-              {/* Featured Lead Story */}
-              {leadPost && (
-                <article className="group overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-xs transition-shadow hover:shadow-md">
-                  <Link
-                    to={`/blogs/${leadPost.slug}`}
-                    className="grid grid-cols-1 items-stretch lg:grid-cols-12"
+            <div className="mt-10 grid grid-cols-1 gap-4 sm:gap-5 md:grid-cols-3">
+              {gridPosts.map((post, idx) => {
+                const slot = idx % 10;
+                const isWide = slot === 0 || slot === 6;
+                const isCompactIcon = slot === 1 || slot === 5;
+                const isQuoteCard = slot === 4 || slot === 9;
+                const isTall = slot === 2 || slot === 3 || slot === 4 || slot === 7 || slot === 8 || slot === 9;
+
+                const heightClass = isTall
+                  ? 'h-[340px] sm:h-[400px] lg:h-[430px]'
+                  : 'h-[300px] sm:h-[330px] lg:h-[350px]';
+                const spanClass = isWide ? 'md:col-span-2' : 'md:col-span-1';
+
+                const initials = post.author
+                  .split(/\s+/)
+                  .slice(0, 2)
+                  .map((w) => w[0]?.toUpperCase() ?? '')
+                  .join('');
+
+                return (
+                  <article
+                    key={post.id}
+                    className={`group relative overflow-hidden rounded-xl bg-[#161D29] shadow-[0_8px_28px_rgba(15,23,42,0.08)] transition-shadow duration-300 hover:shadow-[0_18px_40px_rgba(15,23,42,0.18)] ${spanClass} ${heightClass}`}
                   >
-                    <div className="relative aspect-[16/10] overflow-hidden bg-[#F5F6F8] lg:col-span-6 lg:aspect-auto lg:min-h-[360px]">
+                    <Link to={`/blogs/${post.slug}`} className="block h-full w-full">
+                      {/* Full-Bleed Background Photo */}
                       <ProductImage
-                        src={leadPost.coverImage}
-                        alt={leadPost.imageAlt || leadPost.title}
-                        title={leadPost.title}
-                        className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
+                        src={post.coverImage}
+                        alt={post.imageAlt || post.title}
+                        title={post.title}
+                        fallbackVariant="editorial"
+                        className={`h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.05] ${
+                          isQuoteCard ? 'opacity-25 grayscale-[35%]' : ''
+                        }`}
                       />
-                    </div>
 
-                    <div className="flex flex-col justify-between p-6 sm:p-8 lg:col-span-6 lg:p-10">
-                      <div>
-                        <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-slate-500">
-                          <span className="font-semibold text-[#0047B3]">
-                            {leadPost.category}
-                          </span>
-                          <span aria-hidden="true">·</span>
-                          <span>{leadPost.publishedAt}</span>
-                          <span aria-hidden="true">·</span>
-                          <span className="tabular-nums">{leadPost.readTime}</span>
-                        </div>
+                      {/* Gradient Scrim */}
+                      {isQuoteCard ? (
+                        <div
+                          aria-hidden="true"
+                          className="absolute inset-0 bg-gradient-to-b from-[#171E2A]/80 via-[#171E2A]/70 to-[#111722]/90"
+                        />
+                      ) : (
+                        <div
+                          aria-hidden="true"
+                          className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/25 to-black/10"
+                        />
+                      )}
 
-                        <h2 className="mt-3 font-display text-2xl font-bold leading-snug text-slate-950 transition-colors group-hover:text-[#0047B3] sm:text-3xl text-balance">
-                          {leadPost.title}
-                        </h2>
-
-                        <p className="mt-4 text-sm leading-relaxed text-slate-600 sm:text-base">
-                          {leadPost.excerpt}
-                        </p>
-                      </div>
-
-                      <div className="mt-8 flex items-center justify-between border-t border-slate-100 pt-5 text-xs">
-                        <span className="font-semibold text-slate-700">
-                          By {leadPost.author}
+                      {/* Wide Card Top-Right Subtle Frosted Label */}
+                      {isWide && (
+                        <span className="absolute right-4 top-4 rounded-full bg-white/20 px-3 py-1 font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-white backdrop-blur-md">
+                          {post.featured ? 'Featured' : post.category}
                         </span>
-                        <span className="inline-flex items-center gap-1.5 font-bold text-[#0047B3]">
-                          <span>Read Article</span>
-                          <ArrowRight className="h-3.5 w-3.5 transition-transform duration-200 group-hover:translate-x-1" />
+                      )}
+
+                      {/* Compact Card Top-Left Circular Read Icon */}
+                      {isCompactIcon && (
+                        <span
+                          aria-hidden="true"
+                          className="absolute left-4 top-4 flex h-9 w-9 items-center justify-center rounded-full border border-white/60 bg-white/10 text-white backdrop-blur-xs transition-all duration-200 group-hover:border-white group-hover:bg-white group-hover:text-[#021B4D]"
+                        >
+                          <ArrowUpRight className="h-4 w-4" />
                         </span>
-                      </div>
-                    </div>
-                  </Link>
-                </article>
-              )}
+                      )}
 
-              {/* Article Grid */}
-              {gridPosts.length > 0 && (
-                <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
-                  {gridPosts.map((post) => (
-                    <article
-                      key={post.id}
-                      className="group flex flex-col overflow-hidden rounded-2xl border border-slate-200/90 bg-white transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md"
-                    >
-                      <Link to={`/blogs/${post.slug}`} className="flex flex-1 flex-col">
-                        <div className="relative aspect-[4/3] w-full overflow-hidden bg-[#F5F6F8]">
-                          <ProductImage
-                            src={post.coverImage}
-                            alt={post.imageAlt || post.title}
-                            title={post.title}
-                            className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
-                          />
-                        </div>
-
-                        <div className="flex flex-1 flex-col justify-between p-6">
-                          <div>
-                            <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-slate-500">
-                              <span className="font-semibold text-[#0047B3]">
-                                {post.category}
-                              </span>
-                              <span aria-hidden="true">·</span>
-                              <span>{post.publishedAt}</span>
-                              <span aria-hidden="true">·</span>
-                              <span className="tabular-nums">{post.readTime}</span>
-                            </div>
-
-                            <h2 className="mt-2.5 font-display text-lg font-bold leading-snug text-slate-950 transition-colors group-hover:text-[#0047B3] text-balance">
-                              {post.title}
-                            </h2>
-
-                            <p className="mt-2.5 line-clamp-3 text-sm leading-relaxed text-slate-600">
-                              {post.excerpt}
+                      {/* Card Typography Content */}
+                      {isQuoteCard ? (
+                        <div className="absolute inset-0 flex flex-col items-center justify-between p-6 text-center sm:p-8">
+                          <span aria-hidden="true" />
+                          <div className="max-w-[260px]">
+                            <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.18em] text-blue-200/80">
+                              {post.category}
                             </p>
+                            <h3 className="mt-3 font-display text-lg font-medium leading-snug text-white sm:text-[21px] text-balance line-clamp-4">
+                              {post.title}
+                            </h3>
                           </div>
-
-                          <div className="mt-5 flex items-center justify-between border-t border-slate-100 pt-4 text-xs">
-                            <span className="font-medium text-slate-500">
-                              {post.author}
+                          <div className="flex items-center justify-center gap-2 text-[11px] text-white/80">
+                            <span className="flex h-7 w-7 items-center justify-center rounded-full border border-white/30 bg-white/15 font-mono text-[10px] font-bold text-white">
+                              {initials || 'FS'}
                             </span>
-                            <span className="inline-flex items-center gap-1 font-bold text-[#0047B3]">
-                              <span>Read</span>
-                              <ArrowRight className="h-3.5 w-3.5 transition-transform duration-200 group-hover:translate-x-0.5" />
-                            </span>
+                            <span className="truncate font-medium">{post.readTime}</span>
                           </div>
                         </div>
-                      </Link>
-                    </article>
-                  ))}
-                </div>
-              )}
+                      ) : (
+                        <div className="absolute inset-x-0 bottom-0 p-5 sm:p-6">
+                          <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-white/80">
+                            {post.category}
+                          </p>
+                          <h3
+                            className={`mt-1.5 font-display font-bold leading-snug text-white text-balance line-clamp-2 ${
+                              isWide ? 'text-xl sm:text-2xl' : 'text-base sm:text-lg'
+                            }`}
+                          >
+                            {post.title}
+                          </h3>
+                          <div className="mt-3.5 flex items-center gap-2.5 text-[11px] text-white/85">
+                            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-white/40 bg-white/20 font-mono text-[10px] font-bold text-white backdrop-blur-xs">
+                              {initials || 'FS'}
+                            </span>
+                            <span className="truncate font-medium">{post.author}</span>
+                            <span aria-hidden="true" className="text-white/50">·</span>
+                            <span className="shrink-0 tabular-nums text-white/75">{post.readTime}</span>
+                          </div>
+                        </div>
+                      )}
+                    </Link>
+                  </article>
+                );
+              })}
             </div>
           )}
         </div>

@@ -36,6 +36,7 @@ import { CategoryMenuList } from './CategoryMenuList';
 import { CompareModal } from './CompareModal';
 import { OrderSlip } from './OrderSlip';
 import { ProductImage } from './ProductImage';
+import { MorphicNavbar } from './MorphicNavbar';
 
 const NAV_ITEMS = [
   { to: '/', label: 'Home', end: true },
@@ -130,21 +131,51 @@ export function Navbar() {
 
   const location = useLocation();
   const navigate = useNavigate();
+  const headerRef = useRef<HTMLElement>(null);
   const triggerRef = useRef<HTMLDivElement>(null);
   const megaMenuRef = useRef<HTMLDivElement>(null);
   const currencyRef = useRef<HTMLDivElement>(null);
   const hoverCloseTimer = useRef<number | null>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
 
-  const isHome = location.pathname === '/';
-  const isCategoryRoute = location.pathname.startsWith('/category');
+  const hasHeroOverlay = location.pathname === '/' || location.pathname === '/blogs';
 
   useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 24);
-    onScroll();
-    window.addEventListener('scroll', onScroll, { passive: true });
-    return () => window.removeEventListener('scroll', onScroll);
-  }, []);
+    let raf = 0;
+    const updateHeaderState = () => {
+      raf = 0;
+      if (!hasHeroOverlay) {
+        setScrolled(true);
+        return;
+      }
+      const headerHeight = headerRef.current?.offsetHeight ?? 108;
+      const firstHero = document.querySelector<HTMLElement>('main section:first-of-type');
+      if (firstHero) {
+        const rect = firstHero.getBoundingClientRect();
+        // Transparent while header is still sitting over the hero; solid bg once 2nd section reaches header
+        setScrolled(rect.bottom <= headerHeight + 8);
+      } else {
+        setScrolled(window.scrollY > 480);
+      }
+    };
+
+    const scheduleCheck = () => {
+      if (!raf) {
+        raf = requestAnimationFrame(updateHeaderState);
+      }
+    };
+
+    updateHeaderState();
+    const timer = window.setTimeout(updateHeaderState, 120);
+    window.addEventListener('scroll', scheduleCheck, { passive: true });
+    window.addEventListener('resize', scheduleCheck, { passive: true });
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener('scroll', scheduleCheck);
+      window.removeEventListener('resize', scheduleCheck);
+      if (raf) cancelAnimationFrame(raf);
+    };
+  }, [hasHeroOverlay, location.pathname]);
 
   useEffect(() => {
     setCategoryDropdownOpen(false);
@@ -217,22 +248,23 @@ export function Navbar() {
   return (
     <>
       <header
+        ref={headerRef}
         className={`${
-          isHome ? 'fixed inset-x-0 top-0' : 'sticky top-0'
-        } z-40 w-full transition-colors duration-300 ${
-          isHome && !scrolled
-            ? 'bg-transparent'
-            : 'border-b border-white/15 bg-[#032B78]/92 shadow-[0_8px_28px_rgba(2,27,77,0.35)] backdrop-blur-md'
+          hasHeroOverlay ? 'fixed inset-x-0 top-0' : 'sticky top-0'
+        } z-40 w-full transition-all duration-300 ${
+          hasHeroOverlay && !scrolled
+            ? 'border-b border-transparent bg-transparent shadow-none'
+            : 'border-b border-white/15 bg-[#032B78]/94 shadow-[0_8px_28px_rgba(2,27,77,0.35)] backdrop-blur-md'
         }`}
       >
         <ScrollProgressBar />
 
-        {/* Top Studio Utility Bar (Announcement Text + Currency Switcher + Account Person Icon on Right) */}
+        {/* Top Studio Utility Bar (Transparent over Hero, Navy once 2nd Section starts) */}
         <div
-          className={`border-b border-white/10 transition-colors duration-300 ${
-            isHome && !scrolled
-              ? 'bg-[#02163F]/80 backdrop-blur-md'
-              : 'bg-[#021B4D]/95'
+          className={`border-b transition-colors duration-300 ${
+            hasHeroOverlay && !scrolled
+              ? 'border-white/10 bg-transparent'
+              : 'border-white/10 bg-[#021B4D]/95'
           }`}
         >
           <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-1.5 text-[11px] text-blue-100 sm:px-6 lg:px-8">
@@ -367,101 +399,28 @@ export function Navbar() {
             </span>
           </Link>
 
-          {/* Center Zone: Perfectly Centered Navigation Pill (Home, Shop, Categories #3, About Us, Contact Us) */}
-          <nav
-            aria-label="Primary navigation"
-            className="hidden items-center justify-self-center gap-1 rounded-full border border-white/20 bg-[#021C52]/55 p-1 backdrop-blur-md lg:flex"
-          >
-            {NAV_ITEMS.slice(0, 2).map((item) => {
-              const isActive = item.end
-                ? location.pathname === item.to
-                : location.pathname.startsWith(item.to);
-              return (
-                <NavLink
-                  key={item.to}
-                  to={item.to}
-                  end={item.end}
-                  className={`relative rounded-full px-4 py-1.5 text-xs font-semibold uppercase tracking-wider whitespace-nowrap shrink-0 transition-colors ${
-                    isActive
-                      ? 'text-[#021B4D]'
-                      : 'text-white/90 hover:text-white'
-                  }`}
-                >
-                  {isActive && (
-                    <motion.span
-                      layoutId="kinetic-header-pill"
-                      transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-                      className="absolute inset-0 rounded-full bg-white shadow-xs"
-                    />
-                  )}
-                  <span className="relative z-10">{item.label}</span>
-                </NavLink>
-              );
-            })}
-
-            {/* #3: Categories Mega Menu Trigger (right after Shop) */}
-            <div
-              ref={triggerRef}
-              onMouseEnter={openMegaMenu}
-              onMouseLeave={scheduleCloseMegaMenu}
-              className="relative"
-            >
-              <button
-                type="button"
-                onClick={() => setCategoryDropdownOpen((v) => !v)}
-                aria-expanded={categoryDropdownOpen}
-                aria-haspopup="true"
-                className={`relative inline-flex items-center gap-1 rounded-full px-4 py-1.5 text-xs font-semibold uppercase tracking-wider transition-colors whitespace-nowrap shrink-0 ${
-                  isCategoryRoute
-                    ? 'text-[#021B4D]'
-                    : categoryDropdownOpen
-                      ? 'bg-white/20 text-white'
-                      : 'text-white/90 hover:text-white'
-                }`}
-              >
-                {isCategoryRoute && (
-                  <motion.span
-                    layoutId="kinetic-header-pill"
-                    transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-                    className="absolute inset-0 rounded-full bg-white shadow-xs"
-                  />
-                )}
-                <span className="relative z-10">Categories</span>
-                <ChevronDown
-                  className={`relative z-10 h-3.5 w-3.5 transition-transform duration-200 ${
-                    categoryDropdownOpen ? 'rotate-180' : ''
-                  }`}
-                />
-              </button>
-            </div>
-
-            {NAV_ITEMS.slice(2).map((item) => {
-              const isActive = item.end
-                ? location.pathname === item.to
-                : location.pathname.startsWith(item.to);
-              return (
-                <NavLink
-                  key={item.to}
-                  to={item.to}
-                  end={item.end}
-                  className={`relative rounded-full px-4 py-1.5 text-xs font-semibold uppercase tracking-wider whitespace-nowrap shrink-0 transition-colors ${
-                    isActive
-                      ? 'text-[#021B4D]'
-                      : 'text-white/90 hover:text-white'
-                  }`}
-                >
-                  {isActive && (
-                    <motion.span
-                      layoutId="kinetic-header-pill"
-                      transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-                      className="absolute inset-0 rounded-full bg-white shadow-xs"
-                    />
-                  )}
-                  <span className="relative z-10">{item.label}</span>
-                </NavLink>
-              );
-            })}
-          </nav>
+          {/* Center Zone: MorphicNavbar Split Nav (Home, Shop, Categories #3, Blogs, About Us, Contact Us) */}
+          <div ref={triggerRef} className="hidden justify-self-center lg:flex">
+            <MorphicNavbar
+              compact
+              items={{
+                '/': { name: 'Home' },
+                '/shop': { name: 'Shop' },
+                '#categories': {
+                  name: 'Categories',
+                  isDropdown: true,
+                  dropdownOpen: categoryDropdownOpen,
+                  isRouteActive: (path) => path.startsWith('/category'),
+                  onDropdownToggle: () => setCategoryDropdownOpen((v) => !v),
+                  onDropdownEnter: openMegaMenu,
+                  onDropdownLeave: scheduleCloseMegaMenu,
+                },
+                '/blogs': { name: 'Blogs' },
+                '/about': { name: 'About Us' },
+                '/contact': { name: 'Contact Us' },
+              }}
+            />
+          </div>
 
           {/* Right Zone: Search, Wishlist, Compare, Bag Icon CTA */}
           <div className="flex items-center justify-self-end gap-2 sm:gap-2.5 shrink-0">

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Package } from 'lucide-react';
+import { BookOpen, Package } from 'lucide-react';
 
 interface ProductImageProps {
   src: string;
@@ -9,6 +9,7 @@ interface ProductImageProps {
   width?: number;
   height?: number;
   priority?: boolean;
+  fallbackVariant?: 'product' | 'editorial';
 }
 
 export function ProductImage({
@@ -19,6 +20,7 @@ export function ProductImage({
   width = 800,
   height = 600,
   priority = false,
+  fallbackVariant = 'product',
 }: ProductImageProps) {
   const [hasError, setHasError] = useState(false);
 
@@ -27,6 +29,20 @@ export function ProductImage({
   }, [src]);
 
   if (!src || hasError) {
+    if (fallbackVariant === 'editorial') {
+      return (
+        <div
+          className={`flex items-center justify-center bg-gradient-to-br from-[#0B2252] via-[#06173B] to-[#020B20] p-4 ${className}`}
+          role="img"
+          aria-label={alt}
+        >
+          <div className="flex h-11 w-11 items-center justify-center rounded-full border border-white/20 bg-white/10 text-[#FFC20E]/90">
+            <BookOpen className="h-5 w-5" />
+          </div>
+        </div>
+      );
+    }
+
     return (
       <div
         className={`flex flex-col items-center justify-center bg-gradient-to-br from-slate-100 via-slate-50 to-blue-50/60 p-6 text-center ${className}`}

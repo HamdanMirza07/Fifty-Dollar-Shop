@@ -1,16 +1,19 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { ArrowLeft, ArrowRight, BookOpen } from 'lucide-react';
+import { ArrowLeft, ArrowRight, BookOpen, Check, Link2, Share2 } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import { useCart } from '../context/CartContext';
 import { getCanonicalOrigin, SeoHead } from '../components/SeoHead';
 import { ProductImage } from '../components/ProductImage';
 import { PageTransition } from '../components/MotionPrimitives';
+import { ScrollIndex } from '../components/ScrollIndex';
 
 export function BlogDetailPage() {
   const { slug } = useParams<{ slug: string }>();
   const { blogs, products, categories, getBlogBySlug, getCategoryPath } = useStore();
   const { formatPrice } = useCart();
+  const [copiedLink, setCopiedLink] = useState(false);
+
   const post = getBlogBySlug(slug);
 
   const featuredProducts = useMemo(() => {
@@ -36,12 +39,27 @@ export function BlogDetailPage() {
     return scored.slice(0, 4).map((entry) => entry.prod);
   }, [post, products]);
 
+  const recentPosts = useMemo(() => {
+    if (!post) return [];
+    return blogs.filter((b) => b.id !== post.id).slice(0, 4);
+  }, [blogs, post]);
+
   const relatedPosts = useMemo(() => {
     if (!post) return [];
     const sameCat = blogs.filter((b) => b.id !== post.id && b.category === post.category);
     const others = blogs.filter((b) => b.id !== post.id && b.category !== post.category);
     return [...sameCat, ...others].slice(0, 3);
   }, [blogs, post]);
+
+  const categoryCounts = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const b of blogs) {
+      if (b.category) {
+        counts.set(b.category, (counts.get(b.category) ?? 0) + 1);
+      }
+    }
+    return Array.from(counts.entries());
+  }, [blogs]);
 
   const articleSchema = useMemo(() => {
     if (!post) return undefined;
@@ -118,6 +136,27 @@ export function BlogDetailPage() {
     .map((b) => b.trim())
     .filter(Boolean);
 
+  const sectionHeadings = blocks
+    .filter((b) => b.startsWith('## '))
+    .map((b) => b.replace(/^##\s+/, '').trim());
+
+  const handleCopyLink = async () => {
+    const url = `${getCanonicalOrigin()}/blogs/${post.slug}`;
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopiedLink(true);
+      window.setTimeout(() => setCopiedLink(false), 1800);
+    } catch {
+      // Clipboard unavailable
+    }
+  };
+
+  const authorInitials = post.author
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((w) => w[0]?.toUpperCase() ?? '')
+    .join('');
+
   return (
     <PageTransition>
       <SeoHead
@@ -130,10 +169,13 @@ export function BlogDetailPage() {
         structuredData={articleSchema}
       />
 
-      <article className="bg-white py-10 sm:py-14">
-        <div className="mx-auto max-w-4xl px-4 sm:px-6 lg:px-8">
-          {/* Breadcrumb */}
-          <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-xs text-slate-500">
+      <article className="bg-white py-10 sm:py-16">
+        <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
+          {/* Top Breadcrumb */}
+          <nav
+            aria-label="Breadcrumb"
+            className="flex items-center justify-center gap-2 text-[11px] font-medium text-slate-400"
+          >
             <Link to="/" className="hover:text-[#0047B3]">
               Home
             </Link>
@@ -142,148 +184,310 @@ export function BlogDetailPage() {
               Blogs
             </Link>
             <span aria-hidden="true">/</span>
-            <span className="truncate font-medium text-slate-900">{post.title}</span>
+            <span className="truncate text-slate-700">{post.category}</span>
           </nav>
 
-          {/* Header */}
-          <header className="mt-6">
-            <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-slate-500">
-              <span className="font-semibold text-[#0047B3]">{post.category}</span>
-              <span aria-hidden="true">·</span>
-              <span>{post.publishedAt}</span>
-              <span aria-hidden="true">·</span>
-              <span className="tabular-nums">{post.readTime}</span>
-              <span aria-hidden="true">·</span>
-              <span>By {post.author}</span>
-            </div>
-
-            <h1 className="mt-3 font-display text-3xl font-bold leading-tight tracking-tight text-slate-950 sm:text-4xl lg:text-5xl text-balance">
+          {/* Centered Classic Editorial Header */}
+          <header className="mx-auto mt-6 max-w-3xl text-center">
+            <h1 className="font-display text-3xl font-bold leading-tight tracking-tight text-slate-950 sm:text-5xl text-balance">
               {post.title}
             </h1>
 
-            <p className="mt-4 text-base leading-relaxed text-slate-600 sm:text-lg">
-              {post.excerpt}
+            <p className="mt-4 font-mono text-[11px] font-medium uppercase tracking-[0.14em] text-slate-500">
+              {post.category} · ON {post.publishedAt} · POSTED BY {post.author} · {post.readTime}
             </p>
           </header>
 
-          {/* Cover Image */}
-          <div className="mt-8 overflow-hidden rounded-2xl border border-slate-200/80 bg-[#F5F6F8]">
-            <div className="aspect-[16/9] w-full">
-              <ProductImage
-                src={post.coverImage}
-                alt={post.imageAlt || post.title}
-                title={post.title}
-                className="h-full w-full object-cover"
-              />
-            </div>
-          </div>
+          {/* Classic 3-Column Editorial Grid: Left Studio Sidebar | Center Article | Right Recent & Index */}
+          <div className="mt-12 grid grid-cols-1 items-start gap-10 lg:grid-cols-12">
+            {/* LEFT SIDEBAR (About Studio + Outline) */}
+            <aside className="order-2 space-y-8 lg:order-1 lg:col-span-3 lg:sticky lg:top-28">
+              <div>
+                <h2 className="font-display text-xs font-bold uppercase tracking-[0.14em] text-slate-900">
+                  About Studio
+                </h2>
+                <div className="mt-4 overflow-hidden bg-[#F5F6F8]">
+                  <img
+                    src="/assets/aistudio/image_631217a8.webp"
+                    alt="Fifty Dollar Shop Studio"
+                    className="aspect-[4/3] w-full object-contain p-4 mix-blend-multiply"
+                  />
+                </div>
+                <p className="mt-3 text-[11px] font-mono uppercase leading-relaxed tracking-wider text-slate-500">
+                  Thoughtful everyday objects, honest material notes, and gift guides curated at $50 flat with free US shipping.
+                </p>
 
-          {/* Article Body */}
-          <div className="mx-auto mt-10 max-w-3xl space-y-6 text-base leading-relaxed text-slate-700 sm:text-[17px]">
-            {(() => {
-              const hasInlineInfographic =
-                Boolean(post.infographicImage) &&
-                post.content.includes(post.infographicImage ?? '');
-              const insertInfographicAfter =
-                !hasInlineInfographic && post.infographicImage
-                  ? Math.min(Math.max(1, Math.floor(blocks.length / 2)), blocks.length - 1)
-                  : -1;
-
-              return blocks.map((block, index) => {
-                const imgMatch = /^!\[([^\]]*)\]\(([^)\s]+)\)$/.exec(block);
-                let node;
-                if (imgMatch) {
-                  const alt = imgMatch[1].trim() || post.title;
-                  const src = imgMatch[2].trim();
-                  node = (
-                    <figure className="my-6 overflow-hidden rounded-2xl border border-slate-200/90 bg-[#F8FAFD] shadow-xs">
-                      <img
-                        src={src}
-                        alt={alt}
-                        loading="lazy"
-                        className="h-auto w-full object-contain"
-                      />
-                      {alt && alt !== post.title && (
-                        <figcaption className="border-t border-slate-200/70 px-4 py-2.5 text-center text-xs text-slate-500">
-                          {alt}
-                        </figcaption>
-                      )}
-                    </figure>
-                  );
-                } else if (block.startsWith('## ')) {
-                  node = (
-                    <h2 className="pt-4 font-display text-2xl font-bold tracking-tight text-slate-950">
-                      {block.replace(/^##\s+/, '')}
-                    </h2>
-                  );
-                } else if (block.startsWith('### ')) {
-                  node = (
-                    <h3 className="pt-2 font-display text-xl font-bold text-slate-950">
-                      {block.replace(/^###\s+/, '')}
-                    </h3>
-                  );
-                } else if (block.split('\n').every((line) => /^[-*]\s+/.test(line.trim()))) {
-                  node = (
-                    <ul className="list-disc space-y-2 pl-6">
-                      {block.split('\n').map((line, li) => (
-                        <li key={li}>{line.trim().replace(/^[-*]\s+/, '')}</li>
-                      ))}
-                    </ul>
-                  );
-                } else {
-                  node = <p>{block}</p>;
-                }
-
-                return (
-                  <div key={index} className="space-y-6">
-                    {node}
-                    {index === insertInfographicAfter && post.infographicImage && (
-                      <figure className="my-8 overflow-hidden rounded-2xl border border-slate-200/90 bg-[#F8FAFD] shadow-xs">
-                        <img
-                          src={post.infographicImage}
-                          alt={post.infographicAlt || `${post.title} infographic`}
-                          loading="lazy"
-                          className="h-auto w-full object-contain"
-                        />
-                        {post.infographicAlt && (
-                          <figcaption className="border-t border-slate-200/70 px-4 py-2.5 text-center text-xs text-slate-500">
-                            {post.infographicAlt}
-                          </figcaption>
-                        )}
-                      </figure>
-                    )}
+                <div className="mt-5 border-t border-slate-200 pt-4">
+                  <p className="font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-slate-900">
+                    Explore More
+                  </p>
+                  <div className="mt-2.5 flex items-center gap-3 text-xs text-slate-600">
+                    <Link to="/shop" className="font-semibold hover:text-[#0047B3]">
+                      Shop $50
+                    </Link>
+                    <span aria-hidden="true">·</span>
+                    <Link to="/blogs" className="font-semibold hover:text-[#0047B3]">
+                      Journal
+                    </Link>
+                    <span aria-hidden="true">·</span>
+                    <Link to="/contact" className="font-semibold hover:text-[#0047B3]">
+                      Contact
+                    </Link>
                   </div>
-                );
-              });
-            })()}
-          </div>
-
-          {/* Article Footer Tags & Back Navigation */}
-          <div className="mx-auto mt-12 flex max-w-3xl flex-col justify-between gap-4 border-t border-slate-200 pt-6 sm:flex-row sm:items-center">
-            {post.tags.length > 0 && (
-              <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
-                <span className="font-semibold text-slate-700">Topics:</span>
-                {post.tags.map((tag, idx) => (
-                  <span key={tag} className="inline-flex items-center gap-2">
-                    {idx > 0 && <span aria-hidden="true">·</span>}
-                    <span>{tag}</span>
-                  </span>
-                ))}
+                </div>
               </div>
-            )}
 
-            <Link
-              to="/blogs"
-              className="inline-flex items-center gap-1.5 text-xs font-bold text-[#0047B3] hover:underline whitespace-nowrap shrink-0"
-            >
-              <ArrowLeft className="h-3.5 w-3.5" />
-              <span>All Studio Blogs</span>
-            </Link>
+              {sectionHeadings.length > 0 && (
+                <div className="hidden border-t border-slate-200 pt-5 lg:block">
+                  <p className="font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-slate-900">
+                    In This Article
+                  </p>
+                  <ul className="mt-2.5 space-y-2 text-xs text-slate-500">
+                    {sectionHeadings.map((heading, idx) => (
+                      <li key={heading} className="leading-snug">
+                        <span className="mr-1.5 font-mono text-[10px] text-slate-400">
+                          {String(idx + 1).padStart(2, '0')}
+                        </span>
+                        <span className="text-slate-700">{heading}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </aside>
+
+            {/* CENTER ARTICLE COLUMN */}
+            <div className="order-1 lg:order-2 lg:col-span-6">
+              {/* Hero Cover Photo */}
+              <div className="overflow-hidden bg-[#F5F6F8]">
+                <div className="aspect-[16/10] w-full">
+                  <ProductImage
+                    src={post.coverImage}
+                    alt={post.imageAlt || post.title}
+                    title={post.title}
+                    fallbackVariant="editorial"
+                    priority
+                    className="h-full w-full object-cover"
+                  />
+                </div>
+              </div>
+
+              {/* Stylized Excerpt Blockquote (Matching Editorial Pull-Quote) */}
+              {post.excerpt && (
+                <blockquote className="my-7 border-l-2 border-slate-400 pl-5 text-[15px] italic leading-relaxed text-slate-500">
+                  {post.excerpt}
+                </blockquote>
+              )}
+
+              {/* Article Body with Interactive ScrollIndex Reading Rail */}
+              <ScrollIndex
+                key={post.slug}
+                scroller="window"
+                selector="h2, h3"
+                offset={116}
+                className="mt-6"
+              >
+                <div className="space-y-6 text-[16px] leading-[1.82] text-slate-700">
+                  {(() => {
+                    const hasInlineInfographic =
+                      Boolean(post.infographicImage) &&
+                      post.content.includes(post.infographicImage ?? '');
+                    const insertInfographicAfter =
+                      !hasInlineInfographic && post.infographicImage
+                        ? Math.min(Math.max(1, Math.floor(blocks.length / 2)), blocks.length - 1)
+                        : -1;
+
+                    return blocks.map((block, index) => {
+                      const imgMatch = /^!\[([^\]]*)\]\(([^)\s]+)\)$/.exec(block);
+                      let node;
+                      if (imgMatch) {
+                        const alt = imgMatch[1].trim() || post.title;
+                        const src = imgMatch[2].trim();
+                        node = (
+                          <figure className="my-6 overflow-hidden border border-slate-200/80 bg-[#F8FAFD]">
+                            <img
+                              src={src}
+                              alt={alt}
+                              loading="lazy"
+                              className="h-auto w-full object-contain"
+                            />
+                            {alt && alt !== post.title && (
+                              <figcaption className="border-t border-slate-200/70 px-4 py-2 text-center text-xs text-slate-500">
+                                {alt}
+                              </figcaption>
+                            )}
+                          </figure>
+                        );
+                      } else if (block.startsWith('> ')) {
+                        node = (
+                          <blockquote className="my-6 border-l-2 border-slate-400 pl-5 italic text-slate-500">
+                            {block.replace(/^>\s?/gm, '')}
+                          </blockquote>
+                        );
+                      } else if (block.startsWith('## ')) {
+                        node = (
+                          <h2 className="scroll-mt-28 pt-3 font-display text-2xl font-bold tracking-tight text-slate-950">
+                            {block.replace(/^##\s+/, '')}
+                          </h2>
+                        );
+                      } else if (block.startsWith('### ')) {
+                        node = (
+                          <h3 className="scroll-mt-28 pt-2 font-display text-xl font-bold text-slate-950">
+                            {block.replace(/^###\s+/, '')}
+                          </h3>
+                        );
+                      } else if (block.split('\n').every((line) => /^[-*]\s+/.test(line.trim()))) {
+                        node = (
+                          <ul className="list-disc space-y-2 pl-6">
+                            {block.split('\n').map((line, li) => (
+                              <li key={li}>{line.trim().replace(/^[-*]\s+/, '')}</li>
+                            ))}
+                          </ul>
+                        );
+                      } else {
+                        node = <p>{block}</p>;
+                      }
+
+                      return (
+                        <div key={index} className="space-y-6">
+                          {node}
+                          {index === insertInfographicAfter && post.infographicImage && (
+                            <figure className="my-8 overflow-hidden border border-slate-200/80 bg-[#F8FAFD]">
+                              <img
+                                src={post.infographicImage}
+                                alt={post.infographicAlt || `${post.title} infographic`}
+                                loading="lazy"
+                                className="h-auto w-full object-contain"
+                              />
+                              {post.infographicAlt && (
+                                <figcaption className="border-t border-slate-200/70 px-4 py-2 text-center text-xs text-slate-500">
+                                  {post.infographicAlt}
+                                </figcaption>
+                              )}
+                            </figure>
+                          )}
+                        </div>
+                      );
+                    });
+                  })()}
+                </div>
+              </ScrollIndex>
+
+              {/* Share & Topics Row (Matching Reference "SHARE THIS:" Strip) */}
+              <div className="mt-10 flex flex-wrap items-center justify-between gap-4 border-t border-slate-200 pt-6">
+                <div className="flex flex-wrap items-center gap-3 text-[11px] font-mono uppercase tracking-wider text-slate-500">
+                  <span className="font-bold text-slate-900">Share This:</span>
+                  <button
+                    type="button"
+                    onClick={handleCopyLink}
+                    className="inline-flex items-center gap-1 hover:text-[#0047B3]"
+                  >
+                    {copiedLink ? (
+                      <>
+                        <Check className="h-3.5 w-3.5 text-emerald-600" />
+                        <span className="text-emerald-700">Copied</span>
+                      </>
+                    ) : (
+                      <>
+                        <Link2 className="h-3.5 w-3.5" />
+                        <span>Copy Link</span>
+                      </>
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const shareUrl = `${getCanonicalOrigin()}/blogs/${post.slug}`;
+                      if (navigator.share) {
+                        void navigator.share({ title: post.title, url: shareUrl });
+                      } else {
+                        void handleCopyLink();
+                      }
+                    }}
+                    className="inline-flex items-center gap-1 hover:text-[#0047B3]"
+                  >
+                    <Share2 className="h-3.5 w-3.5" />
+                    <span>Share</span>
+                  </button>
+                </div>
+
+                {post.tags.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
+                    {post.tags.slice(0, 4).map((tag, idx) => (
+                      <span key={tag} className="inline-flex items-center gap-1.5">
+                        {idx > 0 && <span aria-hidden="true">·</span>}
+                        <span>{tag}</span>
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* Author Bio Box (Matching Reference Jane Moore Avatar Box) */}
+              <div className="mt-6 flex flex-col items-start gap-5 border-y border-slate-200 py-6 sm:flex-row sm:items-center">
+                <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full border border-slate-200 bg-[#F8FAFD] font-mono text-sm font-bold text-[#021B4D]">
+                  {authorInitials || 'FS'}
+                </div>
+                <div className="min-w-0">
+                  <p className="font-display text-sm font-bold text-slate-950">
+                    {post.author}
+                  </p>
+                  <p className="mt-1 text-xs leading-relaxed text-slate-600">
+                    Curating thoughtful gift guides, tactile everyday design stories, and practical studio finds — every object priced at $50 flat with free US shipping.
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            {/* RIGHT SIDEBAR (Recent Posts & Categories Archive) */}
+            <aside className="order-3 space-y-8 lg:col-span-3 lg:sticky lg:top-28">
+              {recentPosts.length > 0 && (
+                <div>
+                  <h2 className="border-b border-slate-200 pb-2 font-display text-xs font-bold uppercase tracking-[0.14em] text-slate-900">
+                    Recent Posts
+                  </h2>
+                  <ul className="mt-4 space-y-5">
+                    {recentPosts.map((recent) => (
+                      <li key={recent.id}>
+                        <Link to={`/blogs/${recent.slug}`} className="group block">
+                          <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                            {recent.category}
+                          </span>
+                          <p className="mt-1 font-display text-sm font-bold leading-snug text-slate-900 transition-colors group-hover:text-[#0047B3] line-clamp-2">
+                            {recent.title}
+                          </p>
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
+              {categoryCounts.length > 0 && (
+                <div>
+                  <h2 className="border-b border-slate-200 pb-2 font-display text-xs font-bold uppercase tracking-[0.14em] text-slate-900">
+                    Topics
+                  </h2>
+                  <ul className="mt-3 space-y-2 text-xs text-slate-600">
+                    {categoryCounts.map(([cat, count]) => (
+                      <li key={cat} className="flex items-center justify-between">
+                        <Link to="/blogs" className="hover:text-[#0047B3]">
+                          {cat}
+                        </Link>
+                        <span className="font-mono text-[11px] text-slate-400 tabular-nums">
+                          ({count})
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </aside>
           </div>
 
-          {/* Direct Internal Links to Featured $50 Products & Categories */}
+          {/* Featured $50 Gifts from This Guide */}
           {featuredProducts.length > 0 && (
-            <div className="mx-auto mt-10 max-w-4xl rounded-3xl border border-slate-200/90 bg-[#F8FAFD] p-5 sm:p-7">
+            <div className="mt-14 rounded-2xl border border-slate-200/90 bg-[#F8FAFD] p-5 sm:p-7">
               <div className="flex flex-wrap items-end justify-between gap-3">
                 <div>
                   <span className="font-mono text-[11px] font-bold uppercase tracking-[0.18em] text-[#0047B3]">
@@ -307,7 +511,7 @@ export function BlogDetailPage() {
                   <Link
                     key={item.id}
                     to={`/product/${item.slug}`}
-                    className="group flex flex-col overflow-hidden rounded-2xl border border-slate-200/90 bg-white transition-all hover:-translate-y-0.5 hover:border-[#0047B3]/40 hover:shadow-md"
+                    className="group flex flex-col overflow-hidden rounded-xl border border-slate-200/90 bg-white transition-all hover:-translate-y-0.5 hover:border-[#0047B3]/40 hover:shadow-md"
                   >
                     <div className="aspect-[4/3] w-full overflow-hidden bg-slate-100">
                       <ProductImage
@@ -348,28 +552,28 @@ export function BlogDetailPage() {
         </div>
       </article>
 
-      {/* Related Articles */}
+      {/* Related Posts Row */}
       {relatedPosts.length > 0 && (
         <section className="border-t border-slate-200/80 bg-[#FAFAFB] py-12 sm:py-16">
-          <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
             <div className="flex items-center justify-between gap-4">
-              <h2 className="font-display text-2xl font-bold text-slate-950">
-                More from the Studio Journal
+              <h2 className="font-display text-xl font-bold text-slate-950 sm:text-2xl">
+                Related Posts
               </h2>
               <Link
-                to="/shop"
+                to="/blogs"
                 className="inline-flex items-center gap-1 text-xs font-bold text-[#0047B3] hover:underline whitespace-nowrap"
               >
-                <span>Explore $50 Objects</span>
+                <span>All Studio Blogs</span>
                 <ArrowRight className="h-3.5 w-3.5" />
               </Link>
             </div>
 
-            <div className="mt-7 grid grid-cols-1 gap-6 md:grid-cols-3">
+            <div className="mt-6 grid grid-cols-1 gap-6 md:grid-cols-3">
               {relatedPosts.map((rel) => (
                 <article
                   key={rel.id}
-                  className="group overflow-hidden rounded-2xl border border-slate-200/90 bg-white transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md"
+                  className="group overflow-hidden rounded-xl border border-slate-200/90 bg-white transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md"
                 >
                   <Link to={`/blogs/${rel.slug}`} className="block">
                     <div className="aspect-[4/3] w-full overflow-hidden bg-[#F5F6F8]">
@@ -377,6 +581,7 @@ export function BlogDetailPage() {
                         src={rel.coverImage}
                         alt={rel.imageAlt || rel.title}
                         title={rel.title}
+                        fallbackVariant="editorial"
                         className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
                       />
                     </div>
