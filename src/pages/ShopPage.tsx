@@ -255,19 +255,19 @@ export function ShopPage() {
 
   const gridClass =
     viewLayout === 'list'
-      ? 'grid grid-cols-1 gap-5'
+      ? 'grid grid-cols-1 gap-4 sm:gap-5'
       : viewLayout === 'grid-2'
-        ? 'grid grid-cols-1 gap-6 sm:grid-cols-2'
+        ? 'grid grid-cols-2 gap-3 sm:gap-6 sm:grid-cols-2'
         : viewLayout === 'grid-4'
-          ? 'grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4'
-          : 'grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3';
+          ? 'grid grid-cols-2 gap-3 sm:gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4'
+          : 'grid grid-cols-2 gap-3 sm:gap-6 sm:grid-cols-2 lg:grid-cols-3';
 
   const categoryGridClass =
     categories.length <= 3
-      ? 'mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3'
+      ? 'mt-4 grid grid-cols-2 gap-2.5 sm:gap-3 sm:grid-cols-3'
       : categories.length === 4
-        ? 'mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4'
-        : 'mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6';
+        ? 'mt-4 grid grid-cols-2 gap-2.5 sm:gap-3 sm:grid-cols-4'
+        : 'mt-4 grid grid-cols-2 gap-2.5 sm:gap-3 sm:grid-cols-3 lg:grid-cols-6';
 
   const renderFilterSidebarContent = () => (
     <CatalogFilterSidebar
@@ -573,7 +573,7 @@ export function ShopPage() {
                   initial={{ opacity: 0 }}
                   animate={{ opacity: 1 }}
                   exit={{ opacity: 0 }}
-                  className="mt-7 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3"
+                  className="mt-7 grid grid-cols-2 gap-3 sm:gap-6 sm:grid-cols-2 lg:grid-cols-3"
                 >
                   {Array.from({ length: 6 }).map((_, i) => (
                     <div

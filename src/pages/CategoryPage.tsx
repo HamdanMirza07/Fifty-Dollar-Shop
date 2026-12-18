@@ -220,12 +220,12 @@ export function CategoryPage() {
 
   const gridClass =
     viewLayout === 'list'
-      ? 'grid grid-cols-1 gap-5'
+      ? 'grid grid-cols-1 gap-4 sm:gap-5'
       : viewLayout === 'grid-2'
-        ? 'grid grid-cols-1 gap-6 sm:grid-cols-2'
+        ? 'grid grid-cols-2 gap-3 sm:gap-6 sm:grid-cols-2'
         : viewLayout === 'grid-4'
-          ? 'grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4'
-          : 'grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3';
+          ? 'grid grid-cols-2 gap-3 sm:gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4'
+          : 'grid grid-cols-2 gap-3 sm:gap-6 sm:grid-cols-2 lg:grid-cols-3';
 
   const structuredData = {
     '@context': 'https://schema.org',

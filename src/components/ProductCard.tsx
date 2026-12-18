@@ -93,9 +93,9 @@ export function ProductCard({ product, index = 0 }: ProductCardProps) {
         </div>
       </div>
 
-      <div className="flex flex-1 flex-col justify-between p-5">
+      <div className="flex flex-1 flex-col justify-between p-2.5 sm:p-5">
         <div>
-          <div className="flex items-center justify-between gap-2 text-xs text-slate-500">
+          <div className="flex items-center justify-between gap-2 text-[10px] text-slate-500 sm:text-xs">
             <span className="truncate font-semibold uppercase tracking-wider text-[#0052CC]">
               {categoryLabel}
             </span>
@@ -107,7 +107,7 @@ export function ProductCard({ product, index = 0 }: ProductCardProps) {
             )}
           </div>
 
-          <h3 className="mt-1.5 font-display text-base font-semibold leading-snug text-slate-950">
+          <h3 className="mt-1 line-clamp-2 font-display text-xs font-semibold leading-snug text-slate-950 sm:mt-1.5 sm:line-clamp-none sm:text-base">
             <Link
               to={`/product/${product.slug}`}
               className="transition-colors hover:text-[#0052CC]"
@@ -116,12 +116,12 @@ export function ProductCard({ product, index = 0 }: ProductCardProps) {
             </Link>
           </h3>
 
-          <p className="mt-1.5 line-clamp-2 text-sm leading-relaxed text-slate-600">
+          <p className="mt-1.5 hidden line-clamp-2 text-sm leading-relaxed text-slate-600 sm:block">
             {product.tagline}
           </p>
 
           {product.optionGroups && product.optionGroups.length > 0 ? (
-            <div className="mt-3 space-y-1.5">
+            <div className="mt-2 hidden space-y-1.5 sm:mt-3 sm:block">
               <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-medium text-slate-600">
                 {product.optionGroups.map((g) => (
                   <span
@@ -142,8 +142,8 @@ export function ProductCard({ product, index = 0 }: ProductCardProps) {
             </div>
           ) : (
             product.variants.length > 1 && (
-              <div className="mt-3.5 flex items-center gap-2">
-                {product.variants.slice(0, 6).map((variant) => {
+              <div className="mt-2.5 flex items-center gap-1.5 sm:mt-3.5 sm:gap-2">
+                {product.variants.slice(0, 5).map((variant) => {
                   const active = variant.id === activeVariant.id;
                   return (
                     <button
@@ -152,7 +152,7 @@ export function ProductCard({ product, index = 0 }: ProductCardProps) {
                       onClick={() => setSelectedVariantId(variant.id)}
                       title={variant.name}
                       aria-label={`Select ${variant.name} finish`}
-                      className={`h-4 w-4 rounded-full border transition-transform ${
+                      className={`h-3.5 w-3.5 rounded-full border transition-transform sm:h-4 sm:w-4 ${
                         active
                           ? 'scale-110 border-[#0052CC] ring-2 ring-[#0052CC]/25'
                           : 'border-slate-300 hover:scale-105'
@@ -161,7 +161,7 @@ export function ProductCard({ product, index = 0 }: ProductCardProps) {
                     />
                   );
                 })}
-                <span className="truncate text-[11px] text-slate-500">
+                <span className="hidden truncate text-[11px] text-slate-500 sm:inline">
                   {activeVariant.name.split('/')[0].trim()}
                 </span>
               </div>
@@ -169,13 +169,13 @@ export function ProductCard({ product, index = 0 }: ProductCardProps) {
           )}
         </div>
 
-        <div className="mt-5 flex items-center justify-between gap-3 border-t border-slate-100 pt-4">
-          <div className="flex items-baseline gap-2">
-            <span className="font-mono text-[15px] font-semibold text-slate-950 tabular-nums">
+        <div className="mt-2.5 flex items-center justify-between gap-2 border-t border-slate-100 pt-2 sm:mt-5 sm:gap-3 sm:pt-4">
+          <div className="flex items-baseline gap-1.5 sm:gap-2">
+            <span className="font-mono text-xs font-semibold text-slate-950 tabular-nums sm:text-[15px]">
               {formatPrice(product.price)}
             </span>
             {hasDiscount && (
-              <span className="font-mono text-xs text-slate-400 line-through tabular-nums">
+              <span className="font-mono text-[10px] text-slate-400 line-through tabular-nums sm:text-xs">
                 {formatPrice(product.compareAtPrice)}
               </span>
             )}
@@ -184,7 +184,7 @@ export function ProductCard({ product, index = 0 }: ProductCardProps) {
           <div className="flex items-center gap-2">
             <Link
               to={`/product/${product.slug}`}
-              className="inline-flex min-h-[38px] items-center rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:border-slate-300 hover:bg-slate-50 hover:text-slate-950 whitespace-nowrap shrink-0"
+              className="hidden min-h-[38px] items-center rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:border-slate-300 hover:bg-slate-50 hover:text-slate-950 whitespace-nowrap shrink-0 sm:inline-flex"
             >
               Details
             </Link>
@@ -192,16 +192,16 @@ export function ProductCard({ product, index = 0 }: ProductCardProps) {
               type="button"
               whileTap={{ scale: 0.94 }}
               onClick={handleQuickAdd}
-              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg bg-[#0052CC] px-3.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#00358A] whitespace-nowrap shrink-0"
+              className="inline-flex min-h-[32px] items-center gap-1 rounded-lg bg-[#0052CC] px-2.5 py-1 text-[11px] font-semibold text-white transition-colors hover:bg-[#00358A] whitespace-nowrap shrink-0 sm:min-h-[38px] sm:gap-1.5 sm:px-3.5 sm:py-1.5 sm:text-xs"
             >
               {justAdded ? (
                 <>
-                  <Check className="h-3.5 w-3.5" />
+                  <Check className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
                   <span>Added</span>
                 </>
               ) : (
                 <>
-                  <Plus className="h-3.5 w-3.5" />
+                  <Plus className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
                   <span>Add</span>
                 </>
               )}

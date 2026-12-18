@@ -1056,7 +1056,7 @@ export function ProductPage() {
             </Link>
           </div>
 
-          <div className="mt-6 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="mt-6 grid grid-cols-2 gap-3 sm:gap-6 lg:grid-cols-3">
             {relatedProducts.map((rel, idx) => (
               <ProductCard key={rel.id} product={rel} index={idx} />
             ))}

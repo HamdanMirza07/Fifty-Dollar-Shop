@@ -35,22 +35,79 @@ import {
 } from '../context/StoreContext';
 import { sanitizeSafeClientUrl } from '../utils/wooMapper';
 
-const HERO_RADIALS = [
-  'radial-gradient(circle at 52% 45%, #0066FF 0%, #033B9E 48%, #021847 100%)',
-  'radial-gradient(circle at 52% 45%, #0B5ED7 0%, #052E7A 48%, #021338 100%)',
-  'radial-gradient(circle at 52% 45%, #1D4ED8 0%, #07338C 48%, #021742 100%)',
-  'radial-gradient(circle at 52% 45%, #0284C7 0%, #034296 48%, #021B4D 100%)',
-  'radial-gradient(circle at 52% 45%, #2563EB 0%, #04368A 48%, #021640 100%)',
-  'radial-gradient(circle at 52% 45%, #0070F3 0%, #043B96 48%, #01194A 100%)',
+const HERO_SLIDE_THEMES = [
+  {
+    id: 'cobalt',
+    watermark: 'CURATED',
+    radial:
+      'radial-gradient(circle at 56% 48%, #0B63F6 0%, #03338F 46%, #02143B 100%)',
+    auraColor: 'rgba(96, 165, 250, 0.42)',
+    watermarkColor: 'rgba(255, 255, 255, 0.14)',
+    accentHex: '#FFC20E',
+  },
+  {
+    id: 'crimson',
+    watermark: 'HOLIDAY',
+    radial:
+      'radial-gradient(circle at 56% 48%, #E11D48 0%, #881337 48%, #3B0719 100%)',
+    auraColor: 'rgba(251, 113, 133, 0.42)',
+    watermarkColor: 'rgba(255, 241, 242, 0.15)',
+    accentHex: '#FDE047',
+  },
+  {
+    id: 'amber',
+    watermark: 'WARMTH',
+    radial:
+      'radial-gradient(circle at 56% 48%, #D97706 0%, #78350F 48%, #2E1305 100%)',
+    auraColor: 'rgba(251, 191, 36, 0.4)',
+    watermarkColor: 'rgba(254, 243, 199, 0.15)',
+    accentHex: '#FEF08A',
+  },
+  {
+    id: 'violet',
+    watermark: 'NEW YEAR',
+    radial:
+      'radial-gradient(circle at 56% 48%, #6D28D9 0%, #3B0764 48%, #18032E 100%)',
+    auraColor: 'rgba(167, 139, 250, 0.42)',
+    watermarkColor: 'rgba(245, 243, 255, 0.15)',
+    accentHex: '#FDE047',
+  },
+  {
+    id: 'obsidian',
+    watermark: 'FIFTY $50',
+    radial:
+      'radial-gradient(circle at 56% 48%, #334155 0%, #1E293B 46%, #090D16 100%)',
+    auraColor: 'rgba(250, 204, 21, 0.34)',
+    watermarkColor: 'rgba(255, 255, 255, 0.13)',
+    accentHex: '#FFC20E',
+  },
+  {
+    id: 'emerald',
+    watermark: 'WELLNESS',
+    radial:
+      'radial-gradient(circle at 56% 48%, #059669 0%, #064E3B 48%, #02241B 100%)',
+    auraColor: 'rgba(52, 211, 153, 0.38)',
+    watermarkColor: 'rgba(236, 253, 245, 0.15)',
+    accentHex: '#FDE047',
+  },
 ];
+
+function getSlideWatermark(product: Product, fallbackWord: string): string {
+  const cat = (product.category || '').toUpperCase();
+  if (cat.includes('NEW YEAR')) return 'NEW YEAR';
+  if (cat.includes('CHRISTMAS')) return 'HOLIDAY';
+  if (cat.includes('CURATED')) return 'GIFT EDIT';
+  if (cat.includes('ARRIVAL')) return 'JUST IN';
+  return fallbackWord;
+}
 
 const productArcVariants = {
   enter: (direction: number) => ({
-    x: direction >= 0 ? 220 : -200,
-    y: direction >= 0 ? 190 : -190,
-    scale: 0.44,
+    x: direction >= 0 ? 240 : -240,
+    y: direction >= 0 ? 150 : -130,
+    scale: 0.56,
     opacity: 0,
-    rotate: direction >= 0 ? 8 : -7,
+    rotate: direction >= 0 ? 10 : -10,
   }),
   center: {
     x: 0,
@@ -60,11 +117,11 @@ const productArcVariants = {
     rotate: 0,
   },
   exit: (direction: number) => ({
-    x: direction >= 0 ? -200 : 220,
-    y: direction >= 0 ? -190 : 190,
-    scale: 0.44,
+    x: direction >= 0 ? -240 : 240,
+    y: direction >= 0 ? -130 : 150,
+    scale: 0.56,
     opacity: 0,
-    rotate: direction >= 0 ? -7 : 8,
+    rotate: direction >= 0 ? -10 : 10,
   }),
 };
 
@@ -273,6 +330,7 @@ export function HomePage() {
 
   const [activeIndex, setActiveIndex] = useState(0);
   const [direction, setDirection] = useState(1);
+  const [heroPaused, setHeroPaused] = useState(false);
   const [selectedVariantId, setSelectedVariantId] = useState(
     () => heroProducts[0]?.variants[0]?.id ?? 'standard'
   );
@@ -366,7 +424,10 @@ export function HomePage() {
   const product = heroProducts[activeIndex] ?? heroProducts[0];
   const nextIndex = heroProducts.length > 0 ? (activeIndex + 1) % heroProducts.length : 0;
   const nextProduct = heroProducts[nextIndex] ?? product;
-  const heroRadial = HERO_RADIALS[activeIndex % HERO_RADIALS.length];
+  const heroTheme = HERO_SLIDE_THEMES[activeIndex % HERO_SLIDE_THEMES.length];
+  const heroWatermark = product
+    ? getSlideWatermark(product, heroTheme.watermark)
+    : heroTheme.watermark;
 
   useEffect(() => {
     if (product) {
@@ -386,6 +447,15 @@ export function HomePage() {
     setDirection(-1);
     setActiveIndex((prev) => (prev - 1 + heroProducts.length) % heroProducts.length);
   }, [heroProducts.length]);
+
+  useEffect(() => {
+    if (heroPaused || heroProducts.length <= 1) return;
+    const timer = window.setInterval(() => {
+      setDirection(1);
+      setActiveIndex((prev) => (prev + 1) % heroProducts.length);
+    }, 5200);
+    return () => window.clearInterval(timer);
+  }, [heroPaused, heroProducts.length]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -556,21 +626,21 @@ export function HomePage() {
           </div>
         </div>
 
-        <div className="flex flex-1 flex-col justify-between p-3.5">
+        <div className="flex flex-1 flex-col justify-between p-2.5 sm:p-3.5">
           <div>
-            <span className="block truncate text-[10px] font-semibold uppercase tracking-wider text-[#0052CC]">
+            <span className="block truncate text-[9px] font-semibold uppercase tracking-wider text-[#0052CC] sm:text-[10px]">
               {badgeLabel}
             </span>
-            <h3 className="mt-0.5 line-clamp-2 font-display text-sm font-bold leading-snug text-slate-950">
+            <h3 className="mt-0.5 line-clamp-2 font-display text-xs font-bold leading-snug text-slate-950 sm:text-sm">
               <Link to={`/product/${item.slug}`} className="hover:text-[#0047B3]">
                 {item.name}
               </Link>
             </h3>
           </div>
 
-          <div className="mt-3 flex items-center justify-between border-t border-slate-100 pt-2.5">
+          <div className="mt-2 flex items-center justify-between border-t border-slate-100 pt-2 sm:mt-3 sm:pt-2.5">
             <div className="flex items-baseline gap-1.5">
-              <span className="font-mono text-sm font-bold text-[#0047B3] tabular-nums">
+              <span className="font-mono text-xs font-bold text-[#0047B3] tabular-nums sm:text-sm">
                 {formatPrice(item.price)}
               </span>
               {hasDiscount && (
@@ -628,12 +698,16 @@ export function HomePage() {
         structuredData={homeStructuredData}
       />
 
-      {/* Section 1: Kinetic Full-Bleed Hero Stage (Directly beneath fixed glass 2-tier header) */}
-      <section className="relative min-h-[640px] w-full overflow-hidden bg-gradient-to-br from-[#021847] via-[#04368A] to-[#0047B3] pt-28 text-white lg:min-h-[700px] lg:pt-32">
+      {/* Section 1: Kinetic Full-Bleed Hero Stage (Video-Inspired Color-Morphing Slider) */}
+      <section
+        onMouseEnter={() => setHeroPaused(true)}
+        onMouseLeave={() => setHeroPaused(false)}
+        className="relative w-full overflow-hidden bg-[#02143B] pt-32 pb-6 text-white sm:pt-36 sm:pb-8 lg:min-h-[710px] lg:pt-32 lg:pb-0"
+      >
         {catalogLoading && !product ? (
-          <div className="relative z-10 mx-auto flex min-h-[520px] max-w-3xl flex-col items-center justify-center px-4 text-center">
+          <div className="relative z-10 mx-auto flex min-h-[420px] max-w-3xl flex-col items-center justify-center px-4 text-center lg:min-h-[520px]">
             <RefreshCw className="h-9 w-9 animate-spin text-[#FFC20E]" />
-            <h1 className="mt-4 font-display text-3xl font-bold sm:text-4xl">
+            <h1 className="mt-4 font-display text-2xl font-bold sm:text-4xl">
               Loading Store Collection
             </h1>
             <p className="mt-3 text-sm text-blue-100/85">
@@ -641,9 +715,9 @@ export function HomePage() {
             </p>
           </div>
         ) : !product ? (
-          <div className="relative z-10 mx-auto flex min-h-[520px] max-w-3xl flex-col items-center justify-center px-4 text-center">
+          <div className="relative z-10 mx-auto flex min-h-[420px] max-w-3xl flex-col items-center justify-center px-4 text-center lg:min-h-[520px]">
             <AlertCircle className="h-9 w-9 text-[#FFC20E]" />
-            <h1 className="mt-4 font-display text-3xl font-bold sm:text-4xl">
+            <h1 className="mt-4 font-display text-2xl font-bold sm:text-4xl">
               {missingCredentials
                 ? 'Store Collection Loading'
                 : 'Catalog Temporarily Unavailable'}
@@ -675,94 +749,167 @@ export function HomePage() {
             {/* Smoothly Morphing Radial Gradient Background Layers */}
             <AnimatePresence initial={false}>
               <motion.div
-                key={`hero-bg-${product.id}`}
+                key={`hero-bg-${heroTheme.id}-${product.id}`}
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
-                transition={{ duration: 0.75, ease: STUDIO_EASE }}
-                style={{ background: heroRadial }}
+                transition={{ duration: 0.72, ease: STUDIO_EASE }}
+                style={{ background: heroTheme.radial }}
                 className="pointer-events-none absolute inset-0"
               />
             </AnimatePresence>
 
-            {/* Subtle Vignette for Crisp Contrast */}
+            {/* Giant Edge-to-Edge Watermark Display Typography Behind Product */}
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_center,transparent_40%,rgba(0,0,0,0.34)_100%)]"
+              className="pointer-events-none absolute inset-0 z-[1] flex items-start justify-center overflow-hidden pt-40 select-none lg:items-center lg:pt-0"
+            >
+              <AnimatePresence mode="wait" custom={direction}>
+                <motion.span
+                  key={`wm-${product.id}-${heroWatermark}`}
+                  custom={direction}
+                  initial={{
+                    opacity: 0,
+                    x: direction >= 0 ? 60 : -60,
+                    scale: 0.94,
+                  }}
+                  animate={{ opacity: 1, x: 0, scale: 1 }}
+                  exit={{
+                    opacity: 0,
+                    x: direction >= 0 ? -60 : 60,
+                    scale: 1.04,
+                  }}
+                  transition={{ duration: 0.6, ease: STUDIO_EASE }}
+                  style={{ color: heroTheme.watermarkColor }}
+                  className="whitespace-nowrap font-sans text-[22vw] font-black uppercase leading-none tracking-[-0.04em] sm:text-[17vw] lg:text-[210px]"
+                >
+                  {heroWatermark}
+                </motion.span>
+              </AnimatePresence>
+            </div>
+
+            {/* Ambient Spotlight Glow + Vignette */}
+            <div
+              aria-hidden="true"
+              style={{
+                background: `radial-gradient(circle at 56% 48%, ${heroTheme.auraColor} 0%, transparent 52%)`,
+              }}
+              className="pointer-events-none absolute inset-0 z-[2] transition-all duration-700"
+            />
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 z-[3] bg-[radial-gradient(circle_at_center,transparent_38%,rgba(0,0,0,0.4)_100%)]"
             />
 
-            <div className="relative z-10 mx-auto flex min-h-[560px] max-w-7xl flex-col justify-between px-4 py-8 sm:px-6 lg:min-h-[600px] lg:px-8 lg:py-10">
+            <div className="relative z-10 mx-auto flex max-w-7xl flex-col justify-between px-4 py-2 sm:px-6 lg:min-h-[600px] lg:px-8 lg:py-10">
               {/* Main 3-Column Kinetic Stage */}
-              <div className="my-auto grid grid-cols-1 items-center gap-10 lg:grid-cols-12 lg:gap-8">
-                {/* Left Column: Brand Hero H1, Subtext, Primary CTA + Featured Switcher */}
-                <div className="order-2 flex flex-col items-start lg:order-1 lg:col-span-5">
-                  <span className="inline-block rounded-full border border-white/25 bg-white/10 px-3 py-1 font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-[#FFC20E]">
-                    $50 Flat · Free Shipping on Every Order
+              <div className="my-auto grid grid-cols-1 items-center gap-3 lg:grid-cols-12 lg:gap-8">
+                {/* Left Column: Brand Hero H1, Subtext, Primary CTA + Slide Controls */}
+                <div className="order-2 flex flex-col items-stretch lg:order-1 lg:col-span-5 lg:items-start">
+                  <span className="hidden items-center gap-2 rounded-full border border-white/25 bg-black/20 px-3.5 py-1 font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-[#FFC20E] backdrop-blur-sm lg:inline-flex">
+                    <span>$50 Flat · Free Shipping on Every Order</span>
                   </span>
 
-                  <h1 className="mt-4 font-display text-3xl font-bold leading-[1.08] tracking-tight text-white sm:text-4xl lg:text-[44px]">
+                  <h1 className="hidden font-display font-bold tracking-tight text-white drop-shadow-sm lg:mt-4 lg:block lg:text-left lg:text-[44px] lg:leading-[1.08]">
                     Gifts That Feel Worth More. Everything Just $50.
                   </h1>
 
-                  <p className="mt-4 max-w-md text-sm leading-relaxed text-white/90 sm:text-base">
+                  <p className="hidden lg:mt-4 lg:block lg:max-w-md lg:text-base lg:leading-relaxed lg:text-white/90">
                     No guessing, no price games. Every product at Fifty Dollar Shop is $50 flat — cozy home finds, New Year&apos;s Eve party pieces, and wellness gifts people actually use. Every order ships completely free anywhere in the USA.
                   </p>
 
-                  <div className="mt-7 flex flex-wrap items-center gap-3">
+                  <div className="mt-3.5 grid w-full grid-cols-2 gap-2.5 lg:mt-7 lg:flex lg:w-auto lg:flex-wrap lg:items-center lg:gap-3">
                     <Link
                       to="/shop"
-                      className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-[#FFC20E] px-6 py-2.5 text-sm font-bold text-[#021B4D] shadow-lg transition-transform hover:-translate-y-0.5 hover:bg-[#FFD13B] whitespace-nowrap"
+                      className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-full bg-[#FFC20E] px-3 py-2.5 text-xs font-bold text-[#021B4D] shadow-lg transition-transform hover:-translate-y-0.5 hover:bg-[#FFD13B] whitespace-nowrap sm:px-5 sm:text-sm lg:gap-2 lg:px-6"
                     >
                       <span>Shop $50 Gifts</span>
-                      <ArrowRight className="h-4 w-4 text-[#021B4D]" />
+                      <ArrowRight className="h-3.5 w-3.5 shrink-0 text-[#021B4D] lg:h-4 lg:w-4" />
                     </Link>
 
                     <motion.button
                       type="button"
                       whileTap={{ scale: 0.96 }}
                       onClick={handleHeroAdd}
-                      className="inline-flex min-h-[44px] items-center gap-2 rounded-full border border-white/35 bg-white/10 px-5 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-white/20 whitespace-nowrap"
+                      className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-full border border-white/35 bg-white/10 px-3 py-2.5 text-xs font-semibold text-white backdrop-blur-xs transition-colors hover:bg-white/20 whitespace-nowrap sm:px-4 lg:gap-2 lg:px-5"
                     >
                       {justAdded ? (
                         <>
-                          <Check className="h-4 w-4 text-[#FFC20E]" />
-                          <span>Added Featured Item</span>
+                          <Check className="h-3.5 w-3.5 shrink-0 text-[#FFC20E] lg:h-4 lg:w-4" />
+                          <span className="lg:hidden">Added!</span>
+                          <span className="hidden lg:inline">Added Featured Item</span>
                         </>
                       ) : (
-                        <>
-                          <span>Quick Add — {formatPrice(product.price, { compact: true })}</span>
-                        </>
+                        <span>Quick Add — {formatPrice(product.price, { compact: true })}</span>
                       )}
                     </motion.button>
                   </div>
 
-                  <div className="mt-6 flex items-center gap-2.5">
-                    <button
-                      type="button"
-                      onClick={goPrev}
-                      aria-label="Previous featured product"
-                      className="flex h-9 w-9 items-center justify-center rounded-full border border-white/30 bg-white/5 text-white transition-colors hover:border-white hover:bg-white/15"
-                    >
-                      <ChevronLeft className="h-4 w-4" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={goNext}
-                      aria-label="Next featured product"
-                      className="flex h-9 w-9 items-center justify-center rounded-full border border-white/30 bg-white/5 text-white transition-colors hover:border-white hover:bg-white/15"
-                    >
-                      <ChevronRight className="h-4 w-4" />
-                    </button>
-                    <span className="ml-1 font-mono text-xs text-white/75 tabular-nums">
-                      Featured {String(activeIndex + 1).padStart(2, '0')} /{' '}
-                      {String(heroProducts.length).padStart(2, '0')}
-                    </span>
+                  {/* Mobile: Navigation Switches (Left) + Price (Right) | Desktop: Nav Switches */}
+                  <div className="mt-3.5 flex w-full items-center justify-between gap-2 lg:mt-6 lg:w-auto lg:justify-start lg:gap-2.5">
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={goPrev}
+                        aria-label="Previous featured product"
+                        className="flex h-10 w-10 items-center justify-center rounded-full border border-white/30 bg-black/20 text-white backdrop-blur-xs transition-colors hover:border-white hover:bg-white/20"
+                      >
+                        <ChevronLeft className="h-4 w-4" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={goNext}
+                        aria-label="Next featured product"
+                        className="flex h-10 w-10 items-center justify-center rounded-full border border-white/30 bg-black/20 text-white backdrop-blur-xs transition-colors hover:border-white hover:bg-white/20"
+                      >
+                        <ChevronRight className="h-4 w-4" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setHeroPaused((p) => !p)}
+                        aria-label={heroPaused ? 'Play slider' : 'Pause slider'}
+                        className="flex h-10 w-10 items-center justify-center rounded-full border border-white/25 bg-black/20 text-white/90 backdrop-blur-xs transition-colors hover:border-white hover:bg-white/20"
+                      >
+                        {heroPaused ? (
+                          <Play className="h-3.5 w-3.5 fill-current" />
+                        ) : (
+                          <Pause className="h-3.5 w-3.5" />
+                        )}
+                      </button>
+                      <span className="hidden font-mono text-xs text-white/80 tabular-nums lg:ml-1 lg:inline">
+                        {String(activeIndex + 1).padStart(2, '0')} /{' '}
+                        {String(heroProducts.length).padStart(2, '0')}
+                      </span>
+                    </div>
+
+                    <div className="flex items-baseline gap-2 lg:hidden">
+                      <span className="font-mono text-2xl font-bold tracking-tight text-white tabular-nums">
+                        {formatPrice(product.price, { compact: true })}
+                      </span>
+                      {product.compareAtPrice > product.price && (
+                        <span className="font-mono text-sm text-white/50 line-through tabular-nums">
+                          {formatPrice(product.compareAtPrice, { compact: true })}
+                        </span>
+                      )}
+                    </div>
                   </div>
                 </div>
 
-                {/* Center Stage: Arc-Transitioning Floating Product */}
+                {/* Center Stage: Arc-Transitioning Floating Product with Halo & Swipe */}
                 <div className="order-1 flex flex-col items-center justify-center lg:order-2 lg:col-span-4">
-                  <div className="relative flex h-[270px] w-full max-w-[390px] items-center justify-center sm:h-[340px]">
+                  <motion.div
+                    onPanEnd={(_event, info) => {
+                      if (info.offset.x < -45) goNext();
+                      else if (info.offset.x > 45) goPrev();
+                    }}
+                    className="relative flex h-[225px] w-full max-w-[300px] items-center justify-center touch-pan-y sm:h-[280px] sm:max-w-[360px] lg:h-[360px] lg:max-w-[390px]"
+                  >
+                    {/* Crisp Orbital Halo Ring Behind Product */}
+                    <div
+                      aria-hidden="true"
+                      className="pointer-events-none absolute h-52 w-52 rounded-full border border-white/20 bg-white/5 shadow-[0_0_80px_rgba(255,255,255,0.14)] backdrop-blur-[2px] sm:h-64 sm:w-64 lg:h-76 lg:w-76"
+                    />
+
                     <AnimatePresence mode="popLayout" custom={direction}>
                       <motion.div
                         key={product.id}
@@ -772,12 +919,12 @@ export function HomePage() {
                         animate="center"
                         exit="exit"
                         transition={{ duration: 0.65, ease: STUDIO_EASE }}
-                        className="relative flex w-full flex-col items-center"
+                        className="relative z-10 flex w-full flex-col items-center"
                       >
                         <motion.div
-                          animate={{ y: [0, -9, 0] }}
+                          animate={{ y: [0, -10, 0] }}
                           transition={{
-                            duration: 4.6,
+                            duration: 4.4,
                             repeat: Infinity,
                             ease: 'easeInOut',
                           }}
@@ -785,7 +932,7 @@ export function HomePage() {
                         >
                           <Link
                             to={`/product/${product.slug}`}
-                            className="block aspect-[4/3] w-full overflow-hidden rounded-3xl border border-white/20 bg-white/10 shadow-[0_30px_70px_-15px_rgba(0,0,0,0.65)]"
+                            className="block aspect-[4/3] w-full overflow-hidden rounded-[24px] border-2 border-white/30 bg-white/10 shadow-[0_36px_80px_-16px_rgba(0,0,0,0.72)] ring-1 ring-white/20 lg:rounded-[28px]"
                           >
                             <ProductImage
                               src={product.image}
@@ -798,48 +945,48 @@ export function HomePage() {
 
                         <motion.div
                           aria-hidden="true"
-                          animate={{ scale: [1, 0.9, 1], opacity: [0.5, 0.32, 0.5] }}
+                          animate={{ scale: [1, 0.88, 1], opacity: [0.55, 0.34, 0.55] }}
                           transition={{
-                            duration: 4.6,
+                            duration: 4.4,
                             repeat: Infinity,
                             ease: 'easeInOut',
                           }}
-                          className="mt-5 h-4 w-3/5 rounded-full bg-black/60 blur-md"
+                          className="mt-3 h-3 w-3/5 rounded-full bg-black/65 blur-md lg:mt-5 lg:h-4"
                         />
                       </motion.div>
                     </AnimatePresence>
-                  </div>
+                  </motion.div>
 
                   <AnimatePresence mode="wait">
                     <motion.div
                       key={`poetic-${product.id}`}
-                      initial={{ opacity: 0, y: 6 }}
+                      initial={{ opacity: 0, y: 8 }}
                       animate={{ opacity: 1, y: 0 }}
-                      exit={{ opacity: 0, y: -6 }}
-                      transition={{ duration: 0.3 }}
-                      className="mt-3 text-center"
+                      exit={{ opacity: 0, y: -8 }}
+                      transition={{ duration: 0.32 }}
+                      className="mt-1 text-center lg:mt-2 lg:rounded-2xl lg:border lg:border-white/15 lg:bg-black/25 lg:px-4 lg:py-2 lg:backdrop-blur-md"
                     >
                       <Link
                         to={`/product/${product.slug}`}
-                        className="block max-w-xs truncate font-display text-sm font-bold tracking-wide text-white hover:text-[#FFC20E] sm:text-base"
+                        className="block max-w-[300px] truncate font-display text-xs font-semibold tracking-wide text-white hover:text-[#FFC20E] sm:text-sm lg:max-w-xs lg:text-base lg:font-bold"
                       >
                         {product.name}
                       </Link>
-                      <span className="mt-0.5 block font-mono text-xs text-blue-100/80">
-                        {product.category} · {formatPrice(50)} Flat
+                      <span className="mt-0.5 hidden font-mono text-[11px] text-white/80 lg:block">
+                        {product.category} · {formatPrice(50)} Flat · Free Shipping
                       </span>
                     </motion.div>
                   </AnimatePresence>
                 </div>
 
-                {/* Right Column: Bold $50 Price, Category, Next Preview */}
-                <div className="order-3 flex flex-col items-start justify-between lg:col-span-3 lg:items-end lg:text-right">
-                  <div>
-                    <p className="text-xs font-medium uppercase tracking-wider text-white/75">
+                {/* Right Column: Bold $50 Price Badge (Desktop), Thumbnail Strip & Next-Up Preview (Desktop) */}
+                <div className="order-3 flex flex-col items-center justify-between lg:col-span-3 lg:items-end lg:text-right">
+                  <div className="hidden lg:block">
+                    <p className="text-xs font-semibold uppercase tracking-wider text-white/80">
                       {product.categories?.join(' · ') || product.category}
                     </p>
                     <div className="mt-2 flex items-baseline gap-3 lg:justify-end">
-                      <span className="font-mono text-4xl font-bold tracking-tight text-white tabular-nums sm:text-5xl">
+                      <span className="font-mono text-4xl font-bold tracking-tight text-white drop-shadow-xs tabular-nums sm:text-5xl">
                         {formatPrice(product.price, { compact: true })}
                       </span>
                       {product.compareAtPrice > product.price && (
@@ -848,18 +995,50 @@ export function HomePage() {
                         </span>
                       )}
                     </div>
-                    <p className="mt-2 text-xs text-blue-100/80">
+                    <p className="mt-2 text-xs text-white/85">
                       {product.shippingSummary}
                     </p>
                   </div>
 
-                  {/* Bottom-Right Next-Up Interactive Preview */}
+                  {/* Interactive Slide Thumbnail Strip (Visible Below Nav+Price on Mobile & Right Column on Desktop) */}
+                  {heroProducts.length > 1 && (
+                    <div className="mt-1 flex flex-wrap justify-center gap-2 lg:mt-6 lg:justify-end">
+                      {heroProducts.map((item, idx) => {
+                        const isActiveThumb = idx === activeIndex;
+                        return (
+                          <button
+                            key={`thumb-${item.id}`}
+                            type="button"
+                            onClick={() => {
+                              setDirection(idx >= activeIndex ? 1 : -1);
+                              setActiveIndex(idx);
+                            }}
+                            aria-label={`Select ${item.name}`}
+                            className={`h-11 w-11 overflow-hidden rounded-xl border-2 transition-all duration-200 ${
+                              isActiveThumb
+                                ? 'scale-105 border-[#FFC20E] shadow-lg lg:scale-110'
+                                : 'border-white/25 opacity-65 hover:border-white/70 hover:opacity-100'
+                            }`}
+                          >
+                            <ProductImage
+                              src={item.image}
+                              alt={item.name}
+                              title={item.name}
+                              className="h-full w-full object-cover"
+                            />
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+
+                  {/* Bottom-Right Next-Up Interactive Preview (Desktop Only) */}
                   {heroProducts.length > 1 && (
                     <button
                       type="button"
                       onClick={goNext}
                       aria-label={`Next product: ${nextProduct.name}`}
-                      className="group mt-7 flex items-center gap-3 rounded-2xl border border-white/15 bg-black/25 p-2.5 text-left backdrop-blur-md transition-all hover:border-white/35 hover:bg-black/35 lg:mt-10"
+                      className="group mt-5 hidden items-center gap-3 rounded-2xl border border-white/15 bg-black/25 p-2.5 text-left backdrop-blur-md transition-all hover:border-white/35 hover:bg-black/35 lg:flex"
                     >
                       <div className="h-14 w-18 shrink-0 overflow-hidden rounded-xl bg-white/10">
                         <ProductImage
@@ -882,12 +1061,12 @@ export function HomePage() {
                 </div>
               </div>
 
-              {/* Bottom Hero Navigation Dots */}
-              <div className="mt-8 flex items-center justify-between gap-4 border-t border-white/10 pt-4 text-xs text-white/70">
-                <span className="hidden sm:inline">
-                  {product.category} · {formatPrice(product.price)} Flat Standard
+              {/* Bottom Hero Navigation Dots & Live Auto-Progress (Desktop Only) */}
+              <div className="mt-8 hidden items-center justify-between gap-4 border-t border-white/15 pt-4 text-xs text-white/75 lg:flex">
+                <span>
+                  {product.category} · {formatPrice(product.price)} Flat · Free Shipping
                 </span>
-                <div className="mx-auto flex items-center gap-2 sm:mx-0">
+                <div className="flex items-center gap-2">
                   {heroProducts.map((item, idx) => (
                     <button
                       key={item.id}
@@ -899,7 +1078,7 @@ export function HomePage() {
                       aria-label={`Jump to ${item.name}`}
                       className={`h-2 rounded-full transition-all duration-300 ${
                         idx === activeIndex
-                          ? 'w-7 bg-white'
+                          ? 'w-8 bg-[#FFC20E]'
                           : 'w-2 bg-white/35 hover:bg-white/70'
                       }`}
                     />
@@ -907,7 +1086,7 @@ export function HomePage() {
                 </div>
                 <Link
                   to="/shop"
-                  className="hidden font-semibold text-white hover:underline sm:inline"
+                  className="font-semibold text-white hover:underline"
                 >
                   Browse All {products.length} →
                 </Link>
@@ -974,7 +1153,7 @@ export function HomePage() {
               </Link>
             </div>
 
-            <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="mt-6 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
               {SHOP_BY_OCCASION.map((occ) => {
                 const liveCat = categories.find(
                   (c) => c.slug.toLowerCase() === occ.slug
@@ -997,25 +1176,25 @@ export function HomePage() {
                         />
                       </div>
                     )}
-                    <div className="flex flex-1 flex-col justify-between p-5">
+                    <div className="flex flex-1 flex-col justify-between p-3 sm:p-5">
                       <div>
-                        <div className="flex items-center justify-between gap-2">
-                          <h3 className="font-display text-lg font-bold text-slate-950 group-hover:text-[#0047B3]">
+                        <div className="flex items-center justify-between gap-1.5">
+                          <h3 className="font-display text-sm font-bold text-slate-950 group-hover:text-[#0047B3] sm:text-lg">
                             {occ.title}
                           </h3>
                           {typeof count === 'number' && count > 0 && (
-                            <span className="font-mono text-[11px] font-semibold text-[#0047B3]">
+                            <span className="hidden font-mono text-[11px] font-semibold text-[#0047B3] sm:inline">
                               {count} items
                             </span>
                           )}
                         </div>
-                        <p className="mt-2 text-xs leading-relaxed text-slate-600 sm:text-sm">
+                        <p className="mt-1.5 line-clamp-2 text-[11px] leading-relaxed text-slate-600 sm:mt-2 sm:line-clamp-none sm:text-sm">
                           {occ.description}
                         </p>
                       </div>
-                      <span className="mt-4 inline-flex items-center gap-1 text-xs font-bold text-[#0047B3]">
+                      <span className="mt-2.5 inline-flex items-center gap-1 text-[11px] font-bold text-[#0047B3] sm:mt-4 sm:text-xs">
                         <span>Browse {occ.title}</span>
-                        <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
+                        <ArrowRight className="h-3 w-3 transition-transform group-hover:translate-x-0.5 sm:h-3.5 sm:w-3.5" />
                       </span>
                     </div>
                   </Link>
@@ -1102,7 +1281,7 @@ export function HomePage() {
                         <div
                           key={`${row.rowId}-loop-${dupIndex}`}
                           aria-hidden={dupIndex === 1}
-                          className="flex shrink-0 gap-4 pr-4"
+                          className="flex shrink-0 gap-3 pr-3 sm:gap-4 sm:pr-4"
                         >
                           {row.items.map((slot) => {
                             const item = slot.product;
@@ -1114,7 +1293,7 @@ export function HomePage() {
                             return (
                               <article
                                 key={cardKey}
-                                className="group flex w-[228px] shrink-0 flex-col overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-2xs transition-all duration-200 hover:-translate-y-1 hover:border-[#0047B3]/40 hover:shadow-md"
+                                className="group flex w-[162px] shrink-0 flex-col overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-2xs transition-all duration-200 hover:-translate-y-1 hover:border-[#0047B3]/40 hover:shadow-md sm:w-[228px]"
                               >
                                 <div className="relative aspect-[4/3] w-full overflow-hidden bg-[#F1F4F9]">
                                   <Link
@@ -1130,7 +1309,7 @@ export function HomePage() {
                                     />
                                   </Link>
 
-                                  <span className="absolute left-2.5 top-2.5 inline-flex items-center gap-1.5 rounded-full bg-white/95 px-2.5 py-0.5 text-[10px] font-semibold text-[#021B4D] shadow-2xs backdrop-blur-xs">
+                                  <span className="absolute left-2 top-2 inline-flex items-center gap-1.5 rounded-full bg-white/95 px-2 py-0.5 text-[9px] font-semibold text-[#021B4D] shadow-2xs backdrop-blur-xs sm:left-2.5 sm:top-2.5 sm:px-2.5 sm:text-[10px]">
                                     {item.category}
                                   </span>
 
@@ -1158,9 +1337,9 @@ export function HomePage() {
                                   </div>
                                 </div>
 
-                                <div className="flex flex-1 flex-col justify-between p-3.5">
+                                <div className="flex flex-1 flex-col justify-between p-2.5 sm:p-3.5">
                                   <div>
-                                    <h3 className="font-display text-sm font-bold leading-snug text-slate-950">
+                                    <h3 className="line-clamp-2 font-display text-xs font-bold leading-snug text-slate-950 sm:text-sm">
                                       <Link
                                         to={`/product/${item.slug}`}
                                         tabIndex={dupIndex === 1 ? -1 : undefined}
@@ -1171,9 +1350,9 @@ export function HomePage() {
                                     </h3>
                                   </div>
 
-                                  <div className="mt-3 flex items-center justify-between border-t border-slate-100 pt-2.5">
+                                  <div className="mt-2 flex items-center justify-between border-t border-slate-100 pt-2 sm:mt-3 sm:pt-2.5">
                                     <div className="flex items-baseline gap-1.5">
-                                      <span className="font-mono text-sm font-bold text-[#0047B3] tabular-nums">
+                                      <span className="font-mono text-xs font-bold text-[#0047B3] tabular-nums sm:text-sm">
                                         {formatPrice(item.price)}
                                       </span>
                                       {hasDiscount && (
@@ -1243,7 +1422,7 @@ export function HomePage() {
               </Link>
             </div>
 
-            <div className="mt-8 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
+            <div className="mt-6 grid grid-cols-2 gap-3 sm:mt-8 sm:grid-cols-3 sm:gap-4 lg:grid-cols-5">
               {merryChristmasProducts.map((item, idx) =>
                 renderLiveProductCard(item, 'xmas', idx, 'Merry Christmas')
               )}
@@ -1279,9 +1458,9 @@ export function HomePage() {
             </div>
 
             <div
-              className={`mt-8 grid gap-4 ${
+              className={`mt-6 grid gap-3 sm:mt-8 sm:gap-4 ${
                 newYearProducts.length <= 2
-                  ? 'grid-cols-1 sm:grid-cols-2 max-w-2xl'
+                  ? 'grid-cols-2 max-w-2xl'
                   : 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-5'
               }`}
             >
@@ -1338,7 +1517,7 @@ export function HomePage() {
                   if (info.offset.x < -45) stepSpotlight(1);
                   else if (info.offset.x > 45) stepSpotlight(-1);
                 }}
-                className="relative mx-auto flex h-[475px] w-full items-center justify-center overflow-hidden touch-pan-y sm:h-[510px]"
+                className="relative mx-auto flex h-[365px] w-full items-center justify-center overflow-hidden touch-pan-y sm:h-[510px]"
               >
                 {[-3, -2, -1, 0, 1, 2, 3].map((offset) => {
                   if (curatedGiftsProducts.length === 1 && offset !== 0) return null;
@@ -1356,7 +1535,7 @@ export function HomePage() {
 
                   const stepMapDesktop = [0, 276, 502, 725];
                   const stepMapTablet = [0, 250, 470, 680];
-                  const stepMapMobile = [0, 256, 480, 680];
+                  const stepMapMobile = [0, 200, 380, 540];
 
                   const stepX =
                     carouselTier === 'desktop'
@@ -1407,15 +1586,15 @@ export function HomePage() {
                           stepSpotlight(offset);
                         }
                       }}
-                      className={`absolute flex w-[286px] origin-center flex-col justify-between overflow-hidden rounded-[24px] bg-white p-4 transition-shadow duration-300 sm:w-[296px] ${
+                      className={`absolute flex w-[216px] origin-center flex-col justify-between overflow-hidden rounded-[20px] bg-white p-3 transition-shadow duration-300 sm:w-[296px] sm:rounded-[24px] ${
                         isCenter
-                          ? 'h-[455px] border border-[#0047B3]/20 shadow-[0_24px_56px_-16px_rgba(2,27,77,0.20)] sm:h-[475px] sm:p-5'
-                          : 'h-[420px] cursor-pointer border border-slate-200/80 shadow-[0_14px_34px_-14px_rgba(2,27,77,0.12)] hover:border-[#0047B3]/35 sm:h-[430px]'
+                          ? 'h-[345px] border border-[#0047B3]/20 shadow-[0_24px_56px_-16px_rgba(2,27,77,0.20)] sm:h-[475px] sm:p-5'
+                          : 'h-[315px] cursor-pointer border border-slate-200/80 shadow-[0_14px_34px_-14px_rgba(2,27,77,0.12)] hover:border-[#0047B3]/35 sm:h-[430px] sm:p-4'
                       }`}
                     >
                       <div className="flex items-center justify-between">
                         <span
-                          className={`inline-block rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider ${
+                          className={`inline-block rounded-full px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider sm:px-2.5 sm:text-[10px] ${
                             isCenter
                               ? 'bg-[#FFF3CC] text-[#7A5200]'
                               : 'bg-[#F5EFE4] text-[#735D43]'
@@ -1431,23 +1610,23 @@ export function HomePage() {
                             toggleSaved(item);
                           }}
                           aria-label={saved ? 'Remove from wishlist' : 'Save to wishlist'}
-                          className={`flex h-8 w-8 items-center justify-center rounded-full transition-colors ${
+                          className={`flex h-7 w-7 items-center justify-center rounded-full transition-colors sm:h-8 sm:w-8 ${
                             saved
                               ? 'bg-red-50 text-red-600'
                               : 'text-slate-400 hover:bg-slate-100 hover:text-red-500'
                           }`}
                         >
-                          <Heart className={`h-4 w-4 ${saved ? 'fill-current' : ''}`} />
+                          <Heart className={`h-3.5 w-3.5 sm:h-4 sm:w-4 ${saved ? 'fill-current' : ''}`} />
                         </button>
                       </div>
 
-                      <div className="mt-2.5 flex flex-col items-center">
+                      <div className="mt-2 flex flex-col items-center sm:mt-2.5">
                         <Link
                           to={`/product/${item.slug}`}
                           onClick={(e) => {
                             if (!isCenter) e.preventDefault();
                           }}
-                          className="block aspect-[4/3] w-full overflow-hidden rounded-2xl bg-[#F6F3ED]"
+                          className="block aspect-[4/3] w-full overflow-hidden rounded-xl bg-[#F6F3ED] sm:rounded-2xl"
                         >
                           <ProductImage
                             src={item.image}
@@ -1458,10 +1637,10 @@ export function HomePage() {
                         </Link>
                       </div>
 
-                      <div className="mt-2.5">
+                      <div className="mt-2 sm:mt-2.5">
                         <h3
-                          className={`font-display font-bold leading-snug text-slate-950 ${
-                            isCenter ? 'text-lg sm:text-xl' : 'text-base'
+                          className={`line-clamp-2 font-display font-bold leading-snug text-slate-950 ${
+                            isCenter ? 'text-sm sm:text-xl' : 'text-xs sm:text-base'
                           }`}
                         >
                           {isCenter ? (
@@ -1475,7 +1654,7 @@ export function HomePage() {
                             item.name
                           )}
                         </h3>
-                        <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-slate-500">
+                        <p className="mt-1 hidden line-clamp-2 text-xs leading-relaxed text-slate-500 sm:block">
                           {item.tagline}
                         </p>
                       </div>
@@ -1631,7 +1810,7 @@ export function HomePage() {
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -6 }}
                 transition={{ duration: 0.22, ease: STUDIO_EASE }}
-                className="mt-7 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4"
+                className="mt-6 grid grid-cols-2 gap-3 sm:mt-7 sm:gap-4 lg:grid-cols-4"
               >
                 {splitTrendingItems.map((item) => {
                   const isAdded = trendingAddedId === item.id;
@@ -1640,7 +1819,7 @@ export function HomePage() {
                   return (
                     <article
                       key={item.id}
-                      className="group flex flex-col justify-between overflow-hidden rounded-2xl border border-slate-200/85 bg-[#F8FAFD] p-3.5 transition-all duration-200 hover:-translate-y-0.5 hover:border-[#0047B3]/35 hover:bg-white hover:shadow-md"
+                      className="group flex flex-col justify-between overflow-hidden rounded-2xl border border-slate-200/85 bg-[#F8FAFD] p-2.5 transition-all duration-200 hover:-translate-y-0.5 hover:border-[#0047B3]/35 hover:bg-white hover:shadow-md sm:p-3.5"
                     >
                       <div className="relative aspect-[4/3] w-full overflow-hidden rounded-xl bg-white">
                         <Link
@@ -1664,10 +1843,10 @@ export function HomePage() {
                         </button>
                       </div>
 
-                      <div className="mt-3 flex flex-1 flex-col justify-between">
+                      <div className="mt-2.5 flex flex-1 flex-col justify-between sm:mt-3">
                         <div>
                           <div className="flex items-center justify-between gap-2">
-                            <span className="truncate text-[10px] font-semibold uppercase tracking-wider text-[#0052CC]">
+                            <span className="truncate text-[9px] font-semibold uppercase tracking-wider text-[#0052CC] sm:text-[10px]">
                               {item.categories?.join(' · ') || item.category}
                             </span>
                             {item.reviewCount > 0 && (
@@ -1678,7 +1857,7 @@ export function HomePage() {
                             )}
                           </div>
 
-                          <h3 className="mt-0.5 font-display text-sm font-bold leading-snug text-slate-950">
+                          <h3 className="mt-0.5 line-clamp-2 font-display text-xs font-bold leading-snug text-slate-950 sm:text-sm">
                             <Link
                               to={`/product/${item.slug}`}
                               className="hover:text-[#0047B3]"
@@ -1688,9 +1867,9 @@ export function HomePage() {
                           </h3>
                         </div>
 
-                        <div className="mt-3 flex items-center justify-between border-t border-slate-200/70 pt-2.5">
+                        <div className="mt-2 flex items-center justify-between border-t border-slate-200/70 pt-2 sm:mt-3 sm:pt-2.5">
                           <div className="flex items-baseline gap-1.5">
-                            <span className="font-mono text-sm font-bold text-[#0047B3] tabular-nums">
+                            <span className="font-mono text-xs font-bold text-[#0047B3] tabular-nums sm:text-sm">
                               {formatPrice(item.price)}
                             </span>
                             {hasDiscount && (
@@ -1705,7 +1884,7 @@ export function HomePage() {
                             whileTap={{ scale: 0.9 }}
                             onClick={() => handleTrendingCardAdd(item)}
                             aria-label={`Add ${item.name} to bag`}
-                            className={`flex h-8 w-8 items-center justify-center rounded-full border transition-colors ${
+                            className={`flex h-7 w-7 items-center justify-center rounded-full border transition-colors sm:h-8 sm:w-8 ${
                               isAdded
                                 ? 'border-[#0047B3] bg-[#0047B3] text-[#FFC20E]'
                                 : 'border-slate-200 bg-white text-[#0047B3] hover:border-[#0047B3] hover:bg-[#0047B3] hover:text-white'
