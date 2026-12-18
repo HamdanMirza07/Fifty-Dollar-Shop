@@ -1,0 +1,155 @@
+{
+  "entities": {
+    "BlogPost": {
+      "title": "BlogPost",
+      "description": "Published or draft editorial article displayed on /blogs, rendered via SSR, and auto-indexed in /sitemap.xml.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Unique document identifier matching the Firestore document ID."
+        },
+        "slug": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 180,
+          "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+          "description": "URL-safe lowercase slug used at /blogs/{slug}."
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 220,
+          "description": "Article headline."
+        },
+        "excerpt": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 600,
+          "description": "Short meta description and summary."
+        },
+        "content": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40000,
+          "description": "Markdown-style article body text."
+        },
+        "category": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60,
+          "description": "Editorial category label."
+        },
+        "author": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Display author name."
+        },
+        "authorUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "Firebase Auth UID of the creator."
+        },
+        "publishedAt": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "description": "Human-readable publication date string (e.g. Dec 18, 2026)."
+        },
+        "readTime": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 30,
+          "description": "Estimated reading time label."
+        },
+        "coverImage": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2048,
+          "description": "HTTPS or root-relative image URL for the article cover."
+        },
+        "imageAlt": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 220,
+          "description": "Accessible alt text for the cover image."
+        },
+        "tags": {
+          "type": "array",
+          "description": "Up to 16 short keyword tags."
+        },
+        "featured": {
+          "type": "boolean",
+          "description": "Whether the article is highlighted on /blogs."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["published", "draft"],
+          "description": "Publication visibility state. Only published posts are publicly readable and listed in /sitemap.xml."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server-assigned Firestore creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server-assigned Firestore last-updated timestamp."
+        }
+      },
+      "required": [
+        "id",
+        "slug",
+        "title",
+        "excerpt",
+        "content",
+        "category",
+        "author",
+        "authorUid",
+        "publishedAt",
+        "readTime",
+        "coverImage",
+        "imageAlt",
+        "tags",
+        "featured",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AdminMember": {
+      "title": "AdminMember",
+      "description": "Console-managed allowlist record granting admin access to a Firebase Auth UID.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin"]
+        }
+      },
+      "required": ["uid", "role"]
+    }
+  },
+  "firestore": {
+    "/blogs/{blogId}": {
+      "schema": { "$ref": "#/entities/BlogPost" },
+      "description": "Storefront blog posts synced between Admin, /blogs, SSR HTML, and /sitemap.xml."
+    },
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/AdminMember" },
+      "description": "Read-restricted admin role allowlist managed solely via Firebase Console."
+    }
+  }
+}

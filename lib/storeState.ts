@@ -180,6 +180,7 @@ interface PersistedState {
 }
 
 let memoryState: PersistedState | null = null;
+let memoryStateMtimeMs = 0;
 
 function sanitizeExternalHttpUrl(raw: unknown): string {
   if (typeof raw !== 'string') return '';
@@ -233,10 +234,13 @@ function sanitizeDomainHost(raw: unknown, fallback: string): string {
 }
 
 function loadState(): PersistedState {
-  if (memoryState) return memoryState;
   try {
     const file = getStateFile();
     if (fs.existsSync(file)) {
+      const mtimeMs = fs.statSync(file).mtimeMs;
+      if (memoryState && mtimeMs === memoryStateMtimeMs) {
+        return memoryState;
+      }
       const parsed = JSON.parse(fs.readFileSync(file, 'utf8')) as Partial<PersistedState>;
       memoryState = {
         settings: sanitizeStoreSettings(parsed?.settings ?? {}, DEFAULT_SERVER_STORE_SETTINGS),
@@ -251,11 +255,13 @@ function loadState(): PersistedState {
         adminOrdersSeenAt:
           typeof parsed?.adminOrdersSeenAt === 'string' ? parsed.adminOrdersSeenAt : '',
       };
+      memoryStateMtimeMs = mtimeMs;
       return memoryState;
     }
   } catch {
     // Fallback to clean state
   }
+  if (memoryState) return memoryState;
   memoryState = {
     settings: { ...DEFAULT_SERVER_STORE_SETTINGS },
     orders: [],
@@ -263,16 +269,19 @@ function loadState(): PersistedState {
     blogs: [...SEED_BLOGS],
     adminOrdersSeenAt: '',
   };
+  memoryStateMtimeMs = 0;
   return memoryState;
 }
 
 function saveState(state: PersistedState): void {
   memoryState = state;
   try {
-    fs.writeFileSync(getStateFile(), JSON.stringify(state, null, 2), {
+    const file = getStateFile();
+    fs.writeFileSync(file, JSON.stringify(state, null, 2), {
       encoding: 'utf8',
       mode: 0o600,
     });
+    memoryStateMtimeMs = fs.statSync(file).mtimeMs;
   } catch {
     // Ignore read-only filesystem errors on ephemeral deployments
   }

@@ -30,7 +30,6 @@ import {
   deleteServerOrder,
   getAdminOrdersSeenAt,
   getOrdersForCustomerEmail,
-  getServerBlogs,
   getServerOrders,
   getServerStoreSettings,
   markAdminOrdersSeen,
@@ -42,6 +41,7 @@ import {
   updateServerOrderStatus,
   updateServerStoreSettings,
 } from './lib/storeState.ts';
+import { getPublishedBlogsAsync } from './lib/firebaseBlogs.ts';
 import {
   processServerCheckout,
   processStripeWebhookEvent,
@@ -203,9 +203,10 @@ async function startServer() {
   });
 
   // Public published blogs feed (auto-synced with sitemap.xml and SSR HTML)
-  app.get('/api/blogs', (_req: Request, res: Response) => {
-    res.setHeader('Cache-Control', 'public, max-age=60, s-maxage=300, stale-while-revalidate=600');
-    res.json({ ok: true, blogs: getServerBlogs() });
+  app.get('/api/blogs', async (_req: Request, res: Response) => {
+    const { blogs, source } = await getPublishedBlogsAsync();
+    res.setHeader('Cache-Control', 'public, max-age=30, s-maxage=60, stale-while-revalidate=300');
+    res.json({ ok: true, blogs, source });
   });
 
   // Dynamic XML Sitemap with absolute https://www.fiftydollarshop.com URLs

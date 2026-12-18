@@ -2,7 +2,7 @@ import { FAQ_ITEMS } from '../src/data/faqs.ts';
 import type { BlogPost } from '../src/data/blogs.ts';
 import type { CategoryDefinition, Product } from '../src/data/products.ts';
 import { SITE_BASE_URL } from './sitemap.ts';
-import { getServerBlogs } from './storeState.ts';
+import { getPublishedBlogsAsync } from './firebaseBlogs.ts';
 import { getEffectiveCatalog } from './woocommerce.ts';
 
 export interface SsrSeoResult {
@@ -313,7 +313,7 @@ async function resolveRouteSeo(pathname: string): Promise<RouteSeoSpec> {
   }
 
   if (pathname === '/blogs') {
-    const blogs = getServerBlogs();
+    const { blogs } = await getPublishedBlogsAsync();
     return {
       status: 200,
       title: 'Blogs & Studio Journal – Fifty Dollar Shop',
@@ -343,7 +343,7 @@ async function resolveRouteSeo(pathname: string): Promise<RouteSeoSpec> {
 
   if (pathname.startsWith('/blogs/')) {
     const slug = pathname.slice('/blogs/'.length).trim().toLowerCase();
-    const blogs = getServerBlogs();
+    const { blogs } = await getPublishedBlogsAsync();
     const post = blogs.find((b) => b.slug.toLowerCase() === slug);
     if (!post) {
       return buildNotFoundSpec(pathname, 'Article');

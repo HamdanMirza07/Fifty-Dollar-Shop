@@ -166,6 +166,13 @@ export function AdminPage() {
     updateOrderStatus,
     deleteOrder,
     blogs,
+    firebaseUser,
+    firebaseSyncing,
+    firebaseSyncMessage,
+    firebaseSyncError,
+    connectFirebaseGoogle,
+    disconnectFirebaseGoogle,
+    syncAllBlogsToFirebase,
     addBlog,
     addBlogsBulk,
     updateBlog,
@@ -1454,6 +1461,76 @@ export function AdminPage() {
                       <span>Write New Blog</span>
                     </button>
                   </div>
+                </div>
+
+                {/* Firebase Cloud Sync (project: fifty-dollar-shop) */}
+                <div className="rounded-3xl border border-slate-200/90 bg-white p-5 shadow-xs">
+                  <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+                    <div className="flex items-start gap-3">
+                      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#EEF4FF] text-[#0047B3]">
+                        <ShieldCheck className="h-5 w-5" />
+                      </span>
+                      <div>
+                        <h3 className="font-display text-sm font-bold text-slate-950">
+                          Firebase Cloud Sync · fifty-dollar-shop
+                        </h3>
+                        <p className="text-xs text-slate-500">
+                          {firebaseUser
+                            ? `Connected as ${firebaseUser.email ?? 'Google Admin'} · New & edited blogs sync directly to Firestore for /sitemap.xml and SSR.`
+                            : 'Sign in with Google (hamdan7394@gmail.com) to sync all blogs permanently to Firestore and /sitemap.xml.'}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2">
+                      {firebaseUser ? (
+                        <>
+                          <button
+                            type="button"
+                            disabled={firebaseSyncing}
+                            onClick={() => void syncAllBlogsToFirebase()}
+                            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl bg-[#0047B3] px-3.5 py-2 text-xs font-bold text-white transition-colors hover:bg-[#00358A] disabled:opacity-60"
+                          >
+                            <RefreshCw className={`h-3.5 w-3.5 ${firebaseSyncing ? 'animate-spin' : ''}`} />
+                            <span>
+                              {firebaseSyncing
+                                ? 'Syncing...'
+                                : `Sync All ${blogs.length} Blogs`}
+                            </span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => void disconnectFirebaseGoogle()}
+                            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50"
+                          >
+                            Sign Out
+                          </button>
+                        </>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => void connectFirebaseGoogle()}
+                          className="inline-flex min-h-[38px] items-center gap-2 rounded-xl bg-[#021B4D] px-4 py-2 text-xs font-bold text-white transition-colors hover:bg-[#00358A]"
+                        >
+                          <Shield className="h-3.5 w-3.5 text-[#FFC20E]" />
+                          <span>Sign in with Google</span>
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  {firebaseSyncMessage && (
+                    <div className="mt-3 flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs font-semibold text-emerald-800">
+                      <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+                      <span>{firebaseSyncMessage}</span>
+                    </div>
+                  )}
+
+                  {firebaseSyncError && (
+                    <div role="alert" className="mt-3 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-700">
+                      {firebaseSyncError}
+                    </div>
+                  )}
                 </div>
 
                 {/* CSV + Multi-Image Import Studio */}

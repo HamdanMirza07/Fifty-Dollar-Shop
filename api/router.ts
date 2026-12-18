@@ -14,7 +14,8 @@ import {
   getEnvSecretStatus,
   getSafeStripePublishableKey,
 } from '../lib/security.ts';
-import { getServerBlogs, getServerStoreSettings } from '../lib/storeState.ts';
+import { getPublishedBlogsAsync } from '../lib/firebaseBlogs.ts';
+import { getServerStoreSettings } from '../lib/storeState.ts';
 import { getEffectiveCatalog, getWooCredentials } from '../lib/woocommerce.ts';
 
 interface ServerlessReq {
@@ -106,9 +107,9 @@ export default async function handler(req: ServerlessReq, res: ServerlessRes) {
   }
 
   if (route === 'blogs') {
-    const blogs = getServerBlogs();
-    res.setHeader('Cache-Control', 'public, max-age=60, s-maxage=300, stale-while-revalidate=600');
-    res.status(200).json({ ok: true, blogs });
+    const { blogs, source } = await getPublishedBlogsAsync();
+    res.setHeader('Cache-Control', 'public, max-age=30, s-maxage=60, stale-while-revalidate=300');
+    res.status(200).json({ ok: true, blogs, source });
     return;
   }
 

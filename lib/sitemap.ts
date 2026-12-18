@@ -1,4 +1,4 @@
-import { getServerBlogs } from './storeState.ts';
+import { getPublishedBlogsAsync } from './firebaseBlogs.ts';
 import { getEffectiveCatalog } from './woocommerce.ts';
 
 export const SITE_BASE_URL = 'https://www.fiftydollarshop.com';
@@ -58,8 +58,9 @@ export async function buildSitemapXml(): Promise<string> {
     }
   };
 
-  // Every server-persisted published blog post (auto-includes newly published/synced blogs)
-  for (const blog of getServerBlogs()) {
+  // Every published blog post from Firestore (with server-store fallback)
+  const { blogs } = await getPublishedBlogsAsync();
+  for (const blog of blogs) {
     if (blog.slug) {
       pushUnique({
         loc: buildAbsoluteUrl(`/blogs/${encodeURIComponent(blog.slug)}`),

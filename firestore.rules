@@ -1,0 +1,140 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Reusable Hardened Helpers ---
+    function isValidId(id) {
+      return id is string
+        && id.size() >= 1
+        && id.size() <= 128
+        && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedEmail() {
+      return isSignedIn()
+        && request.auth.token.email is string
+        && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        (isVerifiedEmail() && request.auth.token.email.lower() in [
+          'hamdan7394@gmail.com',
+          'xworkgroup123@gmail.com'
+        ])
+        || exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidTagsList(tags) {
+      return tags is list
+        && tags.size() <= 16
+        && (tags.size() == 0 || (tags[0] is string && tags[0].size() >= 1 && tags[0].size() <= 50));
+    }
+
+    function isValidCoverImage(url) {
+      return url is string
+        && url.size() >= 1
+        && url.size() <= 2048
+        && (url.matches('^https://.*') || url.matches('^http://.*') || url.matches('^/.*'));
+    }
+
+    function isValidBlogFields(data) {
+      return data.id is string && isValidId(data.id)
+        && data.slug is string && data.slug.size() >= 1 && data.slug.size() <= 180 && data.slug.matches('^[a-z0-9]+(?:-[a-z0-9]+)*$')
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 220
+        && data.excerpt is string && data.excerpt.size() >= 1 && data.excerpt.size() <= 600
+        && data.content is string && data.content.size() >= 1 && data.content.size() <= 40000
+        && data.category is string && data.category.size() >= 1 && data.category.size() <= 60
+        && data.author is string && data.author.size() >= 1 && data.author.size() <= 80
+        && data.authorUid is string && data.authorUid.size() >= 1 && data.authorUid.size() <= 128
+        && data.publishedAt is string && data.publishedAt.size() >= 1 && data.publishedAt.size() <= 40
+        && data.readTime is string && data.readTime.size() >= 1 && data.readTime.size() <= 30
+        && isValidCoverImage(data.coverImage)
+        && data.imageAlt is string && data.imageAlt.size() >= 1 && data.imageAlt.size() <= 220
+        && isValidTagsList(data.tags)
+        && data.featured is bool
+        && data.status in ['published', 'draft']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidBlogCreate(data, blogId) {
+      return data.keys().hasAll([
+          'id', 'slug', 'title', 'excerpt', 'content', 'category',
+          'author', 'authorUid', 'publishedAt', 'readTime',
+          'coverImage', 'imageAlt', 'tags', 'featured', 'status',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'slug', 'title', 'excerpt', 'content', 'category',
+          'author', 'authorUid', 'publishedAt', 'readTime',
+          'coverImage', 'imageAlt', 'tags', 'featured', 'status',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidBlogFields(data)
+        && data.id == blogId
+        && data.authorUid == request.auth.uid
+        && data.createdAt == request.time
+        && data.updatedAt == request.time;
+    }
+
+    function isValidBlogUpdate(data, blogId) {
+      return data.keys().hasOnly([
+          'id', 'slug', 'title', 'excerpt', 'content', 'category',
+          'author', 'authorUid', 'publishedAt', 'readTime',
+          'coverImage', 'imageAlt', 'tags', 'featured', 'status',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidBlogFields(data)
+        && data.id == blogId
+        && data.updatedAt == request.time;
+    }
+
+    // --- Blogs Collection ---
+    // Public visitors, SSR HTML, and /sitemap.xml may read only published posts.
+    // Only verified admins can create, update, delete, or view draft posts.
+    match /blogs/{blogId} {
+      allow get: if isValidId(blogId) && ((resource != null && existing().status == 'published') || isAdmin());
+      allow list: if existing().status == 'published' || isAdmin();
+      allow create: if isSignedIn() && isValidId(blogId) && isValidBlogCreate(incoming(), blogId) && isAdmin();
+      allow update: if isSignedIn()
+        && isValidId(blogId)
+        && isValidBlogUpdate(incoming(), blogId)
+        && isAdmin()
+        && incoming().id == existing().id
+        && incoming().authorUid == existing().authorUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'slug', 'title', 'excerpt', 'content', 'category',
+          'author', 'publishedAt', 'readTime', 'coverImage',
+          'imageAlt', 'tags', 'featured', 'status', 'updatedAt'
+        ]);
+      allow delete: if isSignedIn() && isValidId(blogId) && isAdmin();
+    }
+
+    // --- Admin Allowlist Collection (Console-Managed Only) ---
+    match /admins/{uid} {
+      allow get: if isSignedIn() && isValidId(uid) && (request.auth.uid == uid || isAdmin());
+      allow list, create, update, delete: if false;
+    }
+  }
+}

@@ -14,6 +14,18 @@ import {
   type Product,
 } from '../data/products';
 import { SEED_BLOGS, type BlogPost } from '../data/blogs';
+import { onAuthStateChanged, type User as FirebaseUser } from 'firebase/auth';
+import {
+  auth,
+  deleteBlogFromFirestore,
+  fetchPublishedBlogsFromFirestore,
+  saveBlogToFirestore,
+  seedDefaultBlogsInFirestore,
+  signInWithGoogleFirebase,
+  signOutFirebase,
+  syncBlogsBulkToFirestore,
+  testConnection,
+} from '../lib/firebase';
 import {
   mapWooRawPayload,
   type WcCategoryRaw,
@@ -317,8 +329,16 @@ interface StoreContextValue {
     newPassword: string
   ) => Promise<{ ok: boolean; error?: string }>;
   refreshSecurityStatus: () => Promise<void>;
-  // Blogs & Editorial CMS
+  // Blogs & Editorial CMS (backed by Firebase fifty-dollar-shop Firestore)
   blogs: BlogPost[];
+  firebaseUser: FirebaseUser | null;
+  firebaseAuthReady: boolean;
+  firebaseSyncing: boolean;
+  firebaseSyncMessage: string;
+  firebaseSyncError: string;
+  connectFirebaseGoogle: () => Promise<{ ok: boolean; error?: string }>;
+  disconnectFirebaseGoogle: () => Promise<void>;
+  syncAllBlogsToFirebase: () => Promise<{ ok: boolean; count?: number; error?: string }>;
   getBlogBySlug: (slug: string | undefined) => BlogPost | undefined;
   addBlog: (blog: BlogPost) => void;
   addBlogsBulk: (newBlogs: BlogPost[], mode?: 'append' | 'replace') => void;
@@ -507,6 +527,80 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   const serverBlogSlugsRef = useRef<Set<string> | null>(null);
   const autoSyncedLocalBlogsRef = useRef<boolean>(false);
+
+  // Firebase Auth & Firestore Sync state (project: fifty-dollar-shop)
+  const [firebaseUser, setFirebaseUser] = useState<FirebaseUser | null>(null);
+  const [firebaseAuthReady, setFirebaseAuthReady] = useState<boolean>(false);
+  const [firebaseSyncing, setFirebaseSyncing] = useState<boolean>(false);
+  const [firebaseSyncMessage, setFirebaseSyncMessage] = useState<string>('');
+  const [firebaseSyncError, setFirebaseSyncError] = useState<string>('');
+
+  useEffect(() => {
+    void testConnection();
+    const unsub = onAuthStateChanged(auth, (user) => {
+      setFirebaseUser(user);
+      setFirebaseAuthReady(true);
+    });
+    return () => unsub();
+  }, []);
+
+  const connectFirebaseGoogle = useCallback(async () => {
+    setFirebaseSyncError('');
+    setFirebaseSyncMessage('');
+    try {
+      const user = await signInWithGoogleFirebase();
+      setFirebaseUser(user);
+      setFirebaseSyncMessage(`Connected as ${user.email ?? 'Google Admin'}`);
+      return { ok: true };
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Unable to sign in with Google.';
+      setFirebaseSyncError(msg);
+      return { ok: false, error: msg };
+    }
+  }, []);
+
+  const disconnectFirebaseGoogle = useCallback(async () => {
+    setFirebaseSyncError('');
+    setFirebaseSyncMessage('');
+    await signOutFirebase();
+    setFirebaseUser(null);
+  }, []);
+
+  const syncAllBlogsToFirebase = useCallback(async () => {
+    if (!auth.currentUser) {
+      const msg = 'Please sign in with Google first to sync blogs to Firebase.';
+      setFirebaseSyncError(msg);
+      return { ok: false, error: msg };
+    }
+    setFirebaseSyncing(true);
+    setFirebaseSyncError('');
+    setFirebaseSyncMessage('');
+    try {
+      const count = await syncBlogsBulkToFirestore(blogs);
+      try {
+        const remote = await fetchPublishedBlogsFromFirestore();
+        if (remote.length > 0) {
+          serverBlogSlugsRef.current = new Set(remote.map((b) => b.slug));
+          setBlogs(remote);
+        }
+      } catch {
+        // Keep current local state if re-read fails
+      }
+      setFirebaseSyncMessage(`Synced ${count} blog post${count === 1 ? '' : 's'} to Firebase (fifty-dollar-shop).`);
+      return { ok: true, count };
+    } catch (err) {
+      const raw = err instanceof Error ? err.message : 'Failed to sync blogs to Firebase.';
+      let friendly = raw;
+      if (raw.includes('Missing or insufficient permissions') || raw.includes('permission-denied')) {
+        friendly =
+          'Permission denied: Publish firestore.rules in fifty-dollar-shop Firebase Console and sign in with hamdan7394@gmail.com.';
+      }
+      setFirebaseSyncError(friendly);
+      return { ok: false, error: friendly };
+    } finally {
+      setFirebaseSyncing(false);
+    }
+  }, [blogs]);
 
   useEffect(() => {
     let active = true;
@@ -1534,6 +1628,18 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const addBlog = useCallback(
     (blog: BlogPost) => {
       setBlogs((prev) => [blog, ...prev]);
+      if (auth.currentUser) {
+        setFirebaseSyncError('');
+        void saveBlogToFirestore(blog)
+          .then((saved) => {
+            setBlogs((prev) => prev.map((b) => (b.id === blog.id ? saved : b)));
+            setFirebaseSyncMessage(`Published "${saved.title}" to Firebase.`);
+          })
+          .catch((err) => {
+            const msg = err instanceof Error ? err.message : 'Failed to save blog to Firebase.';
+            setFirebaseSyncError(msg);
+          });
+      }
       if (adminToken) {
         void fetch('/api/admin/blogs', {
           method: 'POST',
@@ -1545,7 +1651,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         })
           .then((res) => (res.ok ? res.json() : null))
           .then((data: { ok?: boolean; blogs?: BlogPost[] } | null) => {
-            if (data?.ok && Array.isArray(data.blogs)) {
+            if (data?.ok && Array.isArray(data.blogs) && !auth.currentUser) {
               serverBlogSlugsRef.current = new Set(data.blogs.map((b) => b.slug));
               setBlogs(data.blogs);
             }
@@ -1573,6 +1679,17 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           return [...deduped, ...prev];
         });
       }
+      if (auth.currentUser) {
+        setFirebaseSyncError('');
+        void syncBlogsBulkToFirestore(newBlogs)
+          .then((count) => {
+            setFirebaseSyncMessage(`Synced ${count} imported blogs to Firebase.`);
+          })
+          .catch((err) => {
+            const msg = err instanceof Error ? err.message : 'Failed to sync bulk blogs to Firebase.';
+            setFirebaseSyncError(msg);
+          });
+      }
       if (adminToken) {
         void fetch('/api/admin/blogs/bulk', {
           method: 'POST',
@@ -1584,7 +1701,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         })
           .then((res) => (res.ok ? res.json() : null))
           .then((data: { ok?: boolean; blogs?: BlogPost[] } | null) => {
-            if (data?.ok && Array.isArray(data.blogs)) {
+            if (data?.ok && Array.isArray(data.blogs) && !auth.currentUser) {
               serverBlogSlugsRef.current = new Set(data.blogs.map((b) => b.slug));
               setBlogs(data.blogs);
             }
@@ -1598,6 +1715,18 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const updateBlog = useCallback(
     (blogId: string, updated: BlogPost) => {
       setBlogs((prev) => prev.map((b) => (b.id === blogId ? updated : b)));
+      if (auth.currentUser) {
+        setFirebaseSyncError('');
+        void saveBlogToFirestore({ ...updated, id: blogId })
+          .then((saved) => {
+            setBlogs((prev) => prev.map((b) => (b.id === blogId ? saved : b)));
+            setFirebaseSyncMessage(`Updated "${saved.title}" in Firebase.`);
+          })
+          .catch((err) => {
+            const msg = err instanceof Error ? err.message : 'Failed to update blog in Firebase.';
+            setFirebaseSyncError(msg);
+          });
+      }
       if (adminToken) {
         void fetch(`/api/admin/blogs/${encodeURIComponent(blogId)}`, {
           method: 'PUT',
@@ -1609,7 +1738,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         })
           .then((res) => (res.ok ? res.json() : null))
           .then((data: { ok?: boolean; blogs?: BlogPost[] } | null) => {
-            if (data?.ok && Array.isArray(data.blogs)) {
+            if (data?.ok && Array.isArray(data.blogs) && !auth.currentUser) {
               serverBlogSlugsRef.current = new Set(data.blogs.map((b) => b.slug));
               setBlogs(data.blogs);
             }
@@ -1623,6 +1752,17 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const deleteBlog = useCallback(
     (blogId: string) => {
       setBlogs((prev) => prev.filter((b) => b.id !== blogId));
+      if (auth.currentUser) {
+        setFirebaseSyncError('');
+        void deleteBlogFromFirestore(blogId)
+          .then(() => {
+            setFirebaseSyncMessage('Deleted blog post from Firebase.');
+          })
+          .catch((err) => {
+            const msg = err instanceof Error ? err.message : 'Failed to delete blog from Firebase.';
+            setFirebaseSyncError(msg);
+          });
+      }
       if (adminToken) {
         void fetch(`/api/admin/blogs/${encodeURIComponent(blogId)}`, {
           method: 'DELETE',
@@ -1630,7 +1770,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         })
           .then((res) => (res.ok ? res.json() : null))
           .then((data: { ok?: boolean; blogs?: BlogPost[] } | null) => {
-            if (data?.ok && Array.isArray(data.blogs)) {
+            if (data?.ok && Array.isArray(data.blogs) && !auth.currentUser) {
               serverBlogSlugsRef.current = new Set(data.blogs.map((b) => b.slug));
               setBlogs(data.blogs);
             }
@@ -1643,6 +1783,17 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   const resetBlogsToDefaults = useCallback(() => {
     setBlogs(SEED_BLOGS);
+    if (auth.currentUser) {
+      setFirebaseSyncError('');
+      void seedDefaultBlogsInFirestore()
+        .then((count) => {
+          setFirebaseSyncMessage(`Seeded ${count} default blogs to Firebase.`);
+        })
+        .catch((err) => {
+          const msg = err instanceof Error ? err.message : 'Failed to seed default blogs.';
+          setFirebaseSyncError(msg);
+        });
+    }
     if (adminToken) {
       void fetch('/api/admin/blogs/reset', {
         method: 'POST',
@@ -1650,7 +1801,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       })
         .then((res) => (res.ok ? res.json() : null))
         .then((data: { ok?: boolean; blogs?: BlogPost[] } | null) => {
-          if (data?.ok && Array.isArray(data.blogs)) {
+          if (data?.ok && Array.isArray(data.blogs) && !auth.currentUser) {
             serverBlogSlugsRef.current = new Set(data.blogs.map((b) => b.slug));
             setBlogs(data.blogs);
           }
@@ -1731,6 +1882,14 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     changeAdminPassword,
     refreshSecurityStatus,
     blogs,
+    firebaseUser,
+    firebaseAuthReady,
+    firebaseSyncing,
+    firebaseSyncMessage,
+    firebaseSyncError,
+    connectFirebaseGoogle,
+    disconnectFirebaseGoogle,
+    syncAllBlogsToFirebase,
     getBlogBySlug,
     addBlog,
     addBlogsBulk,
