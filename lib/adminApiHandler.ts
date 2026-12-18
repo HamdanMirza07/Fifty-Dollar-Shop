@@ -60,12 +60,21 @@ function getClientIp(req: ServerlessReq): string {
   return 'serverless';
 }
 
-function getAdminBearer(req: ServerlessReq): boolean {
+async function getAdminBearer(req: ServerlessReq): Promise<boolean> {
   const raw = req.headers?.authorization;
   const authHeader = Array.isArray(raw) ? raw[0] : raw;
   const token = extractBearerToken(authHeader);
+  if (!token) return false;
   const payload = verifyAuthToken(token);
-  return Boolean(payload && payload.role === 'admin');
+  if (payload && payload.role === 'admin') {
+    return true;
+  }
+  // Stateless cross-container check for Firebase Google ID tokens
+  if (token.split('.').length === 3) {
+    const verified = await verifyFirebaseAdminIdToken(token);
+    return verified.ok;
+  }
+  return false;
 }
 
 export async function handleAdminApi(
@@ -181,7 +190,7 @@ export async function handleAdminApi(
   }
 
   // All routes below require valid Admin Bearer token
-  if (!getAdminBearer(req)) {
+  if (!(await getAdminBearer(req))) {
     res.status(401).json({ ok: false, error: 'Admin authentication required.' });
     return;
   }

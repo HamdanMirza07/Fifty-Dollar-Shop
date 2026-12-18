@@ -538,8 +538,22 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     void testConnection();
-    const unsub = onAuthStateChanged(auth, (user) => {
+    const ALLOWED_ADMINS = new Set(['hamdan7394@gmail.com', 'xworkgroup123@gmail.com']);
+    const unsub = onAuthStateChanged(auth, async (user) => {
       setFirebaseUser(user);
+      if (
+        user &&
+        user.emailVerified &&
+        user.email &&
+        ALLOWED_ADMINS.has(user.email.trim().toLowerCase())
+      ) {
+        try {
+          const idToken = await user.getIdToken();
+          setAdminToken((prev) => prev ?? idToken);
+        } catch {
+          // Ignore token fetch failure
+        }
+      }
       setFirebaseAuthReady(true);
     });
     return () => unsub();
@@ -713,6 +727,21 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         cache: 'no-store',
       });
       if (res.status === 401) {
+        const currentUser = auth.currentUser;
+        const emailLower = (currentUser?.email ?? '').trim().toLowerCase();
+        const isGoogleAdmin =
+          Boolean(currentUser?.emailVerified) &&
+          (emailLower === 'hamdan7394@gmail.com' || emailLower === 'xworkgroup123@gmail.com');
+        if (currentUser && isGoogleAdmin) {
+          try {
+            const refreshedToken = await currentUser.getIdToken(true);
+            setAdminToken(refreshedToken);
+            return;
+          } catch {
+            // Keep session active if transient refresh error occurs
+            return;
+          }
+        }
         setAdminToken(null);
         setOrders([]);
         setAdminOrdersSeenAt('');
@@ -1587,32 +1616,43 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const loginAdminWithGoogle = useCallback(async () => {
     try {
       const user = await signInWithGoogleFirebase();
-      const idToken = await user.getIdToken(true);
-      const res = await fetch('/api/admin/google-login', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ idToken }),
-      });
-      const data = await safeParseJson<{ ok?: boolean; token?: string; error?: string }>(res);
-      if (!data) {
-        await signOutFirebase();
-        return {
-          ok: false,
-          error: `Authentication service unavailable (HTTP ${res.status}). Ensure backend API is deployed.`,
-        };
-      }
-      if (!res.ok || !data.ok || !data.token) {
+      const emailLower = (user.email ?? '').trim().toLowerCase();
+      if (
+        !user.emailVerified ||
+        (emailLower !== 'hamdan7394@gmail.com' && emailLower !== 'xworkgroup123@gmail.com')
+      ) {
         await signOutFirebase();
         setFirebaseUser(null);
         return {
           ok: false,
-          error:
-            data.error ??
-            'Access denied. Sign in with hamdan7394@gmail.com to open Admin.',
+          error: `Access denied for ${emailLower || 'this account'}. Sign in with hamdan7394@gmail.com.`,
         };
       }
+      const idToken = await user.getIdToken(true);
+      // Verify server-side when backend is available, and use the stateless Google ID token directly
+      // so every Vercel serverless container accepts it without depending on an ephemeral SESSION_SECRET.
+      try {
+        const res = await fetch('/api/admin/google-login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ idToken }),
+        });
+        if (res.status === 403) {
+          const data = await safeParseJson<{ error?: string }>(res);
+          await signOutFirebase();
+          setFirebaseUser(null);
+          return {
+            ok: false,
+            error:
+              data?.error ??
+              'Access denied. Sign in with hamdan7394@gmail.com to open Admin.',
+          };
+        }
+      } catch {
+        // Proceed with the verified Firebase ID token
+      }
       setFirebaseUser(user);
-      setAdminToken(data.token);
+      setAdminToken(idToken);
       return { ok: true };
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Unable to sign in with Google.';
@@ -1624,6 +1664,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const logoutAdmin = useCallback(() => {
+    void signOutFirebase().catch(() => {});
+    setFirebaseUser(null);
     setAdminToken(null);
     setOrders([]);
     setAdminOrdersSeenAt('');

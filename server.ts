@@ -70,14 +70,21 @@ function getClientIp(req: Request): string {
   return req.ip || 'unknown';
 }
 
-function requireAdmin(req: Request, res: Response, next: NextFunction): void {
+async function requireAdmin(req: Request, res: Response, next: NextFunction): Promise<void> {
   const token = extractBearerToken(req.headers.authorization);
   const payload = verifyAuthToken(token);
-  if (!payload || payload.role !== 'admin') {
-    res.status(401).json({ ok: false, error: 'Admin authentication required.' });
+  if (payload && payload.role === 'admin') {
+    next();
     return;
   }
-  next();
+  if (token && token.split('.').length === 3) {
+    const verified = await verifyFirebaseAdminIdToken(token);
+    if (verified.ok) {
+      next();
+      return;
+    }
+  }
+  res.status(401).json({ ok: false, error: 'Admin authentication required.' });
 }
 
 function requireCustomer(req: Request, res: Response, next: NextFunction): void {

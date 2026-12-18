@@ -1,3 +1,4 @@
+import crypto from 'crypto';
 import { FIREBASE_CONFIG } from '../src/lib/firebaseConfig.ts';
 
 export const ALLOWED_ADMIN_EMAILS = new Set<string>([
@@ -17,9 +18,22 @@ interface IdentityToolkitLookupResponse {
   error?: { message?: string };
 }
 
+interface CachedVerification {
+  uid: string;
+  email: string;
+  expiresAt: number;
+}
+
+const VERIFY_CACHE = new Map<string, CachedVerification>();
+const CACHE_TTL_MS = 60_000;
+
+function hashToken(token: string): string {
+  return crypto.createHash('sha256').update(token).digest('hex');
+}
+
 /**
  * Verifies a Firebase Auth ID token directly with Google Identity Toolkit
- * (no Admin SDK or service account key required).
+ * (no Admin SDK, no service account key, and works statelessly across every Vercel container).
  * Grants admin access ONLY when emailVerified is true and email matches ALLOWED_ADMIN_EMAILS.
  */
 export async function verifyFirebaseAdminIdToken(
@@ -28,6 +42,12 @@ export async function verifyFirebaseAdminIdToken(
   const cleanToken = typeof idToken === 'string' ? idToken.trim() : '';
   if (!cleanToken || cleanToken.length > 4096) {
     return { ok: false, error: 'Valid Google sign-in token is required.' };
+  }
+
+  const key = hashToken(cleanToken);
+  const cached = VERIFY_CACHE.get(key);
+  if (cached && Date.now() < cached.expiresAt) {
+    return { ok: true, uid: cached.uid, email: cached.email };
   }
 
   const endpoint = `https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${encodeURIComponent(
@@ -66,6 +86,15 @@ export async function verifyFirebaseAdminIdToken(
         error: `Access denied for ${normalizedEmail}. Sign in with an authorized admin email (hamdan7394@gmail.com).`,
       };
     }
+
+    if (VERIFY_CACHE.size > 100) {
+      VERIFY_CACHE.clear();
+    }
+    VERIFY_CACHE.set(key, {
+      uid: user.localId,
+      email: normalizedEmail,
+      expiresAt: Date.now() + CACHE_TTL_MS,
+    });
 
     return { ok: true, uid: user.localId, email: normalizedEmail };
   } catch {
