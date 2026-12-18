@@ -13,6 +13,8 @@ export interface BlogPost {
   readTime: string;
   coverImage: string;
   imageAlt: string;
+  infographicImage?: string;
+  infographicAlt?: string;
   tags: string[];
   featured?: boolean;
 }
@@ -174,6 +176,8 @@ export interface ParsedCsvBlogRow {
   blog: BlogPost;
   rawImageRef: string;
   matchedUploadedImage: boolean;
+  rawInfographicRef?: string;
+  matchedInfographicImage?: boolean;
 }
 
 export function parseBlogsFromCsv(
@@ -205,8 +209,10 @@ export function parseBlogsFromCsv(
   const readTimeIdx = findCol(['readtime', 'readingtime', 'duration']);
   const excerptIdx = findCol(['excerpt', 'summary', 'subtitle', 'shortdescription', 'intro']);
   const contentIdx = findCol(['content', 'body', 'article', 'description', 'text', 'fulltext']);
-  const imageIdx = findCol(['coverimage', 'image', 'imageurl', 'img', 'photo', 'thumbnail', 'filename', 'imagefile']);
-  const altIdx = findCol(['imagealt', 'alt', 'alttext']);
+  const imageIdx = findCol(['coverimage', 'image', 'imageurl', 'img', 'photo', 'thumbnail', 'filename', 'imagefile', 'cover', 'heroimage']);
+  const altIdx = findCol(['imagealt', 'alt', 'alttext', 'coveralt']);
+  const infographicIdx = findCol(['infographic', 'infographicimage', 'infographicurl', 'infographicfile', 'bodyimage', 'inlineimage', 'chartimage']);
+  const infographicAltIdx = findCol(['infographicalt', 'bodyimagealt', 'inlineimagealt']);
   const tagsIdx = findCol(['tags', 'keywords', 'labels']);
   const featuredIdx = findCol(['featured', 'isfeatured', 'highlight']);
 
@@ -292,6 +298,35 @@ export function parseBlogsFromCsv(
       }
     }
 
+    const rawInfographicRef = infographicIdx >= 0 ? (cells[infographicIdx] ?? '').trim() : '';
+    const normalizedInfoRef = normalizeImageFileName(rawInfographicRef);
+    const matchedInfoDataUrl = normalizedInfoRef ? normalizedMap[normalizedInfoRef] : undefined;
+    const safeInfoDirectUrl = sanitizeSafeClientUrl(rawInfographicRef);
+    let infographicImage = '';
+    let matchedInfographicImage = false;
+    if (matchedInfoDataUrl && sanitizeSafeClientUrl(matchedInfoDataUrl)) {
+      infographicImage = matchedInfoDataUrl;
+      matchedInfographicImage = true;
+    } else if (safeInfoDirectUrl) {
+      infographicImage = safeInfoDirectUrl;
+    }
+    const infographicAlt =
+      (infographicAltIdx >= 0 ? cells[infographicAltIdx] : '')?.trim() || `${title} infographic`;
+
+    // Replace inline markdown image filename references like ![alt](my-infographic.png) with uploaded data URLs
+    const contentWithMatchedImages = content.replace(
+      /!\[([^\]]*)\]\(([^)]+)\)/g,
+      (fullMatch, altText: string, refRaw: string) => {
+        const trimmedRef = refRaw.trim();
+        const key = normalizeImageFileName(trimmedRef);
+        const mapped = key ? normalizedMap[key] : undefined;
+        if (mapped && sanitizeSafeClientUrl(mapped)) {
+          return `![${altText}](${mapped})`;
+        }
+        return fullMatch;
+      }
+    );
+
     const imageAlt = (altIdx >= 0 ? cells[altIdx] : '')?.trim() || title;
     const rawTags = (tagsIdx >= 0 ? cells[tagsIdx] : '')?.trim() || '';
     const tags = rawTags
@@ -310,18 +345,21 @@ export function parseBlogsFromCsv(
         slug: slug || `blog-post-${r}`,
         title,
         excerpt,
-        content,
+        content: contentWithMatchedImages,
         category,
         author,
         publishedAt,
         readTime,
         coverImage,
         imageAlt,
+        ...(infographicImage ? { infographicImage, infographicAlt } : {}),
         tags,
         featured,
       },
       rawImageRef,
       matchedUploadedImage,
+      rawInfographicRef,
+      matchedInfographicImage,
     });
   }
 

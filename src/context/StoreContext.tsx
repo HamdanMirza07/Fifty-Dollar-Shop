@@ -607,18 +607,18 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     setFirebaseSyncError('');
     setFirebaseSyncMessage('');
     try {
-      const count = await syncBlogsBulkToFirestore(blogs);
-      try {
-        const remote = await fetchPublishedBlogsFromFirestore();
-        if (remote.length > 0) {
-          serverBlogSlugsRef.current = new Set(remote.map((b) => b.slug));
-          setBlogs(remote);
-        }
-      } catch {
-        // Keep current local state if re-read fails
+      const { syncedCount, savedBlogs } = await syncBlogsBulkToFirestore(blogs);
+      if (savedBlogs.length > 0) {
+        serverBlogSlugsRef.current = new Set(savedBlogs.map((b) => b.slug));
+        setBlogs((prev) => {
+          const bySlug = new Map(savedBlogs.map((b) => [b.slug, b]));
+          return prev.map((b) => bySlug.get(b.slug) ?? b);
+        });
       }
-      setFirebaseSyncMessage(`Synced ${count} blog post${count === 1 ? '' : 's'} to Firebase (fifty-dollar-shop).`);
-      return { ok: true, count };
+      setFirebaseSyncMessage(
+        `Synced ${syncedCount} blog post${syncedCount === 1 ? '' : 's'} with hosted images to Firebase (fifty-dollar-shop).`
+      );
+      return { ok: true, count: syncedCount };
     } catch (err) {
       const raw = err instanceof Error ? err.message : 'Failed to sync blogs to Firebase.';
       let friendly = raw;
@@ -1803,23 +1803,33 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       if (mode === 'replace') {
         setBlogs(newBlogs);
       } else {
+        // Upsert by slug so re-uploading a CSV + images updates existing blogs in-place instead of duplicating
         setBlogs((prev) => {
-          const existingSlugs = new Set(prev.map((b) => b.slug));
-          const deduped = newBlogs.map((item) => {
-            if (!existingSlugs.has(item.slug)) return item;
+          const incomingBySlug = new Map(newBlogs.map((item) => [item.slug, item]));
+          const updatedExisting = prev.map((existing) => {
+            const match = incomingBySlug.get(existing.slug);
+            if (!match) return existing;
+            incomingBySlug.delete(existing.slug);
             return {
-              ...item,
-              slug: `${item.slug}-${Date.now().toString().slice(-4)}`,
+              ...match,
+              id: existing.id,
             };
           });
-          return [...deduped, ...prev];
+          return [...Array.from(incomingBySlug.values()), ...updatedExisting];
         });
       }
       if (auth.currentUser) {
         setFirebaseSyncError('');
+        setFirebaseSyncMessage(`Uploading ${newBlogs.length} blogs & hosted images to Firebase...`);
         void syncBlogsBulkToFirestore(newBlogs)
-          .then((count) => {
-            setFirebaseSyncMessage(`Synced ${count} imported blogs to Firebase.`);
+          .then(({ syncedCount, savedBlogs }) => {
+            setBlogs((prev) => {
+              const savedBySlug = new Map(savedBlogs.map((b) => [b.slug, b]));
+              return prev.map((b) => savedBySlug.get(b.slug) ?? b);
+            });
+            setFirebaseSyncMessage(
+              `Synced ${syncedCount} blogs with hosted cover & infographic URLs to Firebase.`
+            );
           })
           .catch((err) => {
             const msg = err instanceof Error ? err.message : 'Failed to sync bulk blogs to Firebase.';
@@ -1922,8 +1932,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     if (auth.currentUser) {
       setFirebaseSyncError('');
       void seedDefaultBlogsInFirestore()
-        .then((count) => {
-          setFirebaseSyncMessage(`Seeded ${count} default blogs to Firebase.`);
+        .then(({ syncedCount }) => {
+          setFirebaseSyncMessage(`Seeded ${syncedCount} default blogs to Firebase.`);
         })
         .catch((err) => {
           const msg = err instanceof Error ? err.message : 'Failed to seed default blogs.';

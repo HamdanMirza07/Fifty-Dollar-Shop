@@ -98,15 +98,41 @@ function buildBlogBodyHtml(post: BlogPost): string {
     .map((b) => b.trim())
     .filter(Boolean);
 
+  const hasInlineInfographic =
+    Boolean(post.infographicImage) && post.content.includes(post.infographicImage ?? '');
+  const insertInfographicAfter =
+    !hasInlineInfographic && post.infographicImage
+      ? Math.min(Math.max(1, Math.floor(blocks.length / 2)), Math.max(0, blocks.length - 1))
+      : -1;
+
+  const infographicHtml = post.infographicImage
+    ? `<figure style="margin:1.5rem 0"><img src="${escapeHtml(
+        toAbsoluteUrl(post.infographicImage)
+      )}" alt="${escapeHtml(
+        post.infographicAlt || `${post.title} infographic`
+      )}" style="max-width:100%;height:auto;border-radius:1rem" /><figcaption style="font-size:0.875rem;color:#64748b;text-align:center;margin-top:0.5rem">${escapeHtml(
+        post.infographicAlt || `${post.title} infographic`
+      )}</figcaption></figure>`
+    : '';
+
   const renderedBlocks = blocks
-    .map((block) => {
-      if (block.startsWith('## ')) {
-        return `<h2>${escapeHtml(block.replace(/^##\s+/, ''))}</h2>`;
+    .map((block, index) => {
+      const imgMatch = /^!\[([^\]]*)\]\(([^)\s]+)\)$/.exec(block);
+      let chunk: string;
+      if (imgMatch) {
+        const alt = imgMatch[1].trim() || post.title;
+        const src = toAbsoluteUrl(imgMatch[2].trim());
+        chunk = `<figure style="margin:1.5rem 0"><img src="${escapeHtml(
+          src
+        )}" alt="${escapeHtml(alt)}" style="max-width:100%;height:auto;border-radius:1rem" /></figure>`;
+      } else if (block.startsWith('## ')) {
+        chunk = `<h2>${escapeHtml(block.replace(/^##\s+/, ''))}</h2>`;
+      } else if (block.startsWith('### ')) {
+        chunk = `<h3>${escapeHtml(block.replace(/^###\s+/, ''))}</h3>`;
+      } else {
+        chunk = `<p>${escapeHtml(block)}</p>`;
       }
-      if (block.startsWith('### ')) {
-        return `<h3>${escapeHtml(block.replace(/^###\s+/, ''))}</h3>`;
-      }
-      return `<p>${escapeHtml(block)}</p>`;
+      return index === insertInfographicAfter ? `${chunk}\n${infographicHtml}` : chunk;
     })
     .join('\n');
 

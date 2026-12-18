@@ -14,7 +14,7 @@ import {
   getEnvSecretStatus,
   getSafeStripePublishableKey,
 } from '../lib/security.ts';
-import { getPublishedBlogsAsync } from '../lib/firebaseBlogs.ts';
+import { getBlogImageBinaryAsync, getPublishedBlogsAsync } from '../lib/firebaseBlogs.ts';
 import { getServerStoreSettings } from '../lib/storeState.ts';
 import { getEffectiveCatalog, getWooCredentials } from '../lib/woocommerce.ts';
 
@@ -30,7 +30,7 @@ interface ServerlessRes {
   setHeader: (name: string, value: string) => void;
   status: (code: number) => ServerlessRes;
   json: (body: unknown) => void;
-  send: (body: string) => void;
+  send: (body: string | Buffer) => void;
 }
 
 function getClientIp(req: ServerlessReq): string {
@@ -107,6 +107,20 @@ export default async function handler(req: ServerlessReq, res: ServerlessRes) {
   }
 
   if (route === 'blogs') {
+    const rawImage = req.query?.image;
+    const imageId = typeof rawImage === 'string' ? rawImage.trim() : '';
+    if (imageId) {
+      const img = await getBlogImageBinaryAsync(imageId);
+      if (!img) {
+        res.status(404).json({ ok: false, error: 'Image not found.' });
+        return;
+      }
+      res.setHeader('Content-Type', img.contentType);
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+      res.setHeader('Cache-Control', 'public, max-age=86400, s-maxage=604800, stale-while-revalidate=86400');
+      res.status(200).send(img.buffer);
+      return;
+    }
     const { blogs, source } = await getPublishedBlogsAsync();
     res.setHeader('Cache-Control', 'public, max-age=30, s-maxage=60, stale-while-revalidate=300');
     res.status(200).json({ ok: true, blogs, source });

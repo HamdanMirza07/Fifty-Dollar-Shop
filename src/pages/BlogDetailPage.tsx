@@ -180,29 +180,82 @@ export function BlogDetailPage() {
 
           {/* Article Body */}
           <div className="mx-auto mt-10 max-w-3xl space-y-6 text-base leading-relaxed text-slate-700 sm:text-[17px]">
-            {blocks.map((block, index) => {
-              if (block.startsWith('## ')) {
+            {(() => {
+              const hasInlineInfographic =
+                Boolean(post.infographicImage) &&
+                post.content.includes(post.infographicImage ?? '');
+              const insertInfographicAfter =
+                !hasInlineInfographic && post.infographicImage
+                  ? Math.min(Math.max(1, Math.floor(blocks.length / 2)), blocks.length - 1)
+                  : -1;
+
+              return blocks.map((block, index) => {
+                const imgMatch = /^!\[([^\]]*)\]\(([^)\s]+)\)$/.exec(block);
+                let node;
+                if (imgMatch) {
+                  const alt = imgMatch[1].trim() || post.title;
+                  const src = imgMatch[2].trim();
+                  node = (
+                    <figure className="my-6 overflow-hidden rounded-2xl border border-slate-200/90 bg-[#F8FAFD] shadow-xs">
+                      <img
+                        src={src}
+                        alt={alt}
+                        loading="lazy"
+                        className="h-auto w-full object-contain"
+                      />
+                      {alt && alt !== post.title && (
+                        <figcaption className="border-t border-slate-200/70 px-4 py-2.5 text-center text-xs text-slate-500">
+                          {alt}
+                        </figcaption>
+                      )}
+                    </figure>
+                  );
+                } else if (block.startsWith('## ')) {
+                  node = (
+                    <h2 className="pt-4 font-display text-2xl font-bold tracking-tight text-slate-950">
+                      {block.replace(/^##\s+/, '')}
+                    </h2>
+                  );
+                } else if (block.startsWith('### ')) {
+                  node = (
+                    <h3 className="pt-2 font-display text-xl font-bold text-slate-950">
+                      {block.replace(/^###\s+/, '')}
+                    </h3>
+                  );
+                } else if (block.split('\n').every((line) => /^[-*]\s+/.test(line.trim()))) {
+                  node = (
+                    <ul className="list-disc space-y-2 pl-6">
+                      {block.split('\n').map((line, li) => (
+                        <li key={li}>{line.trim().replace(/^[-*]\s+/, '')}</li>
+                      ))}
+                    </ul>
+                  );
+                } else {
+                  node = <p>{block}</p>;
+                }
+
                 return (
-                  <h2
-                    key={index}
-                    className="pt-4 font-display text-2xl font-bold tracking-tight text-slate-950"
-                  >
-                    {block.replace(/^##\s+/, '')}
-                  </h2>
+                  <div key={index} className="space-y-6">
+                    {node}
+                    {index === insertInfographicAfter && post.infographicImage && (
+                      <figure className="my-8 overflow-hidden rounded-2xl border border-slate-200/90 bg-[#F8FAFD] shadow-xs">
+                        <img
+                          src={post.infographicImage}
+                          alt={post.infographicAlt || `${post.title} infographic`}
+                          loading="lazy"
+                          className="h-auto w-full object-contain"
+                        />
+                        {post.infographicAlt && (
+                          <figcaption className="border-t border-slate-200/70 px-4 py-2.5 text-center text-xs text-slate-500">
+                            {post.infographicAlt}
+                          </figcaption>
+                        )}
+                      </figure>
+                    )}
+                  </div>
                 );
-              }
-              if (block.startsWith('### ')) {
-                return (
-                  <h3
-                    key={index}
-                    className="pt-2 font-display text-xl font-bold text-slate-950"
-                  >
-                    {block.replace(/^###\s+/, '')}
-                  </h3>
-                );
-              }
-              return <p key={index}>{block}</p>;
-            })}
+              });
+            })()}
           </div>
 
           {/* Article Footer Tags & Back Navigation */}

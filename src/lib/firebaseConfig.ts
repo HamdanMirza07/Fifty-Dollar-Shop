@@ -14,5 +14,7 @@ export const FIREBASE_CONFIG = {
 
 export const FIRESTORE_DATABASE_ID = '(default)';
 export const FIRESTORE_BLOGS_COLLECTION = 'blogs';
+export const FIRESTORE_BLOG_IMAGES_COLLECTION = 'blog_images';
+export const PUBLIC_SITE_ORIGIN = 'https://www.fiftydollarshop.com';
 export const DEFAULT_BLOG_COVER_IMAGE =
   'https://www.fiftydollarshop.com/assets/aistudio/image_631217a8.png';

@@ -50,11 +50,16 @@ service cloud.firestore {
         && (tags.size() == 0 || (tags[0] is string && tags[0].size() >= 1 && tags[0].size() <= 50));
     }
 
-    function isValidCoverImage(url) {
+    function isValidImageUrl(url) {
       return url is string
         && url.size() >= 1
         && url.size() <= 2048
         && (url.matches('^https://.*') || url.matches('^http://.*') || url.matches('^/.*'));
+    }
+
+    function isValidOptionalInfographic(data) {
+      return (!('infographicImage' in data) || data.infographicImage == '' || isValidImageUrl(data.infographicImage))
+        && (!('infographicAlt' in data) || (data.infographicAlt is string && data.infographicAlt.size() <= 220));
     }
 
     function isValidBlogFields(data) {
@@ -68,8 +73,9 @@ service cloud.firestore {
         && data.authorUid is string && data.authorUid.size() >= 1 && data.authorUid.size() <= 128
         && data.publishedAt is string && data.publishedAt.size() >= 1 && data.publishedAt.size() <= 40
         && data.readTime is string && data.readTime.size() >= 1 && data.readTime.size() <= 30
-        && isValidCoverImage(data.coverImage)
+        && isValidImageUrl(data.coverImage)
         && data.imageAlt is string && data.imageAlt.size() >= 1 && data.imageAlt.size() <= 220
+        && isValidOptionalInfographic(data)
         && isValidTagsList(data.tags)
         && data.featured is bool
         && data.status in ['published', 'draft']
@@ -87,8 +93,8 @@ service cloud.firestore {
         && data.keys().hasOnly([
           'id', 'slug', 'title', 'excerpt', 'content', 'category',
           'author', 'authorUid', 'publishedAt', 'readTime',
-          'coverImage', 'imageAlt', 'tags', 'featured', 'status',
-          'createdAt', 'updatedAt'
+          'coverImage', 'imageAlt', 'infographicImage', 'infographicAlt',
+          'tags', 'featured', 'status', 'createdAt', 'updatedAt'
         ])
         && isValidBlogFields(data)
         && data.id == blogId
@@ -101,17 +107,27 @@ service cloud.firestore {
       return data.keys().hasOnly([
           'id', 'slug', 'title', 'excerpt', 'content', 'category',
           'author', 'authorUid', 'publishedAt', 'readTime',
-          'coverImage', 'imageAlt', 'tags', 'featured', 'status',
-          'createdAt', 'updatedAt'
+          'coverImage', 'imageAlt', 'infographicImage', 'infographicAlt',
+          'tags', 'featured', 'status', 'createdAt', 'updatedAt'
         ])
         && isValidBlogFields(data)
         && data.id == blogId
         && data.updatedAt == request.time;
     }
 
+    function isValidBlogImage(data, imageId) {
+      return data.keys().hasAll(['id', 'contentType', 'dataBase64', 'authorUid', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'contentType', 'dataBase64', 'authorUid', 'updatedAt'])
+        && data.id == imageId
+        && data.contentType in ['image/jpeg', 'image/png', 'image/webp', 'image/gif']
+        && data.dataBase64 is string
+        && data.dataBase64.size() >= 1
+        && data.dataBase64.size() <= 950000
+        && data.authorUid == request.auth.uid
+        && data.updatedAt == request.time;
+    }
+
     // --- Blogs Collection ---
-    // Public visitors, SSR HTML, and /sitemap.xml may read only published posts.
-    // Only verified admins can create, update, delete, or view draft posts.
     match /blogs/{blogId} {
       allow get: if isValidId(blogId) && ((resource != null && existing().status == 'published') || isAdmin());
       allow list: if existing().status == 'published' || isAdmin();
@@ -126,9 +142,18 @@ service cloud.firestore {
         && incoming().diff(existing()).affectedKeys().hasOnly([
           'slug', 'title', 'excerpt', 'content', 'category',
           'author', 'publishedAt', 'readTime', 'coverImage',
-          'imageAlt', 'tags', 'featured', 'status', 'updatedAt'
+          'imageAlt', 'infographicImage', 'infographicAlt',
+          'tags', 'featured', 'status', 'updatedAt'
         ]);
       allow delete: if isSignedIn() && isValidId(blogId) && isAdmin();
+    }
+
+    // --- Blog Images Collection (served via /api/blogs?image={imageId}) ---
+    match /blog_images/{imageId} {
+      allow get: if isValidId(imageId);
+      allow list: if false;
+      allow create, update: if isSignedIn() && isValidId(imageId) && isValidBlogImage(incoming(), imageId) && isAdmin();
+      allow delete: if isSignedIn() && isValidId(imageId) && isAdmin();
     }
 
     // --- Admin Allowlist Collection (Console-Managed Only) ---

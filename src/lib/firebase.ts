@@ -28,7 +28,9 @@ import {
   DEFAULT_BLOG_COVER_IMAGE,
   FIREBASE_CONFIG,
   FIRESTORE_BLOGS_COLLECTION,
+  FIRESTORE_BLOG_IMAGES_COLLECTION,
   FIRESTORE_DATABASE_ID,
+  PUBLIC_SITE_ORIGIN,
 } from './firebaseConfig';
 import { SEED_BLOGS, slugifyBlogTitle, type BlogPost } from '../data/blogs';
 
@@ -142,6 +144,8 @@ export async function signOutFirebase(): Promise<void> {
 // --- Blueprint-Synchronized Sanitization ---
 const VALID_ID_RE = /^[a-zA-Z0-9_-]+$/;
 const VALID_SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+const DATA_IMAGE_URL_RE = /^data:(image\/(?:jpeg|jpg|png|webp|gif));base64,([A-Za-z0-9+/=\s]+)$/i;
+const MAX_IMAGE_BASE64_LEN = 900_000;
 
 function clampStr(value: unknown, maxLen: number, fallback: string): string {
   const cleaned = typeof value === 'string' ? value.trim() : '';
@@ -169,7 +173,7 @@ function sanitizeBlogSlug(rawSlug: unknown, title: string): string {
   return `article-${Date.now()}`;
 }
 
-function sanitizeCoverImageUrl(raw: unknown): string {
+function sanitizeHostedImageUrl(raw: unknown, fallback = DEFAULT_BLOG_COVER_IMAGE): string {
   const url = typeof raw === 'string' ? raw.trim() : '';
   if (
     url.length > 0 &&
@@ -178,24 +182,135 @@ function sanitizeCoverImageUrl(raw: unknown): string {
   ) {
     return url;
   }
-  return DEFAULT_BLOG_COVER_IMAGE;
+  return fallback;
 }
 
 function sanitizeTags(raw: unknown, fallbackCategory: string): string[] {
   if (!Array.isArray(raw)) {
     return [fallbackCategory.slice(0, 50)];
   }
-  const cleaned = raw
+  return raw
     .map((t) => (typeof t === 'string' ? t.trim().slice(0, 50) : ''))
     .filter((t) => t.length > 0)
     .slice(0, 16);
-  return cleaned;
 }
 
-function buildBlogWritePayload(blog: BlogPost) {
+async function compressDataUrlIfNeeded(dataUrl: string): Promise<string> {
+  if (typeof window === 'undefined' || dataUrl.length <= MAX_IMAGE_BASE64_LEN) {
+    return dataUrl;
+  }
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.onerror = () => resolve(dataUrl);
+    img.onload = () => {
+      const steps = [
+        { maxW: 1100, q: 0.78 },
+        { maxW: 960, q: 0.7 },
+        { maxW: 800, q: 0.62 },
+        { maxW: 680, q: 0.55 },
+      ];
+      for (const step of steps) {
+        const scale = img.width > step.maxW ? step.maxW / img.width : 1;
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.round(img.width * scale));
+        canvas.height = Math.max(1, Math.round(img.height * scale));
+        const ctx = canvas.getContext('2d');
+        if (!ctx) break;
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        try {
+          const candidate = canvas.toDataURL('image/jpeg', step.q);
+          if (candidate.length <= MAX_IMAGE_BASE64_LEN) {
+            resolve(candidate);
+            return;
+          }
+        } catch {
+          break;
+        }
+      }
+      resolve(dataUrl);
+    };
+    img.src = dataUrl;
+  });
+}
+
+function buildHostedImageUrl(imageId: string): string {
+  const version = Date.now().toString(36);
+  return `${PUBLIC_SITE_ORIGIN}/api/blogs?image=${encodeURIComponent(imageId)}&v=${version}`;
+}
+
+/**
+ * Stores a data-URL image inside Firestore `blog_images/{imageId}` (no Firebase Storage billing required)
+ * and returns a permanent public HTTPS URL served via `/api/blogs?image={imageId}`.
+ */
+export async function uploadBlogImageToFirestore(
+  imageInput: string,
+  preferredId: string
+): Promise<string> {
+  const raw = typeof imageInput === 'string' ? imageInput.trim() : '';
+  if (!raw) return '';
+  if (!raw.startsWith('data:')) {
+    return sanitizeHostedImageUrl(raw, '');
+  }
+
+  const user = auth.currentUser;
+  if (!user) {
+    throw new Error('Sign in with Google to upload blog images to Firebase.');
+  }
+
+  const compactUrl = await compressDataUrlIfNeeded(raw);
+  const match = DATA_IMAGE_URL_RE.exec(compactUrl);
+  if (!match) {
+    throw new Error('Unsupported blog image format. Use JPG, PNG, WebP, or GIF.');
+  }
+
+  const rawMime = match[1].toLowerCase();
+  const contentType = rawMime === 'image/jpg' ? 'image/jpeg' : rawMime;
+  const dataBase64 = match[2].replace(/\s+/g, '');
+
+  if (!dataBase64 || dataBase64.length > MAX_IMAGE_BASE64_LEN) {
+    throw new Error(
+      'Blog image is still too large after compression (limit ~650 KB). Please resize or export as JPG.'
+    );
+  }
+
+  const imageId = sanitizeDocId(preferredId, `img-${Date.now()}`);
+  const docPath = `${FIRESTORE_BLOG_IMAGES_COLLECTION}/${imageId}`;
+  try {
+    await setDoc(doc(db, FIRESTORE_BLOG_IMAGES_COLLECTION, imageId), {
+      id: imageId,
+      contentType,
+      dataBase64,
+      authorUid: user.uid,
+      updatedAt: serverTimestamp(),
+    });
+    return buildHostedImageUrl(imageId);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, docPath);
+  }
+}
+
+async function resolveHostedContentImages(content: string, slug: string): Promise<string> {
+  const regex = /!\[([^\]]*)\]\((data:image\/[^)]+)\)/gi;
+  const matches = Array.from(content.matchAll(regex));
+  if (matches.length === 0) return content;
+
+  let result = content;
+  for (let i = 0; i < matches.length; i++) {
+    const full = matches[i][0];
+    const alt = matches[i][1];
+    const dataUrl = matches[i][2];
+    const hosted = await uploadBlogImageToFirestore(dataUrl, `inline-${slug.slice(0, 80)}-${i + 1}`);
+    if (hosted) {
+      result = result.replace(full, `![${alt}](${hosted})`);
+    }
+  }
+  return result;
+}
+
+function buildBlogWritePayload(blog: BlogPost, resolvedId: string) {
   const title = clampStr(blog.title, 220, 'Untitled Article');
   const slug = sanitizeBlogSlug(blog.slug, title);
-  const id = sanitizeDocId(blog.id, slug);
+  const id = sanitizeDocId(resolvedId, slug);
   const content = clampStr(blog.content, 40000, blog.excerpt || title);
   const excerpt = clampStr(blog.excerpt, 600, content.replace(/#+\s*/g, '').slice(0, 180));
   const category = clampStr(blog.category, 60, 'Gift Guides');
@@ -212,8 +327,12 @@ function buildBlogWritePayload(blog: BlogPost) {
   const words = content.split(/\s+/).filter(Boolean).length;
   const computedReadTime = `${Math.max(1, Math.ceil(words / 180))} min read`;
   const readTime = clampStr(blog.readTime, 30, computedReadTime);
-  const coverImage = sanitizeCoverImageUrl(blog.coverImage);
+  const coverImage = sanitizeHostedImageUrl(blog.coverImage, DEFAULT_BLOG_COVER_IMAGE);
   const imageAlt = clampStr(blog.imageAlt, 220, title);
+  const infographicImage = sanitizeHostedImageUrl(blog.infographicImage, '');
+  const infographicAlt = infographicImage
+    ? clampStr(blog.infographicAlt, 220, `${title} infographic`)
+    : '';
   const tags = sanitizeTags(blog.tags, category);
   const featured = Boolean(blog.featured);
 
@@ -229,6 +348,7 @@ function buildBlogWritePayload(blog: BlogPost) {
     readTime,
     coverImage,
     imageAlt,
+    ...(infographicImage ? { infographicImage, infographicAlt } : { infographicImage: '', infographicAlt: '' }),
     tags,
     featured,
     status: 'published' as const,
@@ -248,6 +368,12 @@ function mapFirestoreDocToBlog(docId: string, data: Record<string, unknown>): Bl
     updatedAt = new Date(rawUpdated).toISOString();
   }
 
+  const infographicImage = sanitizeHostedImageUrl(data.infographicImage, '');
+  const infographicAlt =
+    typeof data.infographicAlt === 'string' && data.infographicAlt.trim()
+      ? data.infographicAlt.trim()
+      : `${title} infographic`;
+
   return {
     id: typeof data.id === 'string' && data.id.trim() ? data.id.trim() : docId,
     slug,
@@ -259,8 +385,9 @@ function mapFirestoreDocToBlog(docId: string, data: Record<string, unknown>): Bl
     publishedAt: typeof data.publishedAt === 'string' ? data.publishedAt : '',
     ...(updatedAt ? { updatedAt } : {}),
     readTime: typeof data.readTime === 'string' ? data.readTime : '3 min read',
-    coverImage: sanitizeCoverImageUrl(data.coverImage),
+    coverImage: sanitizeHostedImageUrl(data.coverImage, DEFAULT_BLOG_COVER_IMAGE),
     imageAlt: typeof data.imageAlt === 'string' && data.imageAlt.trim() ? data.imageAlt : title,
+    ...(infographicImage ? { infographicImage, infographicAlt } : {}),
     tags: Array.isArray(data.tags)
       ? data.tags.filter((t): t is string => typeof t === 'string' && t.trim().length > 0)
       : [],
@@ -272,10 +399,26 @@ function sortBlogsNewestFirst(posts: BlogPost[]): BlogPost[] {
   return [...posts].sort((a, b) => {
     const aTime = Date.parse(a.publishedAt || a.updatedAt || '');
     const bTime = Date.parse(b.publishedAt || b.updatedAt || '');
-    const aVal = Number.isNaN(aTime) ? 0 : aTime;
-    const bVal = Number.isNaN(bTime) ? 0 : bTime;
-    return bVal - aVal;
+    return (Number.isNaN(bTime) ? 0 : bTime) - (Number.isNaN(aTime) ? 0 : aTime);
   });
+}
+
+async function findExistingBlogIdBySlug(slug: string): Promise<string | null> {
+  try {
+    const q = query(
+      collection(db, FIRESTORE_BLOGS_COLLECTION),
+      where('slug', '==', slug),
+      where('status', '==', 'published'),
+      limit(1)
+    );
+    const snap = await getDocs(q);
+    if (!snap.empty) {
+      return snap.docs[0].id;
+    }
+  } catch {
+    // Ignore lookup failure and fall back to provided ID
+  }
+  return null;
 }
 
 export async function fetchPublishedBlogsFromFirestore(): Promise<BlogPost[]> {
@@ -302,7 +445,31 @@ export async function saveBlogToFirestore(blog: BlogPost): Promise<BlogPost> {
   if (!user) {
     throw new Error('Sign in with Google to save blogs to Firebase.');
   }
-  const fields = buildBlogWritePayload(blog);
+
+  const slug = sanitizeBlogSlug(blog.slug, blog.title || 'article');
+  const existingBySlugId = await findExistingBlogIdBySlug(slug);
+  const resolvedId = existingBySlugId || sanitizeDocId(blog.id, slug);
+
+  // Upload any local data-URL images (cover, infographic, inline markdown) as real hosted HTTPS URLs
+  const coverUrl = blog.coverImage?.startsWith('data:')
+    ? await uploadBlogImageToFirestore(blog.coverImage, `cover-${slug.slice(0, 96)}`)
+    : blog.coverImage;
+  const infographicUrl = blog.infographicImage?.startsWith('data:')
+    ? await uploadBlogImageToFirestore(blog.infographicImage, `info-${slug.slice(0, 96)}`)
+    : blog.infographicImage;
+  const resolvedContent = await resolveHostedContentImages(blog.content || '', slug);
+
+  const fields = buildBlogWritePayload(
+    {
+      ...blog,
+      slug,
+      coverImage: coverUrl || DEFAULT_BLOG_COVER_IMAGE,
+      infographicImage: infographicUrl,
+      content: resolvedContent,
+    },
+    resolvedId
+  );
+
   const docPath = `${FIRESTORE_BLOGS_COLLECTION}/${fields.id}`;
   const ref = doc(db, FIRESTORE_BLOGS_COLLECTION, fields.id);
 
@@ -335,6 +502,9 @@ export async function saveBlogToFirestore(blog: BlogPost): Promise<BlogPost> {
       readTime: fields.readTime,
       coverImage: fields.coverImage,
       imageAlt: fields.imageAlt,
+      ...(fields.infographicImage
+        ? { infographicImage: fields.infographicImage, infographicAlt: fields.infographicAlt }
+        : {}),
       tags: fields.tags,
       featured: fields.featured,
       updatedAt: new Date().toISOString(),
@@ -344,13 +514,16 @@ export async function saveBlogToFirestore(blog: BlogPost): Promise<BlogPost> {
   }
 }
 
-export async function syncBlogsBulkToFirestore(blogs: BlogPost[]): Promise<number> {
-  let synced = 0;
+export async function syncBlogsBulkToFirestore(blogs: BlogPost[]): Promise<{
+  syncedCount: number;
+  savedBlogs: BlogPost[];
+}> {
+  const savedBlogs: BlogPost[] = [];
   for (const blog of blogs) {
-    await saveBlogToFirestore(blog);
-    synced += 1;
+    const saved = await saveBlogToFirestore(blog);
+    savedBlogs.push(saved);
   }
-  return synced;
+  return { syncedCount: savedBlogs.length, savedBlogs };
 }
 
 export async function deleteBlogFromFirestore(blogId: string): Promise<void> {
@@ -367,6 +540,9 @@ export async function deleteBlogFromFirestore(blogId: string): Promise<void> {
   }
 }
 
-export async function seedDefaultBlogsInFirestore(): Promise<number> {
+export async function seedDefaultBlogsInFirestore(): Promise<{
+  syncedCount: number;
+  savedBlogs: BlogPost[];
+}> {
   return syncBlogsBulkToFirestore(SEED_BLOGS);
 }

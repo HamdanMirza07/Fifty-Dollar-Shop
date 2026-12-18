@@ -41,7 +41,7 @@ import {
   updateServerOrderStatus,
   updateServerStoreSettings,
 } from './lib/storeState.ts';
-import { getPublishedBlogsAsync } from './lib/firebaseBlogs.ts';
+import { getBlogImageBinaryAsync, getPublishedBlogsAsync } from './lib/firebaseBlogs.ts';
 import { verifyFirebaseAdminIdToken } from './lib/firebaseAuthVerify.ts';
 import { fetchUmamiAdminSummary, normalizeAnalyticsRange } from './lib/umamiAnalytics.ts';
 import {
@@ -212,7 +212,21 @@ async function startServer() {
   });
 
   // Public published blogs feed (auto-synced with sitemap.xml and SSR HTML)
-  app.get('/api/blogs', async (_req: Request, res: Response) => {
+  app.get('/api/blogs', async (req: Request, res: Response) => {
+    const rawImage = req.query.image;
+    const imageId = typeof rawImage === 'string' ? rawImage.trim() : '';
+    if (imageId) {
+      const img = await getBlogImageBinaryAsync(imageId);
+      if (!img) {
+        res.status(404).json({ ok: false, error: 'Image not found.' });
+        return;
+      }
+      res.setHeader('Content-Type', img.contentType);
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+      res.setHeader('Cache-Control', 'public, max-age=86400, s-maxage=604800, stale-while-revalidate=86400');
+      res.status(200).send(img.buffer);
+      return;
+    }
     const { blogs, source } = await getPublishedBlogsAsync();
     res.setHeader('Cache-Control', 'public, max-age=30, s-maxage=60, stale-while-revalidate=300');
     res.json({ ok: true, blogs, source });

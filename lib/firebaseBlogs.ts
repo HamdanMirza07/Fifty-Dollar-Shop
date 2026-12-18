@@ -2,6 +2,7 @@ import {
   DEFAULT_BLOG_COVER_IMAGE,
   FIREBASE_CONFIG,
   FIRESTORE_BLOGS_COLLECTION,
+  FIRESTORE_BLOG_IMAGES_COLLECTION,
   FIRESTORE_DATABASE_ID,
 } from '../src/lib/firebaseConfig.ts';
 import type { BlogPost } from '../src/data/blogs.ts';
@@ -16,14 +17,19 @@ interface FirestoreValue {
   arrayValue?: { values?: FirestoreValue[] };
 }
 
-interface FirestoreRunQueryRow {
-  document?: {
-    name?: string;
-    fields?: Record<string, FirestoreValue>;
-    createTime?: string;
-    updateTime?: string;
-  };
+interface FirestoreDocPayload {
+  name?: string;
+  fields?: Record<string, FirestoreValue>;
+  createTime?: string;
+  updateTime?: string;
 }
+
+interface FirestoreRunQueryRow {
+  document?: FirestoreDocPayload;
+}
+
+const VALID_IMAGE_ID_RE = /^[a-zA-Z0-9_-]{1,128}$/;
+const ALLOWED_IMAGE_MIMES = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif']);
 
 let cachedBlogs: BlogPost[] | null = null;
 let cacheExpiresAt = 0;
@@ -53,6 +59,17 @@ function readStringArray(fields: Record<string, FirestoreValue>, key: string): s
     .filter((s) => s.length > 0);
 }
 
+function safeImageUrl(raw: string, fallback = ''): string {
+  const trimmed = raw.trim();
+  if (
+    trimmed &&
+    (/^https:\/\//i.test(trimmed) || /^http:\/\//i.test(trimmed) || trimmed.startsWith('/'))
+  ) {
+    return trimmed;
+  }
+  return fallback;
+}
+
 function parseFirestoreDoc(row: FirestoreRunQueryRow): BlogPost | null {
   const doc = row.document;
   if (!doc?.fields) return null;
@@ -69,14 +86,9 @@ function parseFirestoreDoc(row: FirestoreRunQueryRow): BlogPost | null {
       ? new Date(rawUpdated).toISOString()
       : undefined;
 
-  const coverCandidate = readString(f, 'coverImage').trim();
-  const coverImage =
-    coverCandidate &&
-    (/^https:\/\//i.test(coverCandidate) ||
-      /^http:\/\//i.test(coverCandidate) ||
-      coverCandidate.startsWith('/'))
-      ? coverCandidate
-      : DEFAULT_BLOG_COVER_IMAGE;
+  const coverImage = safeImageUrl(readString(f, 'coverImage'), DEFAULT_BLOG_COVER_IMAGE);
+  const infographicImage = safeImageUrl(readString(f, 'infographicImage'), '');
+  const infographicAlt = readString(f, 'infographicAlt').trim() || `${title} infographic`;
 
   return {
     id,
@@ -91,6 +103,7 @@ function parseFirestoreDoc(row: FirestoreRunQueryRow): BlogPost | null {
     readTime: readString(f, 'readTime') || '3 min read',
     coverImage,
     imageAlt: readString(f, 'imageAlt') || title,
+    ...(infographicImage ? { infographicImage, infographicAlt } : {}),
     tags: readStringArray(f, 'tags'),
     featured: readBoolean(f, 'featured'),
   };
@@ -169,6 +182,50 @@ export async function getPublishedBlogsAsync(options?: {
     return { blogs: sorted, source: 'firestore' };
   } catch {
     return { blogs: getServerBlogs(), source: 'fallback' };
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+/**
+ * Serves a hosted blog cover or infographic image stored in Firestore `blog_images/{imageId}`.
+ * Returns binary buffer + validated MIME type for `GET /api/blogs?image={imageId}`.
+ */
+export async function getBlogImageBinaryAsync(
+  rawImageId: string
+): Promise<{ contentType: string; buffer: Buffer } | null> {
+  const imageId = rawImageId.trim();
+  if (!VALID_IMAGE_ID_RE.test(imageId)) {
+    return null;
+  }
+
+  const endpoint = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(
+    FIREBASE_CONFIG.projectId
+  )}/databases/${encodeURIComponent(
+    FIRESTORE_DATABASE_ID
+  )}/documents/${encodeURIComponent(FIRESTORE_BLOG_IMAGES_COLLECTION)}/${encodeURIComponent(
+    imageId
+  )}`;
+
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 5000);
+
+  try {
+    const res = await fetch(endpoint, { signal: controller.signal });
+    if (!res.ok) return null;
+    const doc = (await res.json()) as FirestoreDocPayload;
+    if (!doc?.fields) return null;
+    const contentType = readString(doc.fields, 'contentType').trim().toLowerCase();
+    const dataBase64 = readString(doc.fields, 'dataBase64').trim();
+    if (!ALLOWED_IMAGE_MIMES.has(contentType) || !dataBase64) {
+      return null;
+    }
+    return {
+      contentType,
+      buffer: Buffer.from(dataBase64, 'base64'),
+    };
+  } catch {
+    return null;
   } finally {
     clearTimeout(timeout);
   }

@@ -108,7 +108,7 @@ async function readImageAsCompactDataUrl(file: File): Promise<string> {
       const img = new Image();
       img.onerror = () => resolve(rawUrl);
       img.onload = () => {
-        const maxW = 1200;
+        const maxW = 1100;
         const scale = img.width > maxW ? maxW / img.width : 1;
         const w = Math.max(1, Math.round(img.width * scale));
         const h = Math.max(1, Math.round(img.height * scale));
@@ -122,7 +122,7 @@ async function readImageAsCompactDataUrl(file: File): Promise<string> {
         }
         ctx.drawImage(img, 0, 0, w, h);
         try {
-          resolve(canvas.toDataURL('image/jpeg', 0.84));
+          resolve(canvas.toDataURL('image/jpeg', 0.78));
         } catch {
           resolve(rawUrl);
         }
@@ -373,6 +373,8 @@ export function AdminPage() {
   const [blogCoverImage, setBlogCoverImage] = useState(
     '/src/assets/images/product_chrono_watch_1796252227508.jpg'
   );
+  const [blogInfographicImage, setBlogInfographicImage] = useState('');
+  const [blogInfographicAlt, setBlogInfographicAlt] = useState('');
   const [blogTagsText, setBlogTagsText] = useState('Studio Craft, Design');
   const [blogFeatured, setBlogFeatured] = useState(false);
 
@@ -730,6 +732,8 @@ export function AdminPage() {
     setBlogExcerpt('');
     setBlogContent('');
     setBlogCoverImage('/src/assets/images/product_chrono_watch_1796252227508.jpg');
+    setBlogInfographicImage('');
+    setBlogInfographicAlt('');
     setBlogTagsText('Studio Craft, Design');
     setBlogFeatured(false);
     setBlogModalOpen(true);
@@ -745,6 +749,8 @@ export function AdminPage() {
     setBlogExcerpt(post.excerpt);
     setBlogContent(post.content);
     setBlogCoverImage(post.coverImage);
+    setBlogInfographicImage(post.infographicImage ?? '');
+    setBlogInfographicAlt(post.infographicAlt ?? '');
     setBlogTagsText(post.tags.join(', '));
     setBlogFeatured(Boolean(post.featured));
     setBlogModalOpen(true);
@@ -755,6 +761,14 @@ export function AdminPage() {
     if (!file) return;
     const dataUrl = await readImageAsCompactDataUrl(file);
     setBlogCoverImage(dataUrl);
+    e.target.value = '';
+  };
+
+  const handleSingleBlogInfographicUpload = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const dataUrl = await readImageAsCompactDataUrl(file);
+    setBlogInfographicImage(dataUrl);
     e.target.value = '';
   };
 
@@ -770,6 +784,7 @@ export function AdminPage() {
       blogExcerpt.trim() ||
       contentClean.replace(/#+\s*/g, '').slice(0, 160).trim() + '...';
 
+    const cleanInfoUrl = sanitizeSafeClientUrl(blogInfographicImage);
     const entry: BlogPost = {
       id: editingBlogId ?? `blog-manual-${Date.now()}`,
       slug: slug || `blog-${Date.now()}`,
@@ -790,6 +805,12 @@ export function AdminPage() {
         sanitizeSafeClientUrl(blogCoverImage) ||
         '/src/assets/images/product_chrono_watch_1796252227508.jpg',
       imageAlt: blogTitle.trim(),
+      ...(cleanInfoUrl
+        ? {
+            infographicImage: cleanInfoUrl,
+            infographicAlt: blogInfographicAlt.trim() || `${blogTitle.trim()} infographic`,
+          }
+        : {}),
       tags: blogTagsText
         .split(',')
         .map((t) => t.trim())
@@ -1802,17 +1823,28 @@ export function AdminPage() {
                                       {item.blog.category}
                                     </td>
                                     <td className="px-3.5 py-2.5">
-                                      {item.matchedUploadedImage ? (
-                                        <span className="font-semibold text-emerald-700">
-                                          Matched ({item.rawImageRef})
-                                        </span>
-                                      ) : item.rawImageRef ? (
-                                        <span className="text-amber-700">
-                                          Fallback used ({item.rawImageRef} not uploaded)
-                                        </span>
-                                      ) : (
-                                        <span className="text-slate-400">Default cover</span>
-                                      )}
+                                      <div className="space-y-1">
+                                        {item.matchedUploadedImage ? (
+                                          <span className="block font-semibold text-emerald-700">
+                                            Cover Matched ({item.rawImageRef})
+                                          </span>
+                                        ) : item.rawImageRef ? (
+                                          <span className="block text-amber-700">
+                                            Cover Fallback ({item.rawImageRef} not uploaded)
+                                          </span>
+                                        ) : (
+                                          <span className="block text-slate-400">Default cover</span>
+                                        )}
+                                        {item.matchedInfographicImage ? (
+                                          <span className="block text-[11px] font-semibold text-emerald-700">
+                                            Infographic Matched ({item.rawInfographicRef})
+                                          </span>
+                                        ) : item.rawInfographicRef ? (
+                                          <span className="block text-[11px] text-amber-700">
+                                            Infographic missing ({item.rawInfographicRef})
+                                          </span>
+                                        ) : null}
+                                      </div>
                                     </td>
                                   </tr>
                                 ))}
@@ -3720,6 +3752,45 @@ export function AdminPage() {
                     </label>
                   </div>
                 </div>
+
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700">Body Infographic URL (optional)</label>
+                    <input
+                      type="text"
+                      value={blogInfographicImage}
+                      onChange={(e) => setBlogInfographicImage(e.target.value)}
+                      placeholder="https://... or upload file"
+                      className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 focus:border-[#0047B3] focus:outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700">Upload Infographic Image</label>
+                    <label className="mt-1 flex min-h-[42px] cursor-pointer items-center justify-center gap-2 rounded-xl border border-slate-300 bg-[#F8FAFD] px-3 text-xs font-semibold text-[#0047B3] hover:bg-[#EEF4FF]">
+                      <ImagePlus className="h-4 w-4" />
+                      <span>Choose Infographic File</span>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        onChange={handleSingleBlogInfographicUpload}
+                        className="sr-only"
+                      />
+                    </label>
+                  </div>
+                </div>
+
+                {blogInfographicImage && (
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700">Infographic Caption / Alt Text</label>
+                    <input
+                      type="text"
+                      value={blogInfographicAlt}
+                      onChange={(e) => setBlogInfographicAlt(e.target.value)}
+                      placeholder="e.g. $50 Gift Comparison Infographic"
+                      className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm text-slate-900 focus:border-[#0047B3] focus:outline-none"
+                    />
+                  </div>
+                )}
 
                 <div>
                   <label className="block text-xs font-semibold text-slate-700">Short Excerpt</label>

@@ -79,6 +79,16 @@
           "maxLength": 220,
           "description": "Accessible alt text for the cover image."
         },
+        "infographicImage": {
+          "type": "string",
+          "maxLength": 2048,
+          "description": "Optional hosted URL for an infographic image rendered in the article body."
+        },
+        "infographicAlt": {
+          "type": "string",
+          "maxLength": 220,
+          "description": "Accessible alt text for the body infographic image."
+        },
         "tags": {
           "type": "array",
           "description": "Up to 16 short keyword tags."
@@ -140,12 +150,48 @@
         }
       },
       "required": ["uid", "role"]
+    },
+    "BlogImage": {
+      "title": "BlogImage",
+      "description": "Compressed blog cover or infographic image served via /api/blogs?image={imageId}.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "contentType": {
+          "type": "string",
+          "enum": ["image/jpeg", "image/png", "image/webp", "image/gif"]
+        },
+        "dataBase64": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 950000
+        },
+        "authorUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "contentType", "dataBase64", "authorUid", "updatedAt"]
     }
   },
   "firestore": {
     "/blogs/{blogId}": {
       "schema": { "$ref": "#/entities/BlogPost" },
       "description": "Storefront blog posts synced between Admin, /blogs, SSR HTML, and /sitemap.xml."
+    },
+    "/blog_images/{imageId}": {
+      "schema": { "$ref": "#/entities/BlogImage" },
+      "description": "Publicly readable blog cover and infographic images uploaded by verified admins."
     },
     "/admins/{uid}": {
       "schema": { "$ref": "#/entities/AdminMember" },
