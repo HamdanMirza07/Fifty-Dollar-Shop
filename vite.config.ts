@@ -8,12 +8,16 @@ const DEFAULT_UMAMI_SCRIPT_URL = 'https://cloud.umami.is/script.js';
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+function cleanEnvValue(raw?: string): string {
+  return (raw ?? '').trim().replace(/^['"]|['"]$/g, '').trim();
+}
+
 function resolveUmamiTag(websiteIdRaw?: string, scriptUrlRaw?: string): string | null {
-  const websiteId = (websiteIdRaw ?? '').trim();
+  const websiteId = cleanEnvValue(websiteIdRaw);
   if (!UUID_PATTERN.test(websiteId)) return null;
 
   let scriptUrl = DEFAULT_UMAMI_SCRIPT_URL;
-  const candidate = (scriptUrlRaw ?? '').trim();
+  const candidate = cleanEnvValue(scriptUrlRaw);
   if (candidate) {
     try {
       const parsed = new URL(candidate);
@@ -30,8 +34,16 @@ function resolveUmamiTag(websiteIdRaw?: string, scriptUrlRaw?: string): string |
 
 export default defineConfig(({mode}) => {
   const env = loadEnv(mode, process.cwd(), '');
-  const umamiWebsiteId = env.UMAMI_WEBSITE_ID || env.VITE_UMAMI_WEBSITE_ID || '';
-  const umamiScriptUrl = env.UMAMI_SCRIPT_URL || env.VITE_UMAMI_SCRIPT_URL || '';
+  const umamiWebsiteId =
+    cleanEnvValue(env.UMAMI_WEBSITE_ID) ||
+    cleanEnvValue(env.VITE_UMAMI_WEBSITE_ID) ||
+    cleanEnvValue(process.env.UMAMI_WEBSITE_ID) ||
+    cleanEnvValue(process.env.VITE_UMAMI_WEBSITE_ID);
+  const umamiScriptUrl =
+    cleanEnvValue(env.UMAMI_SCRIPT_URL) ||
+    cleanEnvValue(env.VITE_UMAMI_SCRIPT_URL) ||
+    cleanEnvValue(process.env.UMAMI_SCRIPT_URL) ||
+    cleanEnvValue(process.env.VITE_UMAMI_SCRIPT_URL);
 
   return {
     plugins: [

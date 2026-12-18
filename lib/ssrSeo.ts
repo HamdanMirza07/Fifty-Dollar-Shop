@@ -697,25 +697,25 @@ const DEFAULT_UMAMI_SCRIPT_URL = 'https://cloud.umami.is/script.js';
 const UMAMI_UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+function cleanUmamiEnv(raw?: string): string {
+  return (raw ?? '').trim().replace(/^['"]|['"]$/g, '').trim();
+}
+
 function injectUmamiScript(html: string, pathname: string): string {
   if (pathname === '/admin') return html;
   if (html.includes('id="umami-analytics-script"') || /data-website-id=/i.test(html)) {
     return html;
   }
-  const websiteId = (
-    process.env.UMAMI_WEBSITE_ID ||
-    process.env.VITE_UMAMI_WEBSITE_ID ||
-    ''
-  ).trim();
+  const websiteId =
+    cleanUmamiEnv(process.env.UMAMI_WEBSITE_ID) ||
+    cleanUmamiEnv(process.env.VITE_UMAMI_WEBSITE_ID);
   if (!UMAMI_UUID_PATTERN.test(websiteId)) {
     return html;
   }
   let scriptUrl = DEFAULT_UMAMI_SCRIPT_URL;
-  const candidate = (
-    process.env.UMAMI_SCRIPT_URL ||
-    process.env.VITE_UMAMI_SCRIPT_URL ||
-    ''
-  ).trim();
+  const candidate =
+    cleanUmamiEnv(process.env.UMAMI_SCRIPT_URL) ||
+    cleanUmamiEnv(process.env.VITE_UMAMI_SCRIPT_URL);
   if (candidate) {
     try {
       const parsed = new URL(candidate);
