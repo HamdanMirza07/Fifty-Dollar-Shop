@@ -8,6 +8,7 @@ import { Footer } from './components/Footer';
 import { CartDrawer } from './components/CartDrawer';
 import { QuickViewModal } from './components/QuickViewModal';
 import { ToastBanner } from './components/ToastBanner';
+import { UmamiTracker } from './components/UmamiTracker';
 import { HomePage } from './pages/HomePage';
 
 const ShopPage = lazy(() =>
@@ -143,6 +144,7 @@ export default function App() {
         <StoreProvider>
           <CartProvider>
             <ScrollToTop />
+            <UmamiTracker />
             <AppShell />
           </CartProvider>
         </StoreProvider>

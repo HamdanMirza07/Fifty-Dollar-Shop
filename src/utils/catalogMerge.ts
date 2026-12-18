@@ -1,4 +1,4 @@
-import type { CategoryDefinition, Product } from '../data/products';
+import type { CategoryDefinition, Product } from '../data/products.ts';
 
 export interface CatalogOverrides {
   updatedAt: number;

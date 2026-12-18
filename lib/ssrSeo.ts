@@ -693,6 +693,43 @@ function replaceCanonical(html: string, href: string): string {
   return html.replace(/<\/head>/i, () => `    ${tag}\n  </head>`);
 }
 
+const DEFAULT_UMAMI_SCRIPT_URL = 'https://cloud.umami.is/script.js';
+const UMAMI_UUID_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function injectUmamiScript(html: string, pathname: string): string {
+  if (pathname === '/admin') return html;
+  if (html.includes('id="umami-analytics-script"') || /data-website-id=/i.test(html)) {
+    return html;
+  }
+  const websiteId = (
+    process.env.UMAMI_WEBSITE_ID ||
+    process.env.VITE_UMAMI_WEBSITE_ID ||
+    ''
+  ).trim();
+  if (!UMAMI_UUID_PATTERN.test(websiteId)) {
+    return html;
+  }
+  let scriptUrl = DEFAULT_UMAMI_SCRIPT_URL;
+  const candidate = (
+    process.env.UMAMI_SCRIPT_URL ||
+    process.env.VITE_UMAMI_SCRIPT_URL ||
+    ''
+  ).trim();
+  if (candidate) {
+    try {
+      const parsed = new URL(candidate);
+      if (parsed.protocol === 'https:') {
+        scriptUrl = parsed.toString();
+      }
+    } catch {
+      scriptUrl = DEFAULT_UMAMI_SCRIPT_URL;
+    }
+  }
+  const tag = `<script id="umami-analytics-script" defer src="${escapeHtml(scriptUrl)}" data-website-id="${escapeHtml(websiteId)}" data-do-not-track="true"></script>`;
+  return html.replace(/<\/head>/i, () => `    ${tag}\n  </head>`);
+}
+
 export async function renderSeoHtml(templateHtml: string, rawPathname: string): Promise<SsrSeoResult> {
   const pathname = normalizePathname(rawPathname);
 
@@ -734,6 +771,9 @@ export async function renderSeoHtml(templateHtml: string, rawPathname: string): 
   html = replaceMetaByName(html, 'twitter:title', spec.title);
   html = replaceMetaByName(html, 'twitter:description', spec.description);
   html = replaceMetaByName(html, 'twitter:image', ogImage);
+
+  // Inject Umami Cloud analytics alongside GA4 (without removing GA4 or GSC verification)
+  html = injectUmamiScript(html, pathname);
 
   // Replace base JSON-LD with route-specific structured data (reused by SeoHead on client nav)
   const ldScriptPattern = /<script\s+[^>]*type=["']application\/ld\+json["'][^>]*>[\s\S]*?<\/script>/i;

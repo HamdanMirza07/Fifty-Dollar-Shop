@@ -1,4 +1,4 @@
-import { sanitizeSafeClientUrl } from '../utils/wooMapper';
+import { sanitizeSafeClientUrl } from '../utils/wooMapper.ts';
 
 export interface BlogPost {
   id: string;

@@ -2,13 +2,54 @@ import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import fs from 'fs';
 import path from 'path';
-import {defineConfig} from 'vite';
+import {defineConfig, loadEnv} from 'vite';
 
-export default defineConfig(() => {
+const DEFAULT_UMAMI_SCRIPT_URL = 'https://cloud.umami.is/script.js';
+const UUID_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function resolveUmamiTag(websiteIdRaw?: string, scriptUrlRaw?: string): string | null {
+  const websiteId = (websiteIdRaw ?? '').trim();
+  if (!UUID_PATTERN.test(websiteId)) return null;
+
+  let scriptUrl = DEFAULT_UMAMI_SCRIPT_URL;
+  const candidate = (scriptUrlRaw ?? '').trim();
+  if (candidate) {
+    try {
+      const parsed = new URL(candidate);
+      if (parsed.protocol === 'https:') {
+        scriptUrl = parsed.toString();
+      }
+    } catch {
+      scriptUrl = DEFAULT_UMAMI_SCRIPT_URL;
+    }
+  }
+
+  return `<script id="umami-analytics-script" defer src="${scriptUrl.replace(/"/g, '&quot;')}" data-website-id="${websiteId}" data-do-not-track="true"></script>`;
+}
+
+export default defineConfig(({mode}) => {
+  const env = loadEnv(mode, process.cwd(), '');
+  const umamiWebsiteId = env.UMAMI_WEBSITE_ID || env.VITE_UMAMI_WEBSITE_ID || '';
+  const umamiScriptUrl = env.UMAMI_SCRIPT_URL || env.VITE_UMAMI_SCRIPT_URL || '';
+
   return {
     plugins: [
       react(),
       tailwindcss(),
+      {
+        name: 'inject-umami-analytics',
+        transformIndexHtml(html: string): string {
+          if (html.includes('id="umami-analytics-script"')) {
+            return html;
+          }
+          const tag = resolveUmamiTag(umamiWebsiteId, umamiScriptUrl);
+          if (!tag) {
+            return html;
+          }
+          return html.replace(/<\/head>/i, () => `    ${tag}\n  </head>`);
+        },
+      },
       // Copies src/assets into dist/ so root-relative URLs like
       // "/src/assets/images/..." (e.g. generate_image output) still resolve
       // in production builds. Do not remove.
