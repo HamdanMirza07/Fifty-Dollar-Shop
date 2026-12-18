@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { motion, AnimatePresence } from 'motion/react';
 import {
   ArrowRight,
+  BarChart3,
   Bell,
   BellRing,
   BookOpen,
@@ -65,6 +66,7 @@ type AdminTab =
   | 'socials'
   | 'meta'
   | 'settings'
+  | 'analytics'
   | 'security';
 
 function playNewOrderChime(): void {
@@ -148,6 +150,7 @@ export function AdminPage() {
     loginAdminWithGoogle,
     logoutAdmin,
     changeAdminPassword,
+    fetchAnalytics,
     addProduct,
     updateProduct,
     deleteProduct,
@@ -233,11 +236,48 @@ export function AdminPage() {
       paramTab === 'socials' ||
       paramTab === 'meta' ||
       paramTab === 'settings' ||
+      paramTab === 'analytics' ||
       paramTab === 'security'
     ) {
       setActiveTab(paramTab);
     }
   }, [searchParams]);
+
+  // Umami Cloud Analytics state (fetched via /api/admin/analytics; direct link always works)
+  const UMAMI_DEFAULT_URL = 'https://cloud.umami.is/websites/e2e1ba95-58c9-46f7-81a4-ba208f521b64';
+  const [analyticsRange, setAnalyticsRange] = useState<'24h' | '7d' | '30d'>('7d');
+  const [analyticsLoading, setAnalyticsLoading] = useState(false);
+  const [analyticsData, setAnalyticsData] = useState<{
+    ok: boolean;
+    configured?: boolean;
+    websiteId?: string;
+    dashboardUrl?: string;
+    activeVisitors?: number;
+    pageviews?: number;
+    visitors?: number;
+    visits?: number;
+    bounceRatePct?: number;
+    avgTimeSeconds?: number;
+    topPages?: { label: string; count: number }[];
+    topReferrers?: { label: string; count: number }[];
+    error?: string;
+  } | null>(null);
+
+  const loadAnalytics = async (range: '24h' | '7d' | '30d') => {
+    setAnalyticsLoading(true);
+    try {
+      const result = await fetchAnalytics(range);
+      if (result) setAnalyticsData(result);
+    } finally {
+      setAnalyticsLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (isAdminAuthenticated && activeTab === 'analytics') {
+      void loadAnalytics(analyticsRange);
+    }
+  }, [isAdminAuthenticated, activeTab, analyticsRange]);
 
   // Live Order Notification Controls
   const [soundEnabled, setSoundEnabled] = useState<boolean>(() => {
@@ -978,6 +1018,17 @@ export function AdminPage() {
                 </button>
               )}
 
+              <a
+                href={analyticsData?.dashboardUrl || UMAMI_DEFAULT_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-white/25 bg-white/10 px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-white/20"
+              >
+                <BarChart3 className="h-3.5 w-3.5 text-[#FFC20E]" />
+                <span>Umami Dashboard</span>
+                <ExternalLink className="h-3 w-3 opacity-80" />
+              </a>
+
               <Link
                 to="/"
                 className="inline-flex min-h-[40px] items-center gap-2 rounded-xl border border-white/25 bg-white/10 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-white/20"
@@ -1134,6 +1185,7 @@ export function AdminPage() {
               { id: 'categories' as const, label: `Categories (${categories.length})`, icon: Store },
               { id: 'blogs' as const, label: `Blogs & CSV (${blogs.length})`, icon: BookOpen },
               { id: 'orders' as const, label: `Orders (${orders.length})`, icon: ShoppingBag },
+              { id: 'analytics' as const, label: 'Analytics (Umami)', icon: BarChart3 },
               { id: 'settings' as const, label: 'Store Info', icon: Settings },
               { id: 'security' as const, label: 'Security', icon: Shield },
             ].map((tab) => {
@@ -2982,6 +3034,198 @@ export function AdminPage() {
                     </div>
                   </form>
                 </div>
+              </div>
+            )}
+
+            {activeTab === 'analytics' && (
+              <div className="space-y-6">
+                <div className="flex flex-wrap items-center justify-between gap-4">
+                  <div>
+                    <h2 className="font-display text-xl font-bold text-slate-950">
+                      Umami Analytics
+                    </h2>
+                    <p className="text-xs text-slate-500">
+                      Live storefront traffic powered by Umami Cloud (GA4 <code className="font-mono text-slate-700">G-R2WPZGN0QF</code> also active).
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <div className="flex rounded-xl border border-slate-200 bg-white p-1">
+                      {(['24h', '7d', '30d'] as const).map((r) => (
+                        <button
+                          key={r}
+                          type="button"
+                          onClick={() => setAnalyticsRange(r)}
+                          className={`rounded-lg px-3 py-1.5 text-xs font-bold transition-colors ${
+                            analyticsRange === r
+                              ? 'bg-[#0047B3] text-white'
+                              : 'text-slate-600 hover:bg-slate-50'
+                          }`}
+                        >
+                          {r}
+                        </button>
+                      ))}
+                    </div>
+                    <button
+                      type="button"
+                      disabled={analyticsLoading}
+                      onClick={() => void loadAnalytics(analyticsRange)}
+                      className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 transition-colors hover:border-[#0047B3] hover:text-[#0047B3] disabled:opacity-60"
+                    >
+                      <RefreshCw className={`h-3.5 w-3.5 ${analyticsLoading ? 'animate-spin' : ''}`} />
+                      <span>Refresh</span>
+                    </button>
+                    <a
+                      href={analyticsData?.dashboardUrl || UMAMI_DEFAULT_URL}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl bg-[#021B4D] px-4 py-2 text-xs font-bold text-white transition-colors hover:bg-[#00358A]"
+                    >
+                      <span>Open Umami Cloud</span>
+                      <ExternalLink className="h-3.5 w-3.5" />
+                    </a>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                  <a
+                    href={analyticsData?.dashboardUrl || UMAMI_DEFAULT_URL}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex items-center justify-between rounded-2xl border border-slate-200/90 bg-white p-5 transition-colors hover:border-[#0047B3]"
+                  >
+                    <div className="flex items-center gap-3.5">
+                      <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#EEF4FF] text-[#0047B3]">
+                        <BarChart3 className="h-5 w-5" />
+                      </span>
+                      <div>
+                        <p className="text-sm font-bold text-slate-950">Umami Cloud Dashboard</p>
+                        <p className="font-mono text-[11px] text-slate-500">
+                          ID: {analyticsData?.websiteId || 'e2e1ba95-58c9-46f7-81a4-ba208f521b64'}
+                        </p>
+                      </div>
+                    </div>
+                    <ExternalLink className="h-4 w-4 text-slate-400" />
+                  </a>
+
+                  <a
+                    href="https://analytics.google.com/"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex items-center justify-between rounded-2xl border border-slate-200/90 bg-white p-5 transition-colors hover:border-[#0047B3]"
+                  >
+                    <div className="flex items-center gap-3.5">
+                      <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-amber-50 text-amber-700">
+                        <Globe className="h-5 w-5" />
+                      </span>
+                      <div>
+                        <p className="text-sm font-bold text-slate-950">Google Analytics (GA4)</p>
+                        <p className="font-mono text-[11px] text-slate-500">G-R2WPZGN0QF</p>
+                      </div>
+                    </div>
+                    <ExternalLink className="h-4 w-4 text-slate-400" />
+                  </a>
+                </div>
+
+                {analyticsLoading && !analyticsData && (
+                  <div className="rounded-3xl border border-slate-200/90 bg-white p-10 text-center text-xs font-medium text-slate-500">
+                    Loading live Umami Cloud stats...
+                  </div>
+                )}
+
+                {analyticsData && !analyticsData.configured && (
+                  <div className="rounded-3xl border border-blue-200 bg-blue-50/60 p-6 text-xs leading-relaxed text-slate-700">
+                    <p className="text-sm font-bold text-[#0047B3]">
+                      Direct Dashboard Ready — Live Stats API Optional
+                    </p>
+                    <p className="mt-1.5">
+                      Use the <strong>Open Umami Cloud</strong> button above to view realtime visitors, top pages, devices, and countries immediately.
+                    </p>
+                    <p className="mt-2">
+                      To display those numbers directly inside this tab too: go to{' '}
+                      <strong>Umami Cloud → Settings → API keys → Create key</strong>, add it as{' '}
+                      <code className="rounded bg-white px-1.5 py-0.5 font-mono font-semibold text-slate-900">
+                        UMAMI_API_KEY
+                      </code>{' '}
+                      in Vercel Environment Variables, and redeploy.
+                    </p>
+                  </div>
+                )}
+
+                {analyticsData?.error && (
+                  <div role="alert" className="rounded-2xl border border-red-200 bg-red-50 p-4 text-xs font-medium text-red-700">
+                    Could not load Umami API metrics: {analyticsData.error}. You can still open the dashboard directly via the button above.
+                  </div>
+                )}
+
+                {analyticsData?.configured && !analyticsData.error && (
+                  <>
+                    <div className="grid grid-cols-2 gap-4 lg:grid-cols-6">
+                      {[
+                        { label: 'Active Now', value: String(analyticsData.activeVisitors ?? 0), accent: 'text-emerald-700' },
+                        { label: 'Visitors', value: (analyticsData.visitors ?? 0).toLocaleString(), accent: 'text-[#0047B3]' },
+                        { label: 'Pageviews', value: (analyticsData.pageviews ?? 0).toLocaleString(), accent: 'text-slate-950' },
+                        { label: 'Visits', value: (analyticsData.visits ?? 0).toLocaleString(), accent: 'text-slate-950' },
+                        { label: 'Bounce Rate', value: `${analyticsData.bounceRatePct ?? 0}%`, accent: 'text-slate-950' },
+                        {
+                          label: 'Avg. Time',
+                          value: `${Math.floor((analyticsData.avgTimeSeconds ?? 0) / 60)}m ${(analyticsData.avgTimeSeconds ?? 0) % 60}s`,
+                          accent: 'text-slate-950',
+                        },
+                      ].map((kpi) => (
+                        <div key={kpi.label} className="rounded-2xl border border-slate-200/90 bg-white p-4 shadow-2xs">
+                          <span className="block font-mono text-[10px] uppercase tracking-wider text-slate-400">
+                            {kpi.label}
+                          </span>
+                          <span className={`mt-1 block font-mono text-2xl font-bold tabular-nums ${kpi.accent}`}>
+                            {kpi.value}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+
+                    <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+                      <div className="rounded-3xl border border-slate-200/90 bg-white p-5 shadow-xs">
+                        <h3 className="font-display text-sm font-bold text-slate-950">
+                          Top Pages ({analyticsRange})
+                        </h3>
+                        <div className="mt-4 divide-y divide-slate-100">
+                          {(analyticsData.topPages ?? []).length === 0 ? (
+                            <p className="py-4 text-xs text-slate-400">No pageviews recorded in this range yet.</p>
+                          ) : (
+                            (analyticsData.topPages ?? []).map((item) => (
+                              <div key={item.label} className="flex items-center justify-between gap-3 py-2.5 text-xs">
+                                <span className="truncate font-mono text-slate-700">{item.label}</span>
+                                <span className="shrink-0 font-mono font-bold text-[#0047B3] tabular-nums">
+                                  {item.count.toLocaleString()}
+                                </span>
+                              </div>
+                            ))
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="rounded-3xl border border-slate-200/90 bg-white p-5 shadow-xs">
+                        <h3 className="font-display text-sm font-bold text-slate-950">
+                          Top Referrers ({analyticsRange})
+                        </h3>
+                        <div className="mt-4 divide-y divide-slate-100">
+                          {(analyticsData.topReferrers ?? []).length === 0 ? (
+                            <p className="py-4 text-xs text-slate-400">No referrer data recorded in this range yet.</p>
+                          ) : (
+                            (analyticsData.topReferrers ?? []).map((item) => (
+                              <div key={item.label} className="flex items-center justify-between gap-3 py-2.5 text-xs">
+                                <span className="truncate font-mono text-slate-700">{item.label}</span>
+                                <span className="shrink-0 font-mono font-bold text-slate-900 tabular-nums">
+                                  {item.count.toLocaleString()}
+                                </span>
+                              </div>
+                            ))
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  </>
+                )}
               </div>
             )}
 

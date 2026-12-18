@@ -330,6 +330,22 @@ interface StoreContextValue {
     newPassword: string
   ) => Promise<{ ok: boolean; error?: string }>;
   refreshSecurityStatus: () => Promise<void>;
+  fetchAnalytics: (range?: '24h' | '7d' | '30d') => Promise<{
+    ok: boolean;
+    configured?: boolean;
+    range?: '24h' | '7d' | '30d';
+    websiteId?: string;
+    dashboardUrl?: string;
+    activeVisitors?: number;
+    pageviews?: number;
+    visitors?: number;
+    visits?: number;
+    bounceRatePct?: number;
+    avgTimeSeconds?: number;
+    topPages?: { label: string; count: number }[];
+    topReferrers?: { label: string; count: number }[];
+    error?: string;
+  } | null>;
   // Blogs & Editorial CMS (backed by Firebase fifty-dollar-shop Firestore)
   blogs: BlogPost[];
   firebaseUser: FirebaseUser | null;
@@ -845,6 +861,44 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       // Ignore
     }
   }, [adminToken]);
+
+  const fetchAnalytics = useCallback(
+    async (range: '24h' | '7d' | '30d' = '7d') => {
+      if (!adminToken) return null;
+      try {
+        const res = await fetch(`/api/admin/analytics?range=${encodeURIComponent(range)}`, {
+          headers: { Authorization: `Bearer ${adminToken}` },
+          cache: 'no-store',
+        });
+        const data = await safeParseJson<{
+          ok: boolean;
+          configured?: boolean;
+          range?: '24h' | '7d' | '30d';
+          websiteId?: string;
+          dashboardUrl?: string;
+          activeVisitors?: number;
+          pageviews?: number;
+          visitors?: number;
+          visits?: number;
+          bounceRatePct?: number;
+          avgTimeSeconds?: number;
+          topPages?: { label: string; count: number }[];
+          topReferrers?: { label: string; count: number }[];
+          error?: string;
+        }>(res);
+        if (!res.ok || !data) {
+          return {
+            ok: false,
+            error: `Analytics endpoint returned HTTP ${res.status}.`,
+          };
+        }
+        return data;
+      } catch {
+        return { ok: false, error: 'Unable to reach analytics API.' };
+      }
+    },
+    [adminToken]
+  );
 
   useEffect(() => {
     if (!adminToken) {
@@ -1964,6 +2018,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     logoutAdmin,
     changeAdminPassword,
     refreshSecurityStatus,
+    fetchAnalytics,
     blogs,
     firebaseUser,
     firebaseAuthReady,

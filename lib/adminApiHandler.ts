@@ -11,6 +11,7 @@ import {
   verifyAuthToken,
 } from './security.ts';
 import { verifyFirebaseAdminIdToken } from './firebaseAuthVerify.ts';
+import { fetchUmamiAdminSummary, normalizeAnalyticsRange } from './umamiAnalytics.ts';
 import {
   addServerBlog,
   addServerBlogsBulk,
@@ -197,6 +198,16 @@ export async function handleAdminApi(
 
   if (route === 'verify' && method === 'GET') {
     res.status(200).json({ ok: true });
+    return;
+  }
+
+  if (route === 'analytics' && method === 'GET') {
+    const queryRange =
+      req.query && typeof req.query.range === 'string'
+        ? req.query.range
+        : undefined;
+    const summary = await fetchUmamiAdminSummary(normalizeAnalyticsRange(queryRange));
+    res.status(200).json(summary);
     return;
   }
 

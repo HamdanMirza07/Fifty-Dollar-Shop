@@ -43,6 +43,7 @@ import {
 } from './lib/storeState.ts';
 import { getPublishedBlogsAsync } from './lib/firebaseBlogs.ts';
 import { verifyFirebaseAdminIdToken } from './lib/firebaseAuthVerify.ts';
+import { fetchUmamiAdminSummary, normalizeAnalyticsRange } from './lib/umamiAnalytics.ts';
 import {
   processServerCheckout,
   processStripeWebhookEvent,
@@ -508,6 +509,13 @@ async function startServer() {
   // Protected Admin Routes
   app.get('/api/admin/verify', requireAdmin, (_req: Request, res: Response) => {
     res.json({ ok: true });
+  });
+
+  app.get('/api/admin/analytics', requireAdmin, async (req: Request, res: Response) => {
+    const range = normalizeAnalyticsRange(req.query.range);
+    const summary = await fetchUmamiAdminSummary(range);
+    res.setHeader('Cache-Control', 'no-store');
+    res.json(summary);
   });
 
   app.post('/api/admin/password', requireAdmin, (req: Request, res: Response) => {
