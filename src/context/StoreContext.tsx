@@ -323,6 +323,7 @@ interface StoreContextValue {
   adminAuthLoading: boolean;
   claimAdminPassword: (password: string) => Promise<{ ok: boolean; error?: string }>;
   loginAdmin: (password: string) => Promise<{ ok: boolean; error?: string }>;
+  loginAdminWithGoogle: () => Promise<{ ok: boolean; error?: string }>;
   logoutAdmin: () => void;
   changeAdminPassword: (
     currentPassword: string,
@@ -1583,6 +1584,45 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
+  const loginAdminWithGoogle = useCallback(async () => {
+    try {
+      const user = await signInWithGoogleFirebase();
+      const idToken = await user.getIdToken(true);
+      const res = await fetch('/api/admin/google-login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ idToken }),
+      });
+      const data = await safeParseJson<{ ok?: boolean; token?: string; error?: string }>(res);
+      if (!data) {
+        await signOutFirebase();
+        return {
+          ok: false,
+          error: `Authentication service unavailable (HTTP ${res.status}). Ensure backend API is deployed.`,
+        };
+      }
+      if (!res.ok || !data.ok || !data.token) {
+        await signOutFirebase();
+        setFirebaseUser(null);
+        return {
+          ok: false,
+          error:
+            data.error ??
+            'Access denied. Sign in with hamdan7394@gmail.com to open Admin.',
+        };
+      }
+      setFirebaseUser(user);
+      setAdminToken(data.token);
+      return { ok: true };
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Unable to sign in with Google.';
+      if (msg.includes('popup-closed-by-user')) {
+        return { ok: false, error: 'Google sign-in popup was closed. Please try again.' };
+      }
+      return { ok: false, error: msg };
+    }
+  }, []);
+
   const logoutAdmin = useCallback(() => {
     setAdminToken(null);
     setOrders([]);
@@ -1878,6 +1918,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     adminAuthLoading,
     claimAdminPassword,
     loginAdmin,
+    loginAdminWithGoogle,
     logoutAdmin,
     changeAdminPassword,
     refreshSecurityStatus,

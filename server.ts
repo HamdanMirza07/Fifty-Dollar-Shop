@@ -42,6 +42,7 @@ import {
   updateServerStoreSettings,
 } from './lib/storeState.ts';
 import { getPublishedBlogsAsync } from './lib/firebaseBlogs.ts';
+import { verifyFirebaseAdminIdToken } from './lib/firebaseAuthVerify.ts';
 import {
   processServerCheckout,
   processStripeWebhookEvent,
@@ -478,6 +479,23 @@ async function startServer() {
     const token = signAuthToken('studio-admin', 'admin');
     res.setHeader('Cache-Control', 'no-store');
     res.json({ ok: true, token });
+  });
+
+  app.post('/api/admin/google-login', async (req: Request, res: Response) => {
+    const ip = getClientIp(req);
+    if (!checkRateLimit(`admin-google-auth:${ip}`, 20, 15 * 60_000)) {
+      res.status(429).json({ ok: false, error: 'Too many sign-in attempts. Wait 15 minutes.' });
+      return;
+    }
+    const idToken = typeof req.body?.idToken === 'string' ? req.body.idToken : '';
+    const verified = await verifyFirebaseAdminIdToken(idToken);
+    if (!verified.ok) {
+      res.status(403).json({ ok: false, error: verified.error });
+      return;
+    }
+    const token = signAuthToken(verified.email, 'admin');
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ ok: true, token, email: verified.email });
   });
 
   // Protected Admin Routes

@@ -10,6 +10,7 @@ import {
   verifyAdminLoginPassword,
   verifyAuthToken,
 } from './security.ts';
+import { verifyFirebaseAdminIdToken } from './firebaseAuthVerify.ts';
 import {
   addServerBlog,
   addServerBlogsBulk,
@@ -116,6 +117,23 @@ export async function handleAdminApi(
     }
     const token = signAuthToken('studio-admin', 'admin');
     res.status(200).json({ ok: true, token });
+    return;
+  }
+
+  if (route === 'google-login' && method === 'POST') {
+    const ip = getClientIp(req);
+    if (!checkRateLimit(`admin-google-auth:${ip}`, 20, 15 * 60_000)) {
+      res.status(429).json({ ok: false, error: 'Too many sign-in attempts. Wait 15 minutes.' });
+      return;
+    }
+    const idToken = typeof body.idToken === 'string' ? body.idToken : '';
+    const verified = await verifyFirebaseAdminIdToken(idToken);
+    if (!verified.ok) {
+      res.status(403).json({ ok: false, error: verified.error });
+      return;
+    }
+    const token = signAuthToken(verified.email, 'admin');
+    res.status(200).json({ ok: true, token, email: verified.email });
     return;
   }
 

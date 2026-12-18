@@ -145,6 +145,7 @@ export function AdminPage() {
     adminAuthLoading,
     claimAdminPassword,
     loginAdmin,
+    loginAdminWithGoogle,
     logoutAdmin,
     changeAdminPassword,
     addProduct,
@@ -190,6 +191,7 @@ export function AdminPage() {
   const [confirmSetupPassword, setConfirmSetupPassword] = useState('');
   const [authSubmitting, setAuthSubmitting] = useState(false);
   const [loginError, setLoginError] = useState('');
+  const [showSecretKeyForm, setShowSecretKeyForm] = useState(false);
   const [settingsMsg, setSettingsMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [settingsSaving, setSettingsSaving] = useState(false);
   const [heroFilterOnly, setHeroFilterOnly] = useState(false);
@@ -369,6 +371,20 @@ export function AdminPage() {
         setLoginError(res.error ?? 'Incorrect administrator secret key.');
       } else {
         setPasswordInput('');
+      }
+    } finally {
+      setAuthSubmitting(false);
+    }
+  };
+
+  const handleGoogleAdminLogin = async () => {
+    if (authSubmitting) return;
+    setLoginError('');
+    setAuthSubmitting(true);
+    try {
+      const res = await loginAdminWithGoogle();
+      if (!res.ok) {
+        setLoginError(res.error ?? 'Google sign-in failed.');
       }
     } finally {
       setAuthSubmitting(false);
@@ -770,90 +786,102 @@ export function AdminPage() {
               </span>
               <div>
                 <h1 className="font-display text-xl font-bold text-slate-950">
-                  {adminNeedsSetup ? 'Initialize Admin Secret Key' : 'Admin Login'}
+                  Admin Login
                 </h1>
                 <p className="text-xs text-slate-500">
-                  {adminNeedsSetup
-                    ? 'Set a secret key to protect your store admin dashboard'
-                    : 'Enter your server Secret key to open the dashboard'}
+                  Sign in with your authorized Google account (no secret key needed)
                 </p>
               </div>
             </div>
 
-            {adminNeedsSetup && (
-              <div className="mt-6 rounded-xl border border-blue-200 bg-blue-50/70 p-4 text-xs text-slate-800">
-                <p className="font-bold text-[#0047B3]">First-Time Security Setup</p>
-                <p className="mt-1 leading-relaxed text-slate-600">
-                  Create an admin secret key (minimum 8 characters), or configure <code className="font-mono font-semibold">ADMIN_PASSWORD</code> in Server Secrets.
-                </p>
-              </div>
-            )}
-
-            <form onSubmit={handleLoginSubmit} className="mt-6 space-y-4">
+            <div className="mt-6 space-y-4">
               {loginError && (
                 <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-xs font-medium text-red-700">
                   {loginError}
                 </div>
               )}
 
-              <div>
-                <label className="block text-xs font-semibold text-slate-700">
-                  {adminNeedsSetup
-                    ? 'Create Admin Secret Key * (Min 8 chars)'
-                    : 'Admin Secret Key *'}
-                </label>
-                <input
-                  type="password"
-                  required
-                  minLength={adminNeedsSetup ? 8 : undefined}
-                  value={passwordInput}
-                  onChange={(e) => setPasswordInput(e.target.value)}
-                  placeholder={
-                    adminNeedsSetup
-                      ? 'Enter admin secret key'
-                      : 'Enter secret key'
-                  }
-                  className="mt-1.5 min-h-[44px] w-full rounded-xl border border-slate-300 px-4 text-sm text-slate-950 focus:border-[#0047B3] focus:outline-none"
-                />
-              </div>
+              <button
+                type="button"
+                disabled={authSubmitting}
+                onClick={() => void handleGoogleAdminLogin()}
+                className="flex min-h-[46px] w-full items-center justify-center gap-2.5 rounded-xl bg-[#021B4D] px-4 text-xs font-bold uppercase tracking-wider text-white transition-colors hover:bg-[#00358A] disabled:opacity-60"
+              >
+                <ShieldCheck className="h-4 w-4 text-[#FFC20E]" />
+                <span>{authSubmitting ? 'Signing in...' : 'Sign in with Google'}</span>
+              </button>
 
-              {adminNeedsSetup && (
+              <p className="text-center text-[11px] leading-relaxed text-slate-500">
+                Use <span className="font-semibold text-slate-700">hamdan7394@gmail.com</span> to open the dashboard and auto-connect Firebase blog sync.
+              </p>
+
+              <div className="pt-2 text-center">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setLoginError('');
+                    setShowSecretKeyForm((prev) => !prev);
+                  }}
+                  className="text-[11px] font-semibold text-slate-400 transition-colors hover:text-[#0047B3]"
+                >
+                  {showSecretKeyForm ? 'Hide secret key option' : 'Use server secret key instead'}
+                </button>
+              </div>
+            </div>
+
+            {showSecretKeyForm && (
+              <form onSubmit={handleLoginSubmit} className="mt-4 space-y-4 border-t border-slate-100 pt-4">
                 <div>
                   <label className="block text-xs font-semibold text-slate-700">
-                    Confirm Admin Secret Key *
+                    {adminNeedsSetup
+                      ? 'Create Admin Secret Key (Min 8 chars)'
+                      : 'Admin Secret Key'}
                   </label>
                   <input
                     type="password"
                     required
-                    minLength={8}
-                    value={confirmSetupPassword}
-                    onChange={(e) => setConfirmSetupPassword(e.target.value)}
-                    placeholder="Re-enter admin secret key"
+                    minLength={adminNeedsSetup ? 8 : undefined}
+                    value={passwordInput}
+                    onChange={(e) => setPasswordInput(e.target.value)}
+                    placeholder={
+                      adminNeedsSetup ? 'Enter admin secret key' : 'Enter secret key'
+                    }
                     className="mt-1.5 min-h-[44px] w-full rounded-xl border border-slate-300 px-4 text-sm text-slate-950 focus:border-[#0047B3] focus:outline-none"
                   />
                 </div>
-              )}
 
-              <button
-                type="submit"
-                disabled={authSubmitting || adminAuthLoading}
-                className="min-h-[44px] w-full rounded-xl bg-[#021B4D] text-xs font-bold uppercase tracking-wider text-white transition-colors hover:bg-[#00358A] disabled:opacity-60"
-              >
-                {adminAuthLoading
-                  ? 'Checking Security Status...'
-                  : authSubmitting
-                    ? 'Verifying...'
-                    : adminNeedsSetup
-                      ? 'Save Secret Key & Enter'
-                      : 'Login to Admin'}
-              </button>
+                {adminNeedsSetup && (
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700">
+                      Confirm Admin Secret Key
+                    </label>
+                    <input
+                      type="password"
+                      required
+                      minLength={8}
+                      value={confirmSetupPassword}
+                      onChange={(e) => setConfirmSetupPassword(e.target.value)}
+                      placeholder="Re-enter admin secret key"
+                      className="mt-1.5 min-h-[44px] w-full rounded-xl border border-slate-300 px-4 text-sm text-slate-950 focus:border-[#0047B3] focus:outline-none"
+                    />
+                  </div>
+                )}
 
-              {!adminNeedsSetup && adminEnvPasswordActive && (
-                <p className="text-center text-[11px] text-slate-500">
-                  Verified server-side against your <code className="font-mono font-semibold text-slate-700">ADMIN_PASSWORD</code> Secret.
-                </p>
-              )}
-            </form>
+                <button
+                  type="submit"
+                  disabled={authSubmitting || adminAuthLoading}
+                  className="min-h-[42px] w-full rounded-xl border border-slate-300 bg-white text-xs font-bold uppercase tracking-wider text-slate-800 transition-colors hover:border-[#0047B3] hover:text-[#0047B3] disabled:opacity-60"
+                >
+                  {adminAuthLoading
+                    ? 'Checking Security Status...'
+                    : authSubmitting
+                      ? 'Verifying...'
+                      : adminNeedsSetup
+                        ? 'Save Secret Key & Enter'
+                        : 'Login with Secret Key'}
+                </button>
+              </form>
+            )}
 
             <div className="mt-6 border-t border-slate-100 pt-5 text-center">
               <Link to="/" className="text-xs font-semibold text-[#0047B3] hover:underline">
