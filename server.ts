@@ -207,6 +207,30 @@ async function startServer() {
     }
   });
 
+  // Robots.txt allowing Googlebot, Googlebot-Image, and AdsBot-Google
+  app.get('/robots.txt', (_req: Request, res: Response) => {
+    res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+    res.setHeader('Cache-Control', 'public, max-age=3600');
+    res.status(200).send(
+      [
+        'User-agent: *',
+        'Allow: /',
+        '',
+        'User-agent: Googlebot',
+        'Allow: /',
+        '',
+        'User-agent: Googlebot-Image',
+        'Allow: /',
+        '',
+        'User-agent: AdsBot-Google',
+        'Allow: /',
+        '',
+        'Sitemap: https://www.fiftydollarshop.com/sitemap.xml',
+        '',
+      ].join('\n')
+    );
+  });
+
   // Direct Meta Shop verification & sync (rate-limited, no admin session lock required)
   const handleMetaVerify = async (req: Request, res: Response) => {
     const ip = getClientIp(req);

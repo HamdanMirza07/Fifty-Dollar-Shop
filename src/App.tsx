@@ -37,6 +37,9 @@ const CookiePolicyPage = lazy(() =>
 const ShippingReturnsPage = lazy(() =>
   import('./pages/ShippingReturnsPage').then((m) => ({ default: m.ShippingReturnsPage }))
 );
+const FaqPage = lazy(() =>
+  import('./pages/FaqPage').then((m) => ({ default: m.FaqPage }))
+);
 const AdminPage = lazy(() =>
   import('./pages/AdminPage').then((m) => ({ default: m.AdminPage }))
 );
@@ -116,6 +119,8 @@ function AppShell() {
             <Route path="/refund-policy" element={<Navigate to="/shipping-and-returns" replace />} />
             <Route path="/shipping" element={<Navigate to="/shipping-and-returns" replace />} />
             <Route path="/returns" element={<Navigate to="/shipping-and-returns" replace />} />
+            <Route path="/faq" element={<FaqPage />} />
+            <Route path="/faqs" element={<Navigate to="/faq" replace />} />
             <Route path="/admin" element={<AdminPage />} />
             <Route path="/checkout" element={<CheckoutPage />} />
             <Route path="/showcase" element={<Navigate to="/" replace />} />

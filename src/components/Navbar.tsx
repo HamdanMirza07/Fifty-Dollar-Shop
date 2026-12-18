@@ -357,8 +357,11 @@ export function Navbar() {
           >
             <span className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-white p-0.5 shadow-sm transition-transform duration-200 group-hover:scale-105">
               <img
-                src="/assets/aistudio/image_631217a8.png"
+                src="/assets/aistudio/image_631217a8.webp"
                 alt={storeSettings.storeName}
+                width={40}
+                height={40}
+                decoding="sync"
                 className="h-full w-full object-contain mix-blend-multiply"
               />
             </span>

@@ -4,6 +4,9 @@ import {
   Globe,
   Headphones,
   Mail,
+  RotateCcw,
+  ShieldCheck,
+  Truck,
 } from 'lucide-react';
 import { CURRENCIES, useCart, type CurrencyCode } from '../context/CartContext';
 import { useStore, type SocialPlatformId } from '../context/StoreContext';
@@ -60,7 +63,7 @@ export function Footer() {
                 Every curated object, one honest {formatPrice(50)} price.
               </h2>
               <p className="mt-2 text-sm font-medium leading-relaxed text-blue-100/85">
-                Hand-picked releases shipped within 24 hours with completely free US shipping on every order—no minimum required.
+                Orders ship with 0–1 business days handling and 5–7 business days transit (5–8 business days delivery) with free shipping on all USA orders.
               </p>
             </div>
 
@@ -109,8 +112,12 @@ export function Footer() {
             <Link to="/" className="inline-flex items-center gap-3">
               <span className="flex h-12 w-12 items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-white p-0.5 shadow-sm">
                 <img
-                  src="/assets/aistudio/image_631217a8.png"
+                  src="/assets/aistudio/image_631217a8.webp"
                   alt={storeSettings.storeName}
+                  width={48}
+                  height={48}
+                  loading="lazy"
+                  decoding="async"
                   className="h-full w-full object-contain mix-blend-multiply"
                 />
               </span>
@@ -271,6 +278,11 @@ export function Footer() {
                 </Link>
               </li>
               <li>
+                <Link to="/faq" className="text-[#0047B3] transition-colors hover:text-[#EA580C]">
+                  FAQ
+                </Link>
+              </li>
+              <li>
                 <Link to="/contact" className="text-[#0047B3] transition-colors hover:text-[#EA580C]">
                   Contact Support
                 </Link>
@@ -281,6 +293,30 @@ export function Footer() {
                 </Link>
               </li>
             </ul>
+          </div>
+        </div>
+        {/* Trust Badges Strip */}
+        <div className="mt-10 grid grid-cols-1 gap-3 border-t border-slate-200/80 pt-7 sm:grid-cols-3">
+          <div className="flex items-center gap-3 rounded-xl border border-slate-200/80 bg-[#F8FAFD] px-4 py-3">
+            <ShieldCheck className="h-5 w-5 shrink-0 text-[#0047B3]" />
+            <div>
+              <p className="font-display text-xs font-bold text-[#021B4D]">Secure Checkout</p>
+              <p className="text-[11px] text-slate-600">Encrypted Stripe &amp; Apple Pay payments</p>
+            </div>
+          </div>
+          <div className="flex items-center gap-3 rounded-xl border border-slate-200/80 bg-[#F8FAFD] px-4 py-3">
+            <RotateCcw className="h-5 w-5 shrink-0 text-[#0047B3]" />
+            <div>
+              <p className="font-display text-xs font-bold text-[#021B4D]">30-Day Returns</p>
+              <p className="text-[11px] text-slate-600">Hassle-free returns within 30 days</p>
+            </div>
+          </div>
+          <div className="flex items-center gap-3 rounded-xl border border-slate-200/80 bg-[#F8FAFD] px-4 py-3">
+            <Truck className="h-5 w-5 shrink-0 text-[#0047B3]" />
+            <div>
+              <p className="font-display text-xs font-bold text-[#021B4D]">Free Shipping USA</p>
+              <p className="text-[11px] text-slate-600">5–8 business days delivery on every order</p>
+            </div>
           </div>
         </div>
       </div>

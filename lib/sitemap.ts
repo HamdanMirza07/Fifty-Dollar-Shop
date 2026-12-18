@@ -31,6 +31,7 @@ export async function buildSitemapXml(): Promise<string> {
     { loc: buildAbsoluteUrl('/about'), changefreq: 'monthly', priority: '0.7' },
     { loc: buildAbsoluteUrl('/contact'), changefreq: 'monthly', priority: '0.7' },
     { loc: buildAbsoluteUrl('/shipping-and-returns'), changefreq: 'monthly', priority: '0.7' },
+    { loc: buildAbsoluteUrl('/faq'), changefreq: 'monthly', priority: '0.7' },
     { loc: buildAbsoluteUrl('/privacy-policy'), changefreq: 'monthly', priority: '0.5' },
     { loc: buildAbsoluteUrl('/terms-and-conditions'), changefreq: 'monthly', priority: '0.5' },
     { loc: buildAbsoluteUrl('/cookie-policy'), changefreq: 'monthly', priority: '0.5' },

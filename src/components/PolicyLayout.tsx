@@ -19,6 +19,7 @@ export interface PolicySectionLink {
 
 interface PolicyLayoutProps {
   title: string;
+  seoTitle?: string;
   eyebrow: string;
   subtitle: string;
   effectiveDate: string;
@@ -53,6 +54,7 @@ const POLICY_DIRECTORY = [
 
 export function PolicyLayout({
   title,
+  seoTitle,
   eyebrow,
   subtitle,
   effectiveDate,
@@ -66,7 +68,7 @@ export function PolicyLayout({
   return (
     <PageTransition>
       <SeoHead
-        title={`${title} – Fifty Dollar Shop`}
+        title={seoTitle ?? `${title} – Fifty Dollar Shop`}
         description={seoDescription}
         canonicalPath={canonicalPath}
       />

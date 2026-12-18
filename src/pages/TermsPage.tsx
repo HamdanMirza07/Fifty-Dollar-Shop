@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { Award, BadgeCheck, Scale } from 'lucide-react';
+import { BadgeCheck, Scale } from 'lucide-react';
 import { PolicyLayout, type PolicySectionLink } from '../components/PolicyLayout';
 
 const SECTIONS: PolicySectionLink[] = [
@@ -19,7 +19,7 @@ export function TermsPage() {
       subtitle="Clear, plain-language terms governing your use of the Fifty Dollar Shop storefront, $50.00 flat pricing, payments, and shipping."
       effectiveDate="December 1, 2026"
       canonicalPath="/terms-and-conditions"
-      seoDescription="Review the Terms and Conditions for Fifty Dollar Shop including $50 flat pricing, express shipping thresholds, and Stripe card payments."
+      seoDescription="Review the Terms and Conditions for Fifty Dollar Shop including $50 flat pricing, 100% free shipping across the USA, and Stripe card payments."
       sections={SECTIONS}
     >
       {/* Quick Terms Summary Cards */}
@@ -83,7 +83,7 @@ export function TermsPage() {
           </h2>
           <ul className="mt-3 list-disc space-y-2 pl-5 text-sm leading-relaxed text-slate-600">
             <li>We accept Credit &amp; Debit Cards, Apple Pay, and Google Pay securely via Stripe Checkout.</li>
-            <li>In-stock releases dispatch within 24 business hours. Limited-run drops are allocated on a first-completed-order basis.</li>
+            <li>In-stock orders ship with 0–1 business days handling and 5–7 business days transit (5–8 business days total US delivery). Limited-run drops are allocated on a first-completed-order basis.</li>
             <li>We reserve the right to cancel or refund orders flagged for automated bot bulk-buying, mismatched fraud checks, or obvious pricing/system errors.</li>
           </ul>
         </section>

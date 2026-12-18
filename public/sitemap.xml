@@ -31,6 +31,11 @@
     <priority>0.7</priority>
   </url>
   <url>
+    <loc>https://www.fiftydollarshop.com/faq</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
     <loc>https://www.fiftydollarshop.com/privacy-policy</loc>
     <changefreq>monthly</changefreq>
     <priority>0.5</priority>

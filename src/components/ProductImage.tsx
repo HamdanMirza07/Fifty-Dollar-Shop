@@ -6,9 +6,20 @@ interface ProductImageProps {
   alt: string;
   title: string;
   className?: string;
+  width?: number;
+  height?: number;
+  priority?: boolean;
 }
 
-export function ProductImage({ src, alt, title, className = '' }: ProductImageProps) {
+export function ProductImage({
+  src,
+  alt,
+  title,
+  className = '',
+  width = 800,
+  height = 600,
+  priority = false,
+}: ProductImageProps) {
   const [hasError, setHasError] = useState(false);
 
   useEffect(() => {
@@ -35,10 +46,14 @@ export function ProductImage({ src, alt, title, className = '' }: ProductImagePr
     <img
       src={src}
       alt={alt}
+      width={width}
+      height={height}
       referrerPolicy="no-referrer"
       onError={() => setHasError(true)}
       className={className}
-      loading="lazy"
+      loading={priority ? 'eager' : 'lazy'}
+      decoding={priority ? 'sync' : 'async'}
+      fetchPriority={priority ? 'high' : undefined}
     />
   );
 }

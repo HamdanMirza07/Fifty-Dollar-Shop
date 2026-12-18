@@ -12,7 +12,7 @@ import {
   X,
 } from 'lucide-react';
 import type { ProductCategory, ProductColorFamily } from '../data/products';
-import { SeoHead } from '../components/SeoHead';
+import { getCanonicalOrigin, SeoHead } from '../components/SeoHead';
 import { PageTransition, STUDIO_EASE } from '../components/MotionPrimitives';
 import { CatalogFilterSidebar } from '../components/CatalogFilterSidebar';
 import { ShopCatalogCard } from '../components/ShopCatalogCard';
@@ -227,22 +227,53 @@ export function CategoryPage() {
           ? 'grid grid-cols-2 gap-3 sm:gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4'
           : 'grid grid-cols-2 gap-3 sm:gap-6 sm:grid-cols-2 lg:grid-cols-3';
 
-  const structuredData = {
-    '@context': 'https://schema.org',
-    '@type': 'CollectionPage',
-    name: categoryDef.heroTitle ?? `${categoryDef.label} – Fifty Dollar Shop`,
-    description: categoryDef.seoDescription ?? categoryDef.description,
-    mainEntity: {
-      '@type': 'ItemList',
-      numberOfItems: categoryProducts.length,
-      itemListElement: categoryProducts.map((p, idx) => ({
-        '@type': 'ListItem',
-        position: idx + 1,
-        url: `${window.location.origin}/product/${p.slug}`,
-        name: p.name,
-      })),
+  const origin = getCanonicalOrigin();
+  const categoryPath = getCategoryPath(categoryDef.id);
+  const categoryUrl = `${origin}${categoryPath}`;
+
+  const structuredData = [
+    {
+      '@context': 'https://schema.org',
+      '@type': 'CollectionPage',
+      name: categoryDef.heroTitle ?? `${categoryDef.label} – Fifty Dollar Shop`,
+      description: categoryDef.seoDescription ?? categoryDef.description,
+      url: categoryUrl,
+      mainEntity: {
+        '@type': 'ItemList',
+        numberOfItems: categoryProducts.length,
+        itemListElement: categoryProducts.map((p, idx) => ({
+          '@type': 'ListItem',
+          position: idx + 1,
+          url: `${origin}/product/${p.slug}`,
+          name: p.name,
+        })),
+      },
     },
-  };
+    {
+      '@context': 'https://schema.org',
+      '@type': 'BreadcrumbList',
+      itemListElement: [
+        {
+          '@type': 'ListItem',
+          position: 1,
+          name: 'Home',
+          item: `${origin}/`,
+        },
+        {
+          '@type': 'ListItem',
+          position: 2,
+          name: 'Shop',
+          item: `${origin}/shop`,
+        },
+        {
+          '@type': 'ListItem',
+          position: 3,
+          name: categoryDef.label,
+          item: categoryUrl,
+        },
+      ],
+    },
+  ];
 
   const renderSidebar = () => (
     <CatalogFilterSidebar

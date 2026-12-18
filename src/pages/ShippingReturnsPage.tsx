@@ -5,7 +5,7 @@ import { useCart } from '../context/CartContext';
 import { useStore } from '../context/StoreContext';
 
 const SECTIONS: PolicySectionLink[] = [
-  { id: 'shipping', title: '24h Dispatch & 100% Free Shipping' },
+  { id: 'shipping', title: '5–8 Day Delivery & Free US Shipping' },
   { id: 'payments', title: 'Stripe Card Checkout & Apple Pay' },
   { id: 'returns', title: '30-Day Prepaid Easy Returns' },
   { id: 'corporate-gifting', title: 'Corporate & Batch Gifting' },
@@ -18,11 +18,12 @@ export function ShippingReturnsPage() {
   return (
     <PolicyLayout
       title="Shipping & Returns"
+      seoTitle="Shipping & Returns | 100% Free US Shipping – Fifty Dollar Shop"
       eyebrow="Logistics & Guarantees · Fifty Dollar Shop"
-      subtitle="Every $50 item ships 100% free with no minimum order required, dispatched within 24 business hours and backed by a 30-day prepaid return window."
-      effectiveDate="December 1, 2026"
+      subtitle="Every product is $50 flat with free shipping across the USA. Orders ship in 0–1 business days (handling) with 5–7 business days transit for a 5–8 business day total delivery, plus a 30-day return window."
+      effectiveDate="December 18, 2026"
       canonicalPath="/shipping-and-returns"
-      seoDescription="Learn about Fifty Dollar Shop's 100% free shipping on every order, 24-hour dispatch, encrypted Stripe card payments, and 30-day returns."
+      seoDescription="Free shipping on every $50 order across the USA: 0–1 business days handling, 5–7 business days transit (5–8 business days delivery), and 30-day returns at Fifty Dollar Shop."
       sections={SECTIONS}
     >
       {/* 3 Promise Highlight Cards */}
@@ -39,10 +40,10 @@ export function ShippingReturnsPage() {
         <div className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-2xs">
           <PackageCheck className="h-5 w-5 text-[#0047B3]" />
           <h3 className="mt-3 font-display text-sm font-bold text-slate-950">
-            24-Hour Dispatch
+            5–8 Business Day Delivery
           </h3>
           <p className="mt-1 text-xs leading-relaxed text-slate-600">
-            In-stock releases are packed and handed to couriers within one business day.
+            0–1 business days handling and 5–7 business days transit across the USA.
           </p>
         </div>
         <div className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-2xs">
@@ -51,7 +52,7 @@ export function ShippingReturnsPage() {
             30-Day Easy Returns
           </h3>
           <p className="mt-1 text-xs leading-relaxed text-slate-600">
-            Prepaid return label included with zero restocking fees.
+            You have 30 days from delivery to return an item in its original condition for a refund.
           </p>
         </div>
       </div>
@@ -60,33 +61,40 @@ export function ShippingReturnsPage() {
       <article className="space-y-8 rounded-2xl border border-slate-200/90 bg-white p-6 shadow-xs sm:p-9">
         <section id="shipping" className="scroll-mt-28">
           <h2 className="font-display text-xl font-bold text-slate-950">
-            01. 24h Dispatch &amp; 100% Free Shipping
+            01. Dispatch &amp; 100% Free USA Shipping
           </h2>
           <div className="mt-3 space-y-3 text-sm leading-relaxed text-slate-600">
             <p>
-              Orders placed Monday through Saturday before 2:00 PM studio time leave our fulfillment hub the same or next business day with full tracking links emailed immediately upon courier scan. Shipping is completely free on every order.
+              Every product is $50 flat, and shipping is completely free on all USA orders. Orders have 0–1 business days handling time and 5–7 business days transit time, for a total estimated delivery window of 5–8 business days with tracking emailed upon dispatch. Questions about an order? Contact{' '}
+              <a
+                href="mailto:support@fiftydollarshop.com"
+                className="font-semibold text-[#0047B3] underline decoration-[#0047B3]/40 underline-offset-2"
+              >
+                support@fiftydollarshop.com
+              </a>
+              .
             </p>
             <div className="grid grid-cols-1 gap-3 pt-2 sm:grid-cols-2">
               <div className="rounded-xl border border-[#0047B3]/30 bg-[#EEF4FF]/60 p-4">
                 <p className="font-mono text-xs font-bold uppercase tracking-wider text-[#0047B3]">
-                  Single Item ({formatPrice(50)})
+                  Handling &amp; Transit
                 </p>
                 <p className="mt-1 font-display text-sm font-bold text-slate-950">
-                  Tracked US Delivery — {formatPrice(0)}
+                  5–8 Business Days Delivery — {formatPrice(0)}
                 </p>
                 <p className="mt-1 text-xs text-slate-600">
-                  100% free shipping with zero parcel charges at checkout.
+                  0–1 business days handling + 5–7 business days transit anywhere in the USA.
                 </p>
               </div>
               <div className="rounded-xl border border-[#0047B3]/30 bg-[#EEF4FF]/60 p-4">
                 <p className="font-mono text-xs font-bold uppercase tracking-wider text-[#0047B3]">
-                  Multiple Items
+                  Every USA Order
                 </p>
                 <p className="mt-1 font-display text-sm font-bold text-slate-950">
-                  Consolidated Priority Shipping — {formatPrice(0)}
+                  Free Tracked US Shipping — {formatPrice(0)}
                 </p>
                 <p className="mt-1 text-xs text-slate-600">
-                  Always free shipping across every quantity—just {formatPrice(50)} flat per item.
+                  Free shipping on all USA orders across every quantity—just {formatPrice(50)} flat per item.
                 </p>
               </div>
             </div>

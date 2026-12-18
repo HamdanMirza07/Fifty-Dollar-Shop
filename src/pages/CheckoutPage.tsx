@@ -17,6 +17,7 @@ import { useCart, type OrderReceipt } from '../context/CartContext';
 import { useStore } from '../context/StoreContext';
 import { ProductImage } from '../components/ProductImage';
 import { OrderSlip } from '../components/OrderSlip';
+import { SeoHead } from '../components/SeoHead';
 import { parseMetaCheckoutQuery } from '../utils/metaCheckout';
 
 const COUNTRY_OPTIONS = [
@@ -223,6 +224,12 @@ export function CheckoutPage() {
 
   return (
     <section className="mx-auto max-w-6xl px-4 py-10 sm:px-6 lg:px-8 lg:py-14">
+      <SeoHead
+        title="Secure Checkout – Fifty Dollar Shop"
+        description="Complete your Fifty Dollar Shop order at $50 flat per item with free USA shipping (5–8 business days delivery) and encrypted Stripe payment."
+        canonicalPath="/checkout"
+        robots="noindex, follow"
+      />
       {/* Header Bar */}
       <div className="mb-8 flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 pb-6">
         <div>
@@ -352,7 +359,7 @@ export function CheckoutPage() {
                   1. Billing &amp; Shipping Details
                 </h2>
                 <p className="mt-0.5 text-xs text-slate-500">
-                  Orders dispatch within 24 hours with full tracking confirmation.
+                  0–1 business days handling · 5–8 business days estimated US delivery with tracking.
                 </p>
               </div>
 

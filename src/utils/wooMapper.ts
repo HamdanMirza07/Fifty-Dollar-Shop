@@ -7,6 +7,129 @@ import type {
 
 export const WOO_FLAT_PRICE_USD = 50;
 
+interface ProductSeoOverride {
+  seoTitle: string;
+  seoDescription: string;
+  shortDescription: string;
+}
+
+const PRODUCT_SEO_OVERRIDES: Record<string, ProductSeoOverride> = {
+  'professional-hot-cold-therapy-massage-gun': {
+    seoTitle: 'Massage Gun with Heat and Cold Therapy for Muscle Recovery – $50',
+    seoDescription:
+      'Heated massage gun with cold therapy for post-workout recovery and desk-day tension. $50 flat with free shipping in the USA.',
+    shortDescription:
+      'A regular massage gun loosens tight muscles; this one adds heat to relax and cold to refresh, so one tool covers warm-up, recovery and the end of a long desk day. A January-resolution gift that actually gets used — $50 flat.',
+  },
+  'smart-uv-sterilization-water-bottle-with-temperature-display': {
+    seoTitle:
+      'UV Self-Cleaning Stainless Steel Water Bottle with Temperature Display – $50',
+    seoDescription:
+      'UV self-cleaning water bottle for gym and travel, with temperature display. $50 flat with free shipping across the USA.',
+    shortDescription:
+      "Gym bottles get funky fast. The built-in UV light helps keep this stainless steel bottle fresh between washes, and the lid display shows your drink's temperature before you sip. Built for gym bags, commutes and travel — $50 flat. (Note: UV freshness feature, not a water filter.)",
+  },
+  'rechargeable-electric-heated-socks-with-3-7v-battery-3-level-temperature-control':
+    {
+      seoTitle:
+        'Rechargeable Heated Socks for Cold Feet – Battery Heated Socks Gift for Dad – $50',
+      seoDescription:
+        'Battery heated socks with 3 heat levels for cold feet, hunting, skiing and winter walks. A warm gift for dad — $50 flat with free US shipping.',
+      shortDescription:
+        'Cold feet ruin winter walks, games and early mornings. These rechargeable heated socks warm up with 3 temperature levels, so the heat matches the day. The gift dad actually thanks you for — $50 flat. Check size and battery details before ordering.',
+    },
+  'womens-black-sequin-long-sleeve-velvet-mini-dress-off-shoulder-party-clubwear':
+    {
+      seoTitle: "Women's Black Sequin Mini Dress for New Year's Eve Party – $50",
+      seoDescription:
+        "Black sequin party dress for women — long sleeve velvet mini for New Year's Eve and parties. $50 flat with free US shipping.",
+      shortDescription:
+        "New Year's Eve photos are forever, so wear the dress that catches the light. Long sleeves, soft velvet feel and all-over sequins — a complete party look for $50 flat. Check the size guide carefully before ordering.",
+    },
+  'cross-border-hot-selling-2026-diamond-encrusted-evening-clutch-bag-fashionable-dress-evening-wear-banquet-shoulder-crossbody-chain-small-bag':
+    {
+      seoTitle: 'Rhinestone Evening Clutch Bag with Chain for Party and Wedding – $50',
+      seoDescription:
+        "Crystal evening clutch with chain for parties, weddings and New Year's Eve. $50 flat with free shipping in the USA.",
+      shortDescription:
+        'The finishing piece a party outfit waits for. Rhinestones that sparkle in photos, a chain strap so your hands stay free for a drink and a dance — $50 flat with free shipping on every order.',
+    },
+  'christmas-snowflake-projector-light-with-replaceable-film-patterns': {
+    seoTitle: 'Christmas Snowflake Projector Light for Indoor and Outdoor Decor – $50',
+    seoDescription:
+      'LED snowflake projector for Christmas decor, indoor and outdoor, with replaceable patterns. $50 flat with free US shipping.',
+    shortDescription:
+      'Falling snow on your wall, no ladder required. This LED projector covers a room or a house front in moving snowflakes, with replaceable film patterns to change the scene — holiday magic for $50 flat.',
+  },
+  'mini-portable-ems-neck-massager-with-hot-compress-and-rechargeable-battery': {
+    seoTitle: 'Portable EMS Neck Massager with Heat for Desk Workers – $50',
+    seoDescription:
+      'Portable neck massager with hot compress for desk workers and screen-heavy days. $50 flat with free shipping in the USA.',
+    shortDescription:
+      'Eight hours at a screen leaves its mark on your neck. This portable EMS massager pairs gentle pulses with a warm compress, sized for a desk drawer or carry-on — end-of-day relief for $50 flat.',
+  },
+  'led-red-blue-light-eye-beauty-massager-device': {
+    seoTitle: 'Heated LED Eye Massager – Relaxing Self-Care Gift for Her – $50',
+    seoDescription:
+      'LED eye massager with red and blue light and gentle heat — a relaxing self-care gift for her. $50 flat with free US shipping.',
+    shortDescription:
+      'Screens all day, tired eyes by night. Gentle heat plus red and blue LED light turn ten quiet minutes into a proper wind-down ritual — the self-care gift she will actually keep by the bed. $50 flat.',
+  },
+  'portable-wireless-electric-juicer-cup-400ml-rechargeable-fruit-blender-with-ice-crushing-function':
+    {
+      seoTitle:
+        'Portable USB Rechargeable Blender Cup 400ml for Smoothies and Protein Shakes – $50',
+      seoDescription:
+        'Cordless personal blender for smoothies and protein shakes, USB rechargeable, 400ml. $50 flat with free shipping in the USA.',
+      shortDescription:
+        'Morning smoothies without washing a full-size blender. This 400ml cordless cup blends fruit and protein shakes at home, the gym or the office, then recharges by USB — a January habit that sticks, for $50 flat.',
+    },
+  'womens-smart-heated-vest-battery-power-bank-not-included': {
+    seoTitle: "Women's Rechargeable Heated Vest for Winter – Battery Not Included – $50",
+    seoDescription:
+      'Battery heated vest for women for winter walks and outdoor work. Battery/power bank not included. $50 flat with free US shipping.',
+    shortDescription:
+      'Layers are bulky; warmth does not have to be. This heated vest adds electric warmth under a coat for winter walks, markets and outdoor work — $50 flat. Please note: battery/power bank is not included; it runs from a standard USB power bank. Check sizing before ordering.',
+  },
+  '22-momme-100-mulberry-silk-pillowcase-set': {
+    seoTitle: '22 Momme Mulberry Silk Pillowcase Set for Hair and Skin – Gift for Her – $50',
+    seoDescription:
+      '22 momme silk pillowcase gift for her — smoother hair, gentler on skin overnight. $50 flat with free shipping in the USA.',
+    shortDescription:
+      'Cotton grabs; silk glides. A 22 momme mulberry silk pillowcase means less friction on hair and skin while you sleep — the small luxury gift that feels expensive every single night, for $50 flat. Check size before ordering.',
+  },
+  'flocked-christmas-tree-village-set-with-led-lights': {
+    seoTitle: 'Flocked Lighted Christmas Village Set for Mantel Decor – $50',
+    seoDescription:
+      'Lighted Christmas village houses set for mantel and table decor, a gift that returns every December. $50 flat with free US shipping.',
+    shortDescription:
+      'The mantel piece guests gather around. Snow-flocked village houses with warm LED light turn a shelf into a Christmas scene — and it comes back out every December. $50 flat.',
+  },
+  'wireless-bone-conduction-headphones-ip68-waterproof-bluetooth-5-4-sports-earbuds-with-enc-noise-reduction-hifi-stereo-sound':
+    {
+      seoTitle: 'Wireless Bone Conduction Open-Ear Headphones for Running and Cycling – $50',
+      seoDescription:
+        'Open ear headphones for runners and cyclists who want music and traffic awareness. $50 flat with free shipping in the USA.',
+      shortDescription:
+        'Runners should hear the road. Bone conduction keeps your ears open for traffic, bikes and training partners while your playlist plays — safer miles for $50 flat.',
+    },
+  'mini-rgb-laser-stage-light-with-strobe-effects': {
+    seoTitle: 'Mini RGB Laser Party Light with Strobe Effects for House Parties – $50',
+    seoDescription:
+      "LED party strobe light with RGB laser effects for house parties and New Year's Eve. $50 flat with free shipping in the USA.",
+    shortDescription:
+      "A living room becomes the venue. RGB laser patterns and strobe effects fill the room for New Year's Eve, birthdays and house parties — plug in, press play, $50 flat.",
+  },
+  'handmade-chunky-chenille-knit-blanket-soft-cozy-throw-for-sofa-bed-living-room-decoration':
+    {
+      seoTitle: 'Handmade Chunky Chenille Knit Throw Blanket for Couch and Bed – $50',
+      seoDescription:
+        'Chunky knit throw blanket for couch and bed — a cozy gift for her and winter home decor. $50 flat with free US shipping.',
+      shortDescription:
+        'Thin throws look fine and warm nothing. This handmade chunky chenille knit has real weight and texture — the blanket everyone fights for on the couch, and a cozy gift that looks handmade because it is. $50 flat; check size before ordering.',
+    },
+};
+
 export interface WcCategoryRaw {
   id: number;
   name: string;
@@ -411,11 +534,16 @@ export function mapWooProduct(raw: WcProductRaw): Product {
   const imageAlt =
     decodeHtmlEntities((raw.images?.[0]?.alt ?? '').trim()) || name;
 
+  const productSeoOverride = PRODUCT_SEO_OVERRIDES[slug.toLowerCase()];
   const shortDesc = stripHtmlCleanly(raw.short_description);
   const fullDesc = stripHtmlCleanly(raw.description);
   const description =
-    fullDesc || shortDesc || `${name} — Priced at $50.00 flat.`;
+    fullDesc ||
+    productSeoOverride?.shortDescription ||
+    shortDesc ||
+    `${name} — Priced at $50.00 flat.`;
   const tagline =
+    productSeoOverride?.shortDescription ||
     shortDesc ||
     (description.length > 130 ? `${description.slice(0, 127).trim()}...` : description);
 
@@ -644,9 +772,9 @@ export function mapWooProduct(raw: WcProductRaw): Product {
     specs,
     careInstructions:
       'Inspect product care instructions included in your package or contact support@fiftydollarshop.com.',
-    shippingSummary: 'Free US Shipping on Every Order · $50.00 Flat',
-    seoTitle: `${name} ($50.00) – Fifty Dollar Shop`,
-    seoDescription: tagline,
+    shippingSummary: 'Free USA Shipping · 5–8 Business Days Delivery',
+    seoTitle: productSeoOverride?.seoTitle ?? `${name} ($50.00) – Fifty Dollar Shop`,
+    seoDescription: productSeoOverride?.seoDescription ?? tagline,
     seoKeywords: [name, ...normalizedCategories, '$50 flat', 'Fifty Dollar Shop'],
     reviews: [],
   };
@@ -708,14 +836,32 @@ export function mapWooCategories(
         "Sequin dresses, rhinestone clutches and party lights for New Year's Eve, plus January wellness gifts to start the year right.",
     },
     'merry-christmas': {
+      heroTitle: 'Merry Christmas: Decor That Makes the Room',
+      seoTitle: 'Christmas Decor & Gifts for $50 | Lighted Villages, Lanterns & Cozy Finds',
+      seoDescription:
+        'Lighted Christmas village sets, LED lanterns, snowflake projectors and cozy holiday gifts — everything $50 flat with free shipping in the USA.',
+      description:
+        'The best Christmas decor is the kind guests ask about. A flocked lighted village on the mantel, a snowflake projector washing the wall in falling snow, an LED lantern glowing by the tree — these are the pieces that turn a regular room into the place everyone gathers. Our Merry Christmas collection is built around that feeling, with village sets, garlands, ornaments, candles and cozy throws chosen for how they look in a real home, not just a product photo. Every item is $50 flat with free shipping across the USA, so decorating does not mean doing maths at checkout: pick the village for the mantel and the lantern for the entryway. Buying for someone else? Christmas decor makes a gift that comes back out every December — a $50 piece they will remember you by, year after year. Stock is seasonal, so the pieces you love this year may not return next year.',
       shortNote:
         'Lighted villages, lanterns and cozy decor that make a home feel like the holidays.',
     },
     'curated-gifts': {
+      heroTitle: 'Curated Gifts for Her and Him',
+      seoTitle: 'Curated Gifts for Her & Him – $50 Flat | Fifty Dollar Shop',
+      seoDescription:
+        'Hand-picked $50 gifts for her and him — silk pillowcases, massage guns, heated socks and self-care finds. Free shipping across the USA.',
+      description:
+        'A good gift says you noticed something. She mentioned her hair tangles overnight — a 22 momme mulberry silk pillowcase. He is always rubbing his neck after work — an EMS neck massager with heat. Their feet are always cold — rechargeable heated socks. Our Curated Gifts collection is built on moments like these: practical, a little luxurious, and easy to give without knowing a size or a favourite colour. Every gift is $50 flat with free shipping anywhere in the USA, which makes it right for birthdays, anniversaries, thank-you gifts and white elephant exchanges with a $50 limit. No filler products, no random gadgets: if it is in this collection, it is here because it solves a small everyday problem beautifully, and because receiving it feels like more than $50.',
       shortNote:
         'Hand-picked gifts for her and him: silk pillowcases, massage tools, heated socks and more.',
     },
     'new-arrivals': {
+      heroTitle: 'New Arrivals: Unique Gifts, Always $50',
+      seoTitle: 'Unique Cool Gifts for $50 | New Arrivals – Fifty Dollar Shop',
+      seoDescription:
+        'Our newest unique gifts, always $50 flat — wellness tech, party pieces and cozy home finds, shipped free across the USA.',
+      description:
+        'This is where our newest finds land first. We add products every week — wellness tech like bone conduction headphones for runners who still want to hear traffic, party pieces for the next celebration on the calendar, and cozy home upgrades you did not know you needed until you saw them. What never changes is the price: every new arrival is $50 flat with free shipping across the USA on every order, the same honest price as everything else in the shop. That makes New Arrivals the easiest place to find a unique gift for the person who already has everything, or a small upgrade for yourself that does not need a special occasion. Check back often — seasonal pieces sell through, and once a favourite is gone, it may not come back.',
       shortNote: 'Our newest finds, added every week, always $50 flat.',
     },
   };

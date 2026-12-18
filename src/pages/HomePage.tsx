@@ -7,6 +7,7 @@ import {
   CalendarDays,
   Check,
   CheckCircle2,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   ExternalLink,
@@ -25,7 +26,7 @@ import {
 } from 'lucide-react';
 import type { Product } from '../data/products';
 import { ProductImage } from '../components/ProductImage';
-import { SeoHead } from '../components/SeoHead';
+import { getCanonicalOrigin, SeoHead } from '../components/SeoHead';
 import { PageTransition, STUDIO_EASE } from '../components/MotionPrimitives';
 import { useCart } from '../context/CartContext';
 import {
@@ -137,9 +138,9 @@ const WHY_CHOOSE_FEATURES = [
   {
     num: '02',
     id: 'fast-delivery',
-    title: 'Free studio dispatch',
+    title: 'Free USA shipping',
     description:
-      'Orders leave our studio within 24 hours with completely free US shipping on every order—no minimum required.',
+      '0–1 business days handling and 5–7 business days transit (5–8 business days delivery) with free shipping on all USA orders.',
     to: '/shipping-and-returns',
   },
   {
@@ -231,6 +232,39 @@ const SHOP_BY_OCCASION = [
     slug: 'new-arrivals',
     title: 'New Arrivals',
     description: 'Our newest finds, added every week, always $50 flat.',
+  },
+];
+
+const HOME_FAQS = [
+  {
+    id: 'why-50',
+    question: 'Why is everything $50?',
+    answer:
+      'Because one honest price beats twenty confusing ones. We pick products that are genuinely worth $50, so you never pay for fake discounts or inflated markups.',
+  },
+  {
+    id: 'shipping',
+    question: 'How much is shipping?',
+    answer:
+      'Shipping is 100% free anywhere in the USA on every order — whether you order one item or more.',
+  },
+  {
+    id: 'delivery',
+    question: 'How long does delivery take?',
+    answer:
+      'Orders arrive within 5–8 business days across the USA (0–1 business days handling and 5–7 business days transit).',
+  },
+  {
+    id: 'returns',
+    question: 'Can I return an item?',
+    answer:
+      'Yes — 30 days from delivery, in original condition, for a refund. Email support@fiftydollarshop.com to start a return.',
+  },
+  {
+    id: 'exchange',
+    question: 'Is this a good gift for a $50-limit exchange?',
+    answer:
+      'Yes. Every product is exactly $50, which fits white elephant and Secret Santa limits without going over.',
   },
 ];
 
@@ -351,9 +385,10 @@ export function HomePage() {
   const [arrivalsPaused, setArrivalsPaused] = useState(false);
   const [arrivalAddedKey, setArrivalAddedKey] = useState<string | null>(null);
 
-  // About, Customer Reviews & Newsletter Section States
+  // About, Customer Reviews, FAQ & Newsletter Section States
   const [activeAboutTab, setActiveAboutTab] = useState(ABOUT_PILLARS[0].id);
   const [reviewPage, setReviewPage] = useState(0);
+  const [openHomeFaqId, setOpenHomeFaqId] = useState<string>(HOME_FAQS[0].id);
   const [newsletterEmail, setNewsletterEmail] = useState('');
   const [newsletterSubscribed, setNewsletterSubscribed] = useState(false);
 
@@ -555,20 +590,34 @@ export function HomePage() {
   const currentAboutPillar =
     ABOUT_PILLARS.find((p) => p.id === activeAboutTab) ?? ABOUT_PILLARS[0];
 
-  const homeStructuredData = useMemo(
-    () => ({
-      '@context': 'https://schema.org',
-      '@type': 'ItemList',
-      name: 'Fifty Dollar Shop Live Collection',
-      itemListElement: products.map((p, index) => ({
-        '@type': 'ListItem',
-        position: index + 1,
-        url: `${window.location.origin}/product/${p.slug}`,
-        name: p.name,
-      })),
-    }),
-    [products]
-  );
+  const homeStructuredData = useMemo(() => {
+    const origin = getCanonicalOrigin();
+    return [
+      {
+        '@context': 'https://schema.org',
+        '@type': 'ItemList',
+        name: 'Fifty Dollar Shop Live Collection',
+        itemListElement: products.map((p, index) => ({
+          '@type': 'ListItem',
+          position: index + 1,
+          url: `${origin}/product/${p.slug}`,
+          name: p.name,
+        })),
+      },
+      {
+        '@context': 'https://schema.org',
+        '@type': 'FAQPage',
+        mainEntity: HOME_FAQS.map((item) => ({
+          '@type': 'Question',
+          name: item.question,
+          acceptedAnswer: {
+            '@type': 'Answer',
+            text: item.answer,
+          },
+        })),
+      },
+    ];
+  }, [products]);
 
   const renderLiveProductCard = (
     item: Product,
@@ -695,6 +744,7 @@ export function HomePage() {
           'home decor $50',
         ]}
         canonicalPath="/"
+        preloadImage={heroProducts[0]?.image}
         structuredData={homeStructuredData}
       />
 
@@ -938,6 +988,7 @@ export function HomePage() {
                               src={product.image}
                               alt={product.imageAlt}
                               title={product.name}
+                              priority={activeIndex === 0}
                               className="h-full w-full object-cover"
                             />
                           </Link>
@@ -2191,6 +2242,67 @@ export function HomePage() {
           </div>
         </section>
       )}
+
+      {/* Section 7B: Homepage FAQ Accordion (Synced with FAQPage JSON-LD) */}
+      <section className="border-t border-slate-200/70 bg-white py-12 sm:py-16">
+        <div className="mx-auto max-w-4xl px-4 sm:px-6 lg:px-8">
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <div>
+              <span className="font-mono text-[11px] font-bold uppercase tracking-[0.18em] text-[#0047B3]">
+                Common Questions
+              </span>
+              <h2 className="mt-1 font-display text-2xl font-bold tracking-tight text-slate-950 sm:text-3xl">
+                Frequently Asked Questions
+              </h2>
+            </div>
+            <Link
+              to="/faq"
+              className="inline-flex items-center gap-1 text-xs font-semibold text-[#0052CC] hover:text-[#00358A] sm:text-sm"
+            >
+              <span>View Full FAQ</span>
+              <ArrowRight className="h-3.5 w-3.5" />
+            </Link>
+          </div>
+
+          <div className="mt-6 divide-y divide-slate-200 rounded-3xl border border-slate-200/90 bg-[#F8FAFD] p-5 sm:p-7">
+            {HOME_FAQS.map((item) => {
+              const isOpen = openHomeFaqId === item.id;
+              return (
+                <div key={item.id} className="py-3.5 first:pt-0 last:pb-0">
+                  <button
+                    type="button"
+                    onClick={() => setOpenHomeFaqId(isOpen ? '' : item.id)}
+                    aria-expanded={isOpen}
+                    className="flex w-full items-center justify-between gap-4 py-1 text-left font-display text-sm font-bold text-slate-950 transition-colors hover:text-[#0047B3] sm:text-base"
+                  >
+                    <span>{item.question}</span>
+                    <ChevronDown
+                      className={`h-4 w-4 shrink-0 text-[#0047B3] transition-transform duration-200 ${
+                        isOpen ? 'rotate-180' : ''
+                      }`}
+                    />
+                  </button>
+                  <AnimatePresence initial={false}>
+                    {isOpen && (
+                      <motion.div
+                        initial={{ height: 0, opacity: 0 }}
+                        animate={{ height: 'auto', opacity: 1 }}
+                        exit={{ height: 0, opacity: 0 }}
+                        transition={{ duration: 0.2, ease: STUDIO_EASE }}
+                        className="overflow-hidden"
+                      >
+                        <p className="pt-2 pb-1 text-xs leading-relaxed text-slate-600 sm:text-sm">
+                          {item.answer}
+                        </p>
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </section>
 
       {/* Section 8: Dedicated Studio Newsletter */}
       <section className="border-t border-slate-200/70 bg-[#F6F8FC] py-12 sm:py-16">

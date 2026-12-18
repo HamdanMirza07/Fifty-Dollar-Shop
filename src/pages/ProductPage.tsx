@@ -14,6 +14,7 @@ import {
   RotateCcw,
   RotateCw,
   Search,
+  ShieldCheck,
   ShoppingBag,
   Star,
   Truck,
@@ -25,7 +26,7 @@ import { useCart } from '../context/CartContext';
 import { useStore } from '../context/StoreContext';
 import { ProductImage } from '../components/ProductImage';
 import { ProductCard } from '../components/ProductCard';
-import { SeoHead } from '../components/SeoHead';
+import { getCanonicalOrigin, SeoHead } from '../components/SeoHead';
 import { PageTransition, STUDIO_EASE } from '../components/MotionPrimitives';
 import { VariantSelector } from '../components/VariantSelector';
 
@@ -40,6 +41,7 @@ export function ProductPage() {
     storeSettings,
     getProductBySlug,
     getRelatedProducts,
+    getCategoryPath,
   } = useStore();
   const product = slug ? getProductBySlug(slug) : undefined;
   const {
@@ -110,8 +112,10 @@ export function ProductPage() {
 
   const productStructuredData = useMemo(() => {
     if (!product) return undefined;
-    const origin = window.location.origin;
+    const origin = getCanonicalOrigin();
     const productUrl = `${origin}/product/${product.slug}`;
+    const categoryPath = getCategoryPath(product.category);
+    const categoryUrl = `${origin}${categoryPath}`;
     const imageUrl = product.image.startsWith('http')
       ? product.image
       : `${origin}${product.image}`;
@@ -122,7 +126,7 @@ export function ProductPage() {
         '@type': 'Product',
         name: product.name,
         image: imageUrl ? [imageUrl] : [],
-        description: product.seoDescription,
+        description: product.seoDescription || product.tagline || product.description,
         sku: product.sku,
         brand: {
           '@type': 'Brand',
@@ -132,9 +136,36 @@ export function ProductPage() {
           '@type': 'Offer',
           url: productUrl,
           priceCurrency: 'USD',
-          price: product.price.toFixed(2),
+          price: '50.00',
           availability: 'https://schema.org/InStock',
           itemCondition: 'https://schema.org/NewCondition',
+          shippingDetails: {
+            '@type': 'OfferShippingDetails',
+            shippingRate: {
+              '@type': 'MonetaryAmount',
+              value: '0.00',
+              currency: 'USD',
+            },
+            shippingDestination: {
+              '@type': 'DefinedRegion',
+              addressCountry: 'US',
+            },
+            deliveryTime: {
+              '@type': 'ShippingDeliveryTime',
+              handlingTime: {
+                '@type': 'QuantitativeValue',
+                minValue: 0,
+                maxValue: 1,
+                unitCode: 'DAY',
+              },
+              transitTime: {
+                '@type': 'QuantitativeValue',
+                minValue: 5,
+                maxValue: 7,
+                unitCode: 'DAY',
+              },
+            },
+          },
         },
         ...(product.reviewCount > 0
           ? {
@@ -159,8 +190,8 @@ export function ProductPage() {
           {
             '@type': 'ListItem',
             position: 2,
-            name: 'Shop',
-            item: `${origin}/shop`,
+            name: product.category,
+            item: categoryUrl,
           },
           {
             '@type': 'ListItem',
@@ -171,7 +202,7 @@ export function ProductPage() {
         ],
       },
     ];
-  }, [product]);
+  }, [product, getCategoryPath]);
 
   if (catalogLoading && !product) {
     return (
@@ -296,6 +327,7 @@ export function ProductPage() {
         canonicalPath={`/product/${product.slug}`}
         ogType="product"
         ogImage={product.image}
+        preloadImage={product.image}
         structuredData={productStructuredData}
       />
 
@@ -475,6 +507,7 @@ export function ProductPage() {
                             src={activeStageImage}
                             alt={product.imageAlt}
                             title={product.name}
+                            priority
                             className="h-full w-full object-cover"
                           />
                         </div>
@@ -974,8 +1007,23 @@ export function ProductPage() {
 
                 <p className="mt-2.5 flex items-center justify-center gap-1.5 text-[11px] text-slate-500">
                   <Truck className="h-3.5 w-3.5 text-[#0047B3]" />
-                  <span>{product.shippingSummary}</span>
+                  <span>{product.shippingSummary} (0–1d handling, 5–7d transit)</span>
                 </p>
+
+                <div className="mt-3 grid grid-cols-3 gap-2 border-t border-slate-100 pt-3 text-center">
+                  <div className="flex flex-col items-center gap-1 rounded-xl bg-[#F8FAFD] px-2 py-2">
+                    <ShieldCheck className="h-4 w-4 text-[#0047B3]" />
+                    <span className="text-[11px] font-semibold text-slate-800">Secure Checkout</span>
+                  </div>
+                  <div className="flex flex-col items-center gap-1 rounded-xl bg-[#F8FAFD] px-2 py-2">
+                    <RotateCcw className="h-4 w-4 text-[#0047B3]" />
+                    <span className="text-[11px] font-semibold text-slate-800">30-Day Returns</span>
+                  </div>
+                  <div className="flex flex-col items-center gap-1 rounded-xl bg-[#F8FAFD] px-2 py-2">
+                    <Truck className="h-4 w-4 text-[#0047B3]" />
+                    <span className="text-[11px] font-semibold text-slate-800">Free Shipping USA</span>
+                  </div>
+                </div>
               </div>
             </div>
           </div>

@@ -45,27 +45,33 @@ const MILESTONES = [
 const STUDIO_FAQS = [
   {
     id: 'how-fifty',
-    question: 'Why is every product at Fifty Dollar Shop priced at $50.00 flat?',
+    question: 'Why is everything $50?',
     answer:
-      'Instead of cycling through inflated list prices and confusing holiday markups, we curate gifts, home textiles, heated outerwear, and wellness essentials that fit cleanly under one honest $50.00 flat price.',
-  },
-  {
-    id: 'returns',
-    question: 'Do $50 items include a 30-day return window?',
-    answer:
-      'Yes. Every order includes a 30-day easy return guarantee serviced directly by our support team at support@fiftydollarshop.com.',
+      'Because one honest price beats twenty confusing ones. We pick products that are genuinely worth $50, so you never pay for fake discounts or inflated markups.',
   },
   {
     id: 'shipping',
-    question: 'How fast is delivery and how does free shipping work?',
+    question: 'How much is shipping?',
     answer:
-      'In-stock orders dispatch within 24 business hours, and every order ships completely free—whether you order one item or several.',
+      'Shipping is 100% free anywhere in the USA on every order — no minimum purchase required.',
   },
   {
-    id: 'corporate',
-    question: 'Do you fulfill bulk holiday or team gifting orders?',
+    id: 'delivery',
+    question: 'How long does delivery take?',
     answer:
-      'Yes. Because every product across all collections costs $50.00 flat, teams and families can mix cozy throws, tea & coffee gift boxes, festive decor, and winter gear easily through our Contact page.',
+      'Orders arrive within 5–8 business days across the USA (0–1 business days handling and 5–7 business days transit).',
+  },
+  {
+    id: 'returns',
+    question: 'Can I return an item?',
+    answer:
+      'Yes — 30 days from delivery, in original condition, for a refund. Email support@fiftydollarshop.com to start a return.',
+  },
+  {
+    id: 'gift-exchange',
+    question: 'Is this a good gift for a $50-limit exchange?',
+    answer:
+      'Yes. Every product is exactly $50 flat, which fits white elephant and Secret Santa limits without going over.',
   },
 ];
 
@@ -133,8 +139,8 @@ export function AboutPage() {
   return (
     <PageTransition>
       <SeoHead
-        title="About Us – Our $50 Flat-Price Standard | Fifty Dollar Shop"
-        description="Learn how Fifty Dollar Shop makes thoughtful gifting and cozy home shopping simple: seasonal decor, throws, heated wear, and daily wellness finds strictly at $50.00 flat."
+        title="About Fifty Dollar Shop | Everything $50 Flat, Shipped Across the USA"
+        description="Fifty Dollar Shop sells one thing: honest value at $50 flat. Cozy, party and wellness gifts shipped free across the USA."
         keywords={[
           'About Fifty Dollar Shop',
           'fifty dollar gifts',
@@ -161,19 +167,19 @@ export function AboutPage() {
               </span>
 
               <h1 className="mt-3 font-display text-3xl font-bold tracking-tight text-white sm:text-5xl text-balance">
-                One honest price. Thoughtful gifts &amp; home finds.
+                One Price. Honest Value.
               </h1>
 
               <p className="mt-5 text-base leading-relaxed text-blue-100/90 sm:text-lg">
-                Fifty Dollar Shop started with a simple idea: online shopping shouldn&rsquo;t require comparing dozens of markups. Every item across cozy throws, heated winter essentials, ceramic dinnerware, wellness gadgets, and festive decor sits at one clear price.
+                Fifty Dollar Shop started with a simple frustration: gift shopping online means comparing twenty prices, guessing at quality, and discovering shipping fees at the last step. So we removed the guessing. Everything in our shop is $50 flat — not &ldquo;up to&rdquo;, not &ldquo;from&rdquo;, exactly $50, with free shipping on every order across the USA.
               </p>
 
               <p className="mt-3.5 text-sm leading-relaxed text-blue-100/80 sm:text-base">
-                No confusing price tiers and no surprise markups at checkout. Everything in the catalog is priced strictly at{' '}
-                <span className="font-mono font-bold text-[#FFC20E] tabular-nums">
-                  {formatPrice(50)}
-                </span>{' '}
-                flat, with 100% free shipping included on every order.
+                We choose products the way you would choose a gift for someone you know: does it solve a real problem, does it feel good to receive, and is it worth $50 of anyone&rsquo;s money? Cozy throws for cold evenings, party pieces for New Year&rsquo;s Eve, wellness tools for tired muscles and cold feet, decor that makes a room feel finished. If a product cannot answer yes to all three, it does not make the shop.
+              </p>
+
+              <p className="mt-3 text-sm leading-relaxed text-blue-100/80 sm:text-base">
+                No fake discounts, no inflated &ldquo;was&rdquo; prices, no countdown timers. Just a growing collection of gifts and home finds at one honest price, delivered free to all 50 states.
               </p>
 
               <div className="mt-7 flex flex-wrap items-center gap-3.5">
@@ -239,9 +245,9 @@ export function AboutPage() {
               note: 'On every order, no minimum',
             },
             {
-              value: '24 Hours',
-              label: 'Fast US Dispatch',
-              note: 'Mon–Sat fulfillment turnaround',
+              value: '5–8 Days',
+              label: 'US Delivery Window',
+              note: '0–1 day handling · 5–7 day transit',
             },
             {
               value: '30 Days',

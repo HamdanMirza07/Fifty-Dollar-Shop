@@ -8,8 +8,11 @@ interface SeoHeadProps {
   robots?: string;
   ogType?: 'website' | 'product' | 'article';
   ogImage?: string;
+  preloadImage?: string;
   structuredData?: Record<string, unknown> | Array<Record<string, unknown>>;
 }
+
+const CANONICAL_SITE_ORIGIN = 'https://www.fiftydollarshop.com';
 
 function upsertMeta(attr: 'name' | 'property', key: string, content: string) {
   let el = document.head.querySelector(`meta[${attr}="${key}"]`) as HTMLMetaElement | null;
@@ -31,6 +34,33 @@ function upsertCanonical(href: string) {
   link.setAttribute('href', href);
 }
 
+function upsertPreloadImage(href?: string) {
+  const existing = document.getElementById('route-preload-hero-image') as HTMLLinkElement | null;
+  if (!href) {
+    if (existing) existing.remove();
+    return;
+  }
+  if (existing) {
+    existing.setAttribute('href', href);
+    return;
+  }
+  const link = document.createElement('link');
+  link.id = 'route-preload-hero-image';
+  link.setAttribute('rel', 'preload');
+  link.setAttribute('as', 'image');
+  link.setAttribute('href', href);
+  link.setAttribute('fetchpriority', 'high');
+  document.head.appendChild(link);
+}
+
+export function getCanonicalOrigin(): string {
+  if (typeof window === 'undefined') return CANONICAL_SITE_ORIGIN;
+  if (/fiftydollarshop\.com$/i.test(window.location.hostname)) {
+    return CANONICAL_SITE_ORIGIN;
+  }
+  return window.location.origin;
+}
+
 export function SeoHead({
   title,
   description,
@@ -39,15 +69,24 @@ export function SeoHead({
   robots = 'index, follow',
   ogType = 'website',
   ogImage = '/assets/aistudio/image_631217a8.png',
+  preloadImage,
   structuredData,
 }: SeoHeadProps) {
   useEffect(() => {
     document.title = title;
 
-    const origin = window.location.origin;
+    const origin = getCanonicalOrigin();
     const resolvedPath = canonicalPath ?? window.location.pathname;
-    const canonicalUrl = `${origin}${resolvedPath}`;
-    const resolvedImage = ogImage.startsWith('http') ? ogImage : `${origin}${ogImage}`;
+    const normalizedPath = resolvedPath.startsWith('/') ? resolvedPath : `/${resolvedPath}`;
+    const canonicalUrl = `${origin}${normalizedPath}`;
+    const resolvedImage = /^https?:\/\//i.test(ogImage)
+      ? ogImage
+      : `${origin}${ogImage.startsWith('/') ? ogImage : `/${ogImage}`}`;
+    const resolvedPreload = preloadImage
+      ? /^https?:\/\//i.test(preloadImage)
+        ? preloadImage
+        : `${origin}${preloadImage.startsWith('/') ? preloadImage : `/${preloadImage}`}`
+      : undefined;
 
     upsertMeta('name', 'description', description);
     upsertMeta('name', 'robots', robots);
@@ -68,6 +107,7 @@ export function SeoHead({
     upsertMeta('name', 'twitter:image', resolvedImage);
 
     upsertCanonical(canonicalUrl);
+    upsertPreloadImage(resolvedPreload);
 
     const scriptId = 'route-structured-data';
     const existing = document.getElementById(scriptId);
@@ -82,7 +122,7 @@ export function SeoHead({
       script.textContent = JSON.stringify(structuredData);
       document.head.appendChild(script);
     }
-  }, [title, description, keywords, canonicalPath, robots, ogType, ogImage, structuredData]);
+  }, [title, description, keywords, canonicalPath, robots, ogType, ogImage, preloadImage, structuredData]);
 
   return null;
 }

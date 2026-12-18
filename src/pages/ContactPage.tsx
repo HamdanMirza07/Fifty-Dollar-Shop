@@ -6,24 +6,29 @@ import { PageTransition, RevealBlock, STUDIO_EASE } from '../components/MotionPr
 
 const FAQS = [
   {
-    question: 'Why is every item in the store priced at exactly $50.00?',
+    question: 'Why is everything $50?',
     answer:
-      'We commission production runs directly from specialist workshops and skip wholesale distributors, department stores, and paid celebrity campaigns. That discipline keeps $140–$180 equivalent objects at an honest $50 flat price.',
+      'Because one honest price beats twenty confusing ones. We pick products that are genuinely worth $50, so you never pay for fake discounts or inflated markups.',
   },
   {
-    question: 'How does shipping work and how much does it cost?',
+    question: 'How much is shipping?',
     answer:
-      'All orders dispatch within 24 hours on business days, and shipping is 100% free on every order with no minimum spend required.',
+      'Shipping is 100% free anywhere in the USA on every order — whether you order one item or more.',
   },
   {
-    question: 'What payment methods and return guarantees do you offer?',
+    question: 'How long does delivery take?',
     answer:
-      'We accept major credit and debit cards (Visa, Mastercard, American Express), Apple Pay, and Google Pay via encrypted Stripe Checkout. Every purchase includes a 30-day home trial.',
+      'Orders arrive within 5–8 business days across the USA (0–1 business days handling and 5–7 business days transit).',
   },
   {
-    question: 'Do you handle custom corporate or team gifting orders?',
+    question: 'Can I return an item?',
     answer:
-      'Yes. Use the contact form and select Corporate & Bulk Gifting. Orders of 15+ units qualify for complimentary gift sleeves and consolidated studio dispatch.',
+      'Yes — 30 days from delivery, in original condition, for a refund. Email support@fiftydollarshop.com to start a return.',
+  },
+  {
+    question: 'Is this a good gift for a $50-limit exchange?',
+    answer:
+      'Yes. Every product is exactly $50, which fits white elephant and Secret Santa limits without going over.',
   },
 ];
 
