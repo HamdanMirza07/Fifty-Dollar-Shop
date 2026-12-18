@@ -6,16 +6,12 @@
   },
   "rewrites": [
     {
-      "source": "/api/admin/(.*)",
-      "destination": "/api/admin/handler?route=$1"
-    },
-    {
-      "source": "/api/customer/(.*)",
-      "destination": "/api/customer/handler?route=$1"
+      "source": "/api/stripe/webhook",
+      "destination": "/api/stripe/webhook"
     },
     {
       "source": "/api/(.*)",
-      "destination": "/api/$1"
+      "destination": "/api/router?__route=$1"
     },
     {
       "source": "/sitemap.xml",

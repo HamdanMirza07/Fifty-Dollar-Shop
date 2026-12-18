@@ -9,7 +9,7 @@ import {
   updateClaimedAdminPassword,
   verifyAdminLoginPassword,
   verifyAuthToken,
-} from '../../lib/security.ts';
+} from './security.ts';
 import {
   addServerBlog,
   addServerBlogsBulk,
@@ -30,12 +30,12 @@ import {
   updateServerCatalogProduct,
   updateServerOrderStatus,
   updateServerStoreSettings,
-} from '../../lib/storeState.ts';
-import { verifyStripeSecretConnection } from '../../lib/paymentCheckout.ts';
+} from './storeState.ts';
+import { verifyStripeSecretConnection } from './paymentCheckout.ts';
 import {
   syncLiveCatalogToMetaShop,
   verifyMetaCatalogConnection,
-} from '../../lib/metaCatalog.ts';
+} from './metaCatalog.ts';
 
 interface ServerlessReq {
   method?: string;
@@ -49,16 +49,6 @@ interface ServerlessRes {
   setHeader: (name: string, value: string) => void;
   status: (code: number) => ServerlessRes;
   json: (body: unknown) => void;
-}
-
-function getRouteSegments(req: ServerlessReq): string[] {
-  const rawRoute = req.query?.route;
-  if (typeof rawRoute === 'string' && rawRoute.trim()) {
-    return rawRoute.split('/').filter(Boolean);
-  }
-  const urlPath = (req.url ?? '').split('?')[0];
-  const stripped = urlPath.replace(/^\/api\/admin\/?/i, '');
-  return stripped.split('/').filter(Boolean);
 }
 
 function getClientIp(req: ServerlessReq): string {
@@ -77,11 +67,15 @@ function getAdminBearer(req: ServerlessReq): boolean {
   return Boolean(payload && payload.role === 'admin');
 }
 
-export default async function handler(req: ServerlessReq, res: ServerlessRes) {
+export async function handleAdminApi(
+  req: ServerlessReq,
+  res: ServerlessRes,
+  subRoute: string
+) {
   res.setHeader('Cache-Control', 'no-store');
   const method = (req.method ?? 'GET').toUpperCase();
-  const segments = getRouteSegments(req);
-  const route = segments.join('/');
+  const route = subRoute.replace(/^\/+|\/+$/g, '');
+  const segments = route ? route.split('/').filter(Boolean) : [];
   const body = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<
     string,
     unknown

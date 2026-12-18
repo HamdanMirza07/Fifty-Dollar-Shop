@@ -5,8 +5,8 @@ import {
   registerCustomerAccount,
   signAuthToken,
   verifyAuthToken,
-} from '../../lib/security.ts';
-import { getOrdersForCustomerEmail } from '../../lib/storeState.ts';
+} from './security.ts';
+import { getOrdersForCustomerEmail } from './storeState.ts';
 
 interface ServerlessReq {
   method?: string;
@@ -22,15 +22,6 @@ interface ServerlessRes {
   json: (body: unknown) => void;
 }
 
-function getRoute(req: ServerlessReq): string {
-  const rawRoute = req.query?.route;
-  if (typeof rawRoute === 'string' && rawRoute.trim()) {
-    return rawRoute.replace(/^\/+|\/+$/g, '');
-  }
-  const urlPath = (req.url ?? '').split('?')[0];
-  return urlPath.replace(/^\/api\/customer\/?/i, '').replace(/\/+$/g, '');
-}
-
 function getClientIp(req: ServerlessReq): string {
   const fwd = req.headers?.['x-forwarded-for'];
   if (typeof fwd === 'string' && fwd.trim()) {
@@ -39,10 +30,14 @@ function getClientIp(req: ServerlessReq): string {
   return 'serverless';
 }
 
-export default function handler(req: ServerlessReq, res: ServerlessRes) {
+export function handleCustomerApi(
+  req: ServerlessReq,
+  res: ServerlessRes,
+  subRoute: string
+) {
   res.setHeader('Cache-Control', 'no-store');
   const method = (req.method ?? 'GET').toUpperCase();
-  const route = getRoute(req);
+  const route = subRoute.replace(/^\/+|\/+$/g, '');
   const body = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<
     string,
     unknown
