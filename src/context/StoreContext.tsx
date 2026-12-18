@@ -505,13 +505,17 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
+  const serverBlogSlugsRef = useRef<Set<string> | null>(null);
+  const autoSyncedLocalBlogsRef = useRef<boolean>(false);
+
   useEffect(() => {
     let active = true;
     const loadServerMeta = async () => {
       try {
-        const [payRes, adminRes] = await Promise.all([
+        const [payRes, adminRes, blogsRes] = await Promise.all([
           fetch('/api/payment/methods', { cache: 'no-store' }),
           fetch('/api/admin/status', { cache: 'no-store' }),
+          fetch('/api/blogs', { cache: 'no-store' }),
         ]);
 
         if (active && payRes.ok && (payRes.headers.get('content-type') ?? '').includes('application/json')) {
@@ -539,6 +543,25 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             setAdminEnvPasswordActive(Boolean(adminData.envPasswordActive));
           }
         }
+
+        if (active && blogsRes.ok && (blogsRes.headers.get('content-type') ?? '').includes('application/json')) {
+          const blogsData = (await blogsRes.json()) as {
+            ok?: boolean;
+            blogs?: BlogPost[];
+          };
+          if (blogsData.ok && Array.isArray(blogsData.blogs) && blogsData.blogs.length > 0) {
+            const serverBlogs = blogsData.blogs;
+            serverBlogSlugsRef.current = new Set(serverBlogs.map((b) => b.slug));
+            setBlogs((prev) => {
+              const serverIds = new Set(serverBlogs.map((b) => b.id));
+              const serverSlugs = new Set(serverBlogs.map((b) => b.slug));
+              const localOnly = prev.filter(
+                (b) => !serverIds.has(b.id) && !serverSlugs.has(b.slug)
+              );
+              return localOnly.length > 0 ? [...localOnly, ...serverBlogs] : serverBlogs;
+            });
+          }
+        }
       } catch {
         // Ignore network errors if static-only host
       } finally {
@@ -551,6 +574,36 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       active = false;
     };
   }, []);
+
+  // Auto-sync any browser-only blogs to the server once an admin signs in
+  useEffect(() => {
+    if (!adminToken || autoSyncedLocalBlogsRef.current || !serverBlogSlugsRef.current) {
+      return;
+    }
+    const serverSlugs = serverBlogSlugsRef.current;
+    const localOnly = blogs.filter((b) => !serverSlugs.has(b.slug));
+    if (localOnly.length === 0) {
+      autoSyncedLocalBlogsRef.current = true;
+      return;
+    }
+    autoSyncedLocalBlogsRef.current = true;
+    void fetch('/api/admin/blogs/bulk', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${adminToken}`,
+      },
+      body: JSON.stringify({ blogs: localOnly, mode: 'append' }),
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { ok?: boolean; blogs?: BlogPost[] } | null) => {
+        if (data?.ok && Array.isArray(data.blogs)) {
+          serverBlogSlugsRef.current = new Set(data.blogs.map((b) => b.slug));
+          setBlogs(data.blogs);
+        }
+      })
+      .catch(() => {});
+  }, [adminToken, blogs]);
 
   const refreshOrders = useCallback(async () => {
     if (!adminToken) {
@@ -1478,42 +1531,133 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     [blogs]
   );
 
-  const addBlog = useCallback((blog: BlogPost) => {
-    setBlogs((prev) => [blog, ...prev]);
-  }, []);
+  const addBlog = useCallback(
+    (blog: BlogPost) => {
+      setBlogs((prev) => [blog, ...prev]);
+      if (adminToken) {
+        void fetch('/api/admin/blogs', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${adminToken}`,
+          },
+          body: JSON.stringify(blog),
+        })
+          .then((res) => (res.ok ? res.json() : null))
+          .then((data: { ok?: boolean; blogs?: BlogPost[] } | null) => {
+            if (data?.ok && Array.isArray(data.blogs)) {
+              serverBlogSlugsRef.current = new Set(data.blogs.map((b) => b.slug));
+              setBlogs(data.blogs);
+            }
+          })
+          .catch(() => {});
+      }
+    },
+    [adminToken]
+  );
 
   const addBlogsBulk = useCallback(
     (newBlogs: BlogPost[], mode: 'append' | 'replace' = 'append') => {
       if (mode === 'replace') {
         setBlogs(newBlogs);
-        return;
-      }
-      setBlogs((prev) => {
-        const existingSlugs = new Set(prev.map((b) => b.slug));
-        const deduped = newBlogs.map((item) => {
-          if (!existingSlugs.has(item.slug)) return item;
-          return {
-            ...item,
-            slug: `${item.slug}-${Date.now().toString().slice(-4)}`,
-          };
+      } else {
+        setBlogs((prev) => {
+          const existingSlugs = new Set(prev.map((b) => b.slug));
+          const deduped = newBlogs.map((item) => {
+            if (!existingSlugs.has(item.slug)) return item;
+            return {
+              ...item,
+              slug: `${item.slug}-${Date.now().toString().slice(-4)}`,
+            };
+          });
+          return [...deduped, ...prev];
         });
-        return [...deduped, ...prev];
-      });
+      }
+      if (adminToken) {
+        void fetch('/api/admin/blogs/bulk', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${adminToken}`,
+          },
+          body: JSON.stringify({ blogs: newBlogs, mode }),
+        })
+          .then((res) => (res.ok ? res.json() : null))
+          .then((data: { ok?: boolean; blogs?: BlogPost[] } | null) => {
+            if (data?.ok && Array.isArray(data.blogs)) {
+              serverBlogSlugsRef.current = new Set(data.blogs.map((b) => b.slug));
+              setBlogs(data.blogs);
+            }
+          })
+          .catch(() => {});
+      }
     },
-    []
+    [adminToken]
   );
 
-  const updateBlog = useCallback((blogId: string, updated: BlogPost) => {
-    setBlogs((prev) => prev.map((b) => (b.id === blogId ? updated : b)));
-  }, []);
+  const updateBlog = useCallback(
+    (blogId: string, updated: BlogPost) => {
+      setBlogs((prev) => prev.map((b) => (b.id === blogId ? updated : b)));
+      if (adminToken) {
+        void fetch(`/api/admin/blogs/${encodeURIComponent(blogId)}`, {
+          method: 'PUT',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${adminToken}`,
+          },
+          body: JSON.stringify(updated),
+        })
+          .then((res) => (res.ok ? res.json() : null))
+          .then((data: { ok?: boolean; blogs?: BlogPost[] } | null) => {
+            if (data?.ok && Array.isArray(data.blogs)) {
+              serverBlogSlugsRef.current = new Set(data.blogs.map((b) => b.slug));
+              setBlogs(data.blogs);
+            }
+          })
+          .catch(() => {});
+      }
+    },
+    [adminToken]
+  );
 
-  const deleteBlog = useCallback((blogId: string) => {
-    setBlogs((prev) => prev.filter((b) => b.id !== blogId));
-  }, []);
+  const deleteBlog = useCallback(
+    (blogId: string) => {
+      setBlogs((prev) => prev.filter((b) => b.id !== blogId));
+      if (adminToken) {
+        void fetch(`/api/admin/blogs/${encodeURIComponent(blogId)}`, {
+          method: 'DELETE',
+          headers: { Authorization: `Bearer ${adminToken}` },
+        })
+          .then((res) => (res.ok ? res.json() : null))
+          .then((data: { ok?: boolean; blogs?: BlogPost[] } | null) => {
+            if (data?.ok && Array.isArray(data.blogs)) {
+              serverBlogSlugsRef.current = new Set(data.blogs.map((b) => b.slug));
+              setBlogs(data.blogs);
+            }
+          })
+          .catch(() => {});
+      }
+    },
+    [adminToken]
+  );
 
   const resetBlogsToDefaults = useCallback(() => {
     setBlogs(SEED_BLOGS);
-  }, []);
+    if (adminToken) {
+      void fetch('/api/admin/blogs/reset', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${adminToken}` },
+      })
+        .then((res) => (res.ok ? res.json() : null))
+        .then((data: { ok?: boolean; blogs?: BlogPost[] } | null) => {
+          if (data?.ok && Array.isArray(data.blogs)) {
+            serverBlogSlugsRef.current = new Set(data.blogs.map((b) => b.slug));
+            setBlogs(data.blogs);
+          }
+        })
+        .catch(() => {});
+    }
+  }, [adminToken]);
 
   const resetCatalogToDefaults = useCallback(() => {
     try {

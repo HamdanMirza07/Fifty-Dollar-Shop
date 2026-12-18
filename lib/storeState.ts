@@ -1,6 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import type { CategoryDefinition, Product, ProductColorFamily } from '../src/data/products.ts';
+import { SEED_BLOGS, slugifyBlogTitle, type BlogPost } from '../src/data/blogs.ts';
 import {
   createEmptyCatalogOverrides,
   normalizeCatalogOverrides,
@@ -174,6 +175,7 @@ interface PersistedState {
   settings: ServerStoreSettings;
   orders: ServerOrderRecord[];
   catalogOverrides: CatalogOverrides;
+  blogs: BlogPost[];
   adminOrdersSeenAt?: string;
 }
 
@@ -240,6 +242,12 @@ function loadState(): PersistedState {
         settings: sanitizeStoreSettings(parsed?.settings ?? {}, DEFAULT_SERVER_STORE_SETTINGS),
         orders: Array.isArray(parsed?.orders) ? parsed.orders : [],
         catalogOverrides: normalizeCatalogOverrides(parsed?.catalogOverrides),
+        blogs:
+          Array.isArray(parsed?.blogs) && parsed.blogs.length > 0
+            ? parsed.blogs
+                .map((b) => sanitizeBlogRecord(b))
+                .filter((b): b is BlogPost => b !== null)
+            : [...SEED_BLOGS],
         adminOrdersSeenAt:
           typeof parsed?.adminOrdersSeenAt === 'string' ? parsed.adminOrdersSeenAt : '',
       };
@@ -252,6 +260,7 @@ function loadState(): PersistedState {
     settings: { ...DEFAULT_SERVER_STORE_SETTINGS },
     orders: [],
     catalogOverrides: createEmptyCatalogOverrides(),
+    blogs: [...SEED_BLOGS],
     adminOrdersSeenAt: '',
   };
   return memoryState;
@@ -913,4 +922,216 @@ export function resetServerCatalogOverrides(): CatalogOverrides {
   saveState({ ...current, catalogOverrides: empty });
   return empty;
 }
+
+// --- Server-Persisted Blog CMS (shared with SSR, API, and Sitemap) ---
+function sanitizeMultilineBlogContent(value: unknown, maxLen = 40000): string {
+  if (typeof value !== 'string') return '';
+  return value
+    .replace(/\r\n/g, '\n')
+    .replace(/\r/g, '\n')
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '')
+    .trim()
+    .slice(0, maxLen);
+}
+
+function sanitizeBlogRecord(raw: unknown, fallbackId?: string): BlogPost | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const obj = raw as Record<string, unknown>;
+  const title = sanitizeText(obj.title ?? '', 220);
+  if (!title) return null;
+
+  const rawId = sanitizeText(obj.id ?? fallbackId ?? '', 100);
+  const rawSlug = sanitizeText(obj.slug ?? '', 180);
+  const slug = slugifyBlogTitle(rawSlug || title) || slugifyBlogTitle(rawId || 'article');
+  const id = rawId || `blog-${slug.slice(0, 48)}`;
+
+  const excerpt =
+    sanitizeText(obj.excerpt ?? '', 600) ||
+    sanitizeMultilineBlogContent(obj.content ?? '', 200).replace(/#+\s*/g, '') ||
+    'Editorial notes from Fifty Dollar Shop.';
+  const content = sanitizeMultilineBlogContent(obj.content ?? '', 40000) || excerpt;
+
+  const words = content.split(/\s+/).filter(Boolean).length;
+  const computedReadTime = `${Math.max(1, Math.ceil(words / 180))} min read`;
+  const publishedAt =
+    sanitizeText(obj.publishedAt ?? '', 40) ||
+    new Date().toLocaleDateString('en-US', {
+      month: 'short',
+      day: '2-digit',
+      year: 'numeric',
+    });
+
+  const rawUpdated = typeof obj.updatedAt === 'string' ? obj.updatedAt.trim() : '';
+  const updatedAt =
+    rawUpdated && !Number.isNaN(Date.parse(rawUpdated))
+      ? new Date(rawUpdated).toISOString()
+      : undefined;
+
+  const coverImage =
+    sanitizeImageOrAssetUrl(obj.coverImage) ||
+    'https://www.fiftydollarshop.com/assets/aistudio/image_631217a8.png';
+
+  const tags = Array.isArray(obj.tags)
+    ? obj.tags
+        .map((t) => sanitizeText(t, 50))
+        .filter(Boolean)
+        .slice(0, 16)
+    : [];
+
+  return {
+    id,
+    slug,
+    title,
+    excerpt,
+    content,
+    category: sanitizeText(obj.category ?? 'Gift Guides', 60) || 'Gift Guides',
+    author: sanitizeText(obj.author ?? 'Fifty Dollar Shop Editorial', 80) || 'Fifty Dollar Shop Editorial',
+    publishedAt,
+    ...(updatedAt ? { updatedAt } : {}),
+    readTime: sanitizeText(obj.readTime ?? computedReadTime, 30) || computedReadTime,
+    coverImage,
+    imageAlt: sanitizeText(obj.imageAlt ?? title, 200) || title,
+    tags,
+    featured: Boolean(obj.featured),
+  };
+}
+
+function dedupeBlogSlug(slug: string, existingSlugs: Set<string>): string {
+  if (!existingSlugs.has(slug)) return slug;
+  let n = 2;
+  while (existingSlugs.has(`${slug}-${n}`)) {
+    n += 1;
+  }
+  return `${slug}-${n}`;
+}
+
+export function getServerBlogs(): BlogPost[] {
+  const current = loadState();
+  return current.blogs;
+}
+
+export function addServerBlog(rawBlog: unknown): {
+  ok: boolean;
+  blog?: BlogPost;
+  blogs?: BlogPost[];
+  error?: string;
+} {
+  const parsed = sanitizeBlogRecord(rawBlog);
+  if (!parsed) {
+    return { ok: false, error: 'A valid blog title is required.' };
+  }
+  const current = loadState();
+  const existingSlugs = new Set(current.blogs.filter((b) => b.id !== parsed.id).map((b) => b.slug));
+  const nextBlog: BlogPost = {
+    ...parsed,
+    slug: dedupeBlogSlug(parsed.slug, existingSlugs),
+    updatedAt: new Date().toISOString(),
+  };
+  const nextBlogs = [nextBlog, ...current.blogs.filter((b) => b.id !== nextBlog.id)];
+  saveState({ ...current, blogs: nextBlogs });
+  return { ok: true, blog: nextBlog, blogs: nextBlogs };
+}
+
+export function addServerBlogsBulk(
+  rawBlogs: unknown,
+  mode: 'append' | 'replace' = 'append'
+): {
+  ok: boolean;
+  blogs?: BlogPost[];
+  addedCount?: number;
+  error?: string;
+} {
+  if (!Array.isArray(rawBlogs)) {
+    return { ok: false, error: 'Expected an array of blog posts.' };
+  }
+  const sanitized = rawBlogs
+    .slice(0, 200)
+    .map((b) => sanitizeBlogRecord(b))
+    .filter((b): b is BlogPost => b !== null);
+
+  if (sanitized.length === 0) {
+    return { ok: false, error: 'No valid blog posts provided.' };
+  }
+
+  const current = loadState();
+  const nowIso = new Date().toISOString();
+
+  if (mode === 'replace') {
+    const usedSlugs = new Set<string>();
+    const nextBlogs = sanitized.map((item) => {
+      const slug = dedupeBlogSlug(item.slug, usedSlugs);
+      usedSlugs.add(slug);
+      return { ...item, slug, updatedAt: item.updatedAt ?? nowIso };
+    });
+    saveState({ ...current, blogs: nextBlogs });
+    return { ok: true, blogs: nextBlogs, addedCount: nextBlogs.length };
+  }
+
+  const existingIds = new Set(current.blogs.map((b) => b.id));
+  const existingSlugs = new Set(current.blogs.map((b) => b.slug));
+  const toPrepend: BlogPost[] = [];
+
+  for (const item of sanitized) {
+    if (existingIds.has(item.id) || existingSlugs.has(item.slug)) {
+      continue;
+    }
+    existingIds.add(item.id);
+    existingSlugs.add(item.slug);
+    toPrepend.push({ ...item, updatedAt: item.updatedAt ?? nowIso });
+  }
+
+  const nextBlogs = [...toPrepend, ...current.blogs];
+  saveState({ ...current, blogs: nextBlogs });
+  return { ok: true, blogs: nextBlogs, addedCount: toPrepend.length };
+}
+
+export function updateServerBlog(
+  blogId: string,
+  rawBlog: unknown
+): {
+  ok: boolean;
+  blog?: BlogPost;
+  blogs?: BlogPost[];
+  error?: string;
+} {
+  const cleanId = sanitizeText(blogId, 100);
+  const parsed = sanitizeBlogRecord(rawBlog, cleanId);
+  if (!cleanId || !parsed) {
+    return { ok: false, error: 'Valid blog ID and title are required.' };
+  }
+  const current = loadState();
+  const existingSlugs = new Set(current.blogs.filter((b) => b.id !== cleanId).map((b) => b.slug));
+  const updated: BlogPost = {
+    ...parsed,
+    id: cleanId,
+    slug: dedupeBlogSlug(parsed.slug, existingSlugs),
+    updatedAt: new Date().toISOString(),
+  };
+  const found = current.blogs.some((b) => b.id === cleanId);
+  const nextBlogs = found
+    ? current.blogs.map((b) => (b.id === cleanId ? updated : b))
+    : [updated, ...current.blogs];
+  saveState({ ...current, blogs: nextBlogs });
+  return { ok: true, blog: updated, blogs: nextBlogs };
+}
+
+export function deleteServerBlog(blogId: string): {
+  ok: boolean;
+  blogs: BlogPost[];
+} {
+  const cleanId = sanitizeText(blogId, 100);
+  const current = loadState();
+  if (!cleanId) return { ok: false, blogs: current.blogs };
+  const nextBlogs = current.blogs.filter((b) => b.id !== cleanId);
+  saveState({ ...current, blogs: nextBlogs });
+  return { ok: true, blogs: nextBlogs };
+}
+
+export function resetServerBlogs(): BlogPost[] {
+  const current = loadState();
+  const defaults = [...SEED_BLOGS];
+  saveState({ ...current, blogs: defaults });
+  return defaults;
+}
+
 

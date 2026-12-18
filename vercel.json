@@ -1,4 +1,9 @@
 {
+  "functions": {
+    "api/ssr.ts": {
+      "includeFiles": "dist/index.html"
+    }
+  },
   "rewrites": [
     {
       "source": "/api/admin/(.*)",
@@ -17,8 +22,8 @@
       "destination": "/api/sitemap"
     },
     {
-      "source": "/(.*)",
-      "destination": "/index.html"
+      "source": "/((?!api/|assets/|src/|sitemap\\.xml$|robots\\.txt$|.*\\.(?:js|mjs|css|png|jpg|jpeg|webp|gif|svg|ico|woff|woff2|ttf|eot|json|xml|txt|map|mp4|webm|webmanifest)$).*)",
+      "destination": "/api/ssr?__path=/$1"
     }
   ]
 }

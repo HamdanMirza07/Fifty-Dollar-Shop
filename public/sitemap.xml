@@ -2,291 +2,349 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
     <loc>https://www.fiftydollarshop.com/</loc>
-    <changefreq>weekly</changefreq>
+    <lastmod>2026-12-18</lastmod>
+    <changefreq>daily</changefreq>
     <priority>1.0</priority>
   </url>
   <url>
     <loc>https://www.fiftydollarshop.com/shop</loc>
+    <lastmod>2026-12-18</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
     <loc>https://www.fiftydollarshop.com/blogs</loc>
-    <changefreq>weekly</changefreq>
+    <lastmod>2026-12-18</lastmod>
+    <changefreq>daily</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
+    <loc>https://www.fiftydollarshop.com/faq</loc>
+    <lastmod>2026-12-18</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
     <loc>https://www.fiftydollarshop.com/about</loc>
+    <lastmod>2026-12-18</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://www.fiftydollarshop.com/contact</loc>
+    <lastmod>2026-12-18</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://www.fiftydollarshop.com/shipping-and-returns</loc>
-    <changefreq>monthly</changefreq>
-    <priority>0.7</priority>
-  </url>
-  <url>
-    <loc>https://www.fiftydollarshop.com/faq</loc>
+    <lastmod>2026-12-18</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://www.fiftydollarshop.com/privacy-policy</loc>
+    <lastmod>2026-12-18</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.5</priority>
   </url>
   <url>
     <loc>https://www.fiftydollarshop.com/terms-and-conditions</loc>
+    <lastmod>2026-12-18</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.5</priority>
   </url>
   <url>
     <loc>https://www.fiftydollarshop.com/cookie-policy</loc>
+    <lastmod>2026-12-18</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.5</priority>
   </url>
   <url>
     <loc>https://www.fiftydollarshop.com/blogs/fifty-dollar-holiday-and-new-year-gift-guide</loc>
+    <lastmod>2026-12-12</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://www.fiftydollarshop.com/blogs/cozy-home-and-seasonal-hosting-for-fifty-dollars</loc>
+    <lastmod>2026-12-08</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://www.fiftydollarshop.com/blogs/everyday-wellness-and-smart-gadgets-2027</loc>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://www.fiftydollarshop.com/category/merry-christmas</loc>
+    <lastmod>2026-12-18</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
     <loc>https://www.fiftydollarshop.com/category/new-year-2027</loc>
+    <lastmod>2026-12-18</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
     <loc>https://www.fiftydollarshop.com/category/curated-gifts</loc>
+    <lastmod>2026-12-18</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
     <loc>https://www.fiftydollarshop.com/category/new-arrivals</loc>
+    <lastmod>2026-12-18</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
     <loc>https://www.fiftydollarshop.com/product/wireless-bone-conduction-headphones-ip68-waterproof-bluetooth-5-4-sports-earbuds-with-enc-noise-reduction-hifi-stereo-sound</loc>
+    <lastmod>2026-12-18</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
     <loc>https://www.fiftydollarshop.com/product/womens-smart-heated-vest-battery-power-bank-not-included</loc>
+    <lastmod>2026-12-18</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
     <loc>https://www.fiftydollarshop.com/product/handheld-filtered-shower-head-with-pressure-booster-and-water-purification-for-hair-care</loc>
+    <lastmod>2026-12-18</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
     <loc>https://www.fiftydollarshop.com/product/led-neck-device-neck-only</loc>
+    <lastmod>2026-12-18</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
     <loc>https://www.fiftydollarshop.com/product/22-momme-100-mulberry-silk-pillowcase-set</loc>
+    <lastmod>2026-12-18</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
     <loc>https://www.fiftydollarshop.com/product/led-red-blue-light-eye-beauty-massager-device</loc>
+    <lastmod>2026-12-18</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
     <loc>https://www.fiftydollarshop.com/product/rechargeable-electric-heated-socks-with-3-7v-battery-3-level-temperature-control</loc>
+    <lastmod>2026-12-18</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
     <loc>https://www.fiftydollarshop.com/product/portable-wireless-electric-juicer-cup-400ml-rechargeable-fruit-blender-with-ice-crushing-function</loc>
+    <lastmod>2026-12-18</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
     <loc>https://www.fiftydollarshop.com/product/mini-portable-ems-neck-massager-with-hot-compress-and-rechargeable-battery</loc>
+    <lastmod>2026-12-18</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
     <loc>https://www.fiftydollarshop.com/product/electric-knife-sharpener-with-diamond-abrasive</loc>
+    <lastmod>2026-12-18</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
     <loc>https://www.fiftydollarshop.com/product/smart-uv-sterilization-water-bottle-with-temperature-display</loc>
+    <lastmod>2026-12-18</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
     <loc>https://www.fiftydollarshop.com/product/mini-rgb-laser-stage-light-with-strobe-effects</loc>
+    <lastmod>2026-12-18</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
     <loc>https://www.fiftydollarshop.com/product/professional-hot-cold-therapy-massage-gun</loc>
+    <lastmod>2026-12-18</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
     <loc>https://www.fiftydollarshop.com/product/cross-border-hot-selling-2026-diamond-encrusted-evening-clutch-bag-fashionable-dress-evening-wear-banquet-shoulder-crossbody-chain-small-bag</loc>
+    <lastmod>2026-12-18</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
     <loc>https://www.fiftydollarshop.com/product/womens-black-sequin-long-sleeve-velvet-mini-dress-off-shoulder-party-clubwear</loc>
+    <lastmod>2026-12-18</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
     <loc>https://www.fiftydollarshop.com/product/mens-leather-wallet-and-belt-gift-set-with-sunglasses-in-a-gift-box</loc>
+    <lastmod>2026-12-18</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
     <loc>https://www.fiftydollarshop.com/product/mens-electric-hair-clipper</loc>
+    <lastmod>2026-12-18</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
     <loc>https://www.fiftydollarshop.com/product/luxury-high-grammage-imitation-rabbit-fur-plush-blanket-soft-warm-throw-for-sofa-bed-office-home-use</loc>
+    <lastmod>2026-12-18</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
     <loc>https://www.fiftydollarshop.com/product/laikou-japanese-sakura-hydrating-skincare-set-5-piece-gift-box</loc>
+    <lastmod>2026-12-18</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
     <loc>https://www.fiftydollarshop.com/product/flower-tea-gift-box-health-preserving-tea-gift-box-set</loc>
+    <lastmod>2026-12-18</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
     <loc>https://www.fiftydollarshop.com/product/herbal-tea-gift-set-with-canned-packaging</loc>
+    <lastmod>2026-12-18</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
     <loc>https://www.fiftydollarshop.com/product/10-piece-portable-hand-brewed-coffee-set-with-manual-grinder-gooseneck-kettle-and-dripper-gift-box-for-home-office</loc>
+    <lastmod>2026-12-18</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
     <loc>https://www.fiftydollarshop.com/product/2027-daily-planner-notebook-with-gold-stamping</loc>
+    <lastmod>2026-12-18</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
     <loc>https://www.fiftydollarshop.com/product/gold-disposable-plastic-dinner-plates</loc>
+    <lastmod>2026-12-18</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
     <loc>https://www.fiftydollarshop.com/product/soft-faux-fur-bubble-fleece-throw-blanket-with-ink-painting-pattern-for-bedroom-and-sofa</loc>
+    <lastmod>2026-12-18</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
     <loc>https://www.fiftydollarshop.com/product/christmas-tree-snowflake-candy-sweater</loc>
+    <lastmod>2026-12-18</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
     <loc>https://www.fiftydollarshop.com/product/portable-christmas-led-lantern</loc>
+    <lastmod>2026-12-18</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
     <loc>https://www.fiftydollarshop.com/product/handmade-chunky-chenille-knit-blanket-soft-cozy-throw-for-sofa-bed-living-room-decoration</loc>
+    <lastmod>2026-12-18</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
     <loc>https://www.fiftydollarshop.com/product/luxury-home-decor-pillow-covers</loc>
+    <lastmod>2026-12-18</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
     <loc>https://www.fiftydollarshop.com/product/glass-christmas-ornaments</loc>
+    <lastmod>2026-12-18</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
     <loc>https://www.fiftydollarshop.com/product/amazon-personalized-creative-new-nativity-advent-calendar-nativity-calendar-christmas-blind-box</loc>
+    <lastmod>2026-12-18</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
     <loc>https://www.fiftydollarshop.com/product/wooden-folding-house-christmas-advent-calendar-with-24-drawers-and-led-lights</loc>
+    <lastmod>2026-12-18</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
     <loc>https://www.fiftydollarshop.com/product/christmas-coat-santa-suit-christmas-clothes</loc>
+    <lastmod>2026-12-18</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
     <loc>https://www.fiftydollarshop.com/product/christmas-snowflake-projector-light-with-replaceable-film-patterns</loc>
+    <lastmod>2026-12-18</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
     <loc>https://www.fiftydollarshop.com/product/red-knitted-alphabet-christmas-socks-personalized-letter-holiday-stockings-decorations</loc>
+    <lastmod>2026-12-18</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
     <loc>https://www.fiftydollarshop.com/product/family-matching-christmas-pajamas-set-soft-cotton-leisure-home-wear</loc>
+    <lastmod>2026-12-18</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
     <loc>https://www.fiftydollarshop.com/product/embossed-ceramic-dinnerware-set-16-pieces</loc>
+    <lastmod>2026-12-18</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
     <loc>https://www.fiftydollarshop.com/product/9-foot-lighted-norfolk-pine-garland-artificial-realistic-touch-christmas-decorations-for-mantel-wall-tabletop-indoor-outdoor</loc>
+    <lastmod>2026-12-18</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
     <loc>https://www.fiftydollarshop.com/product/led-electronic-candle-lights-with-remote-control-battery-operated-flickering-flameless-candles-for-wedding-christmas-party-home-decor</loc>
+    <lastmod>2026-12-18</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
     <loc>https://www.fiftydollarshop.com/product/flocked-christmas-tree-village-set-with-led-lights</loc>
+    <lastmod>2026-12-18</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
     <loc>https://www.fiftydollarshop.com/product/christmas-village-snowscape-town-decorative-items</loc>
+    <lastmod>2026-12-18</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.8</priority>
   </url>

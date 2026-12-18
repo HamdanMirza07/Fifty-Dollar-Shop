@@ -9,6 +9,7 @@ export interface BlogPost {
   category: string;
   author: string;
   publishedAt: string;
+  updatedAt?: string;
   readTime: string;
   coverImage: string;
   imageAlt: string;

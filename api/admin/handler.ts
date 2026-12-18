@@ -11,8 +11,11 @@ import {
   verifyAuthToken,
 } from '../../lib/security.ts';
 import {
+  addServerBlog,
+  addServerBlogsBulk,
   addServerCatalogCategory,
   addServerCatalogProduct,
+  deleteServerBlog,
   deleteServerCatalogCategory,
   deleteServerCatalogProduct,
   deleteServerOrder,
@@ -20,7 +23,9 @@ import {
   getServerOrders,
   getServerStoreSettings,
   markAdminOrdersSeen,
+  resetServerBlogs,
   resetServerCatalogOverrides,
+  updateServerBlog,
   updateServerCatalogCategory,
   updateServerCatalogProduct,
   updateServerOrderStatus,
@@ -265,6 +270,51 @@ export default async function handler(req: ServerlessReq, res: ServerlessRes) {
     const overrides = resetServerCatalogOverrides();
     res.status(200).json({ ok: true, overrides });
     return;
+  }
+
+  if (route === 'blogs' && method === 'POST') {
+    const result = addServerBlog(req.body);
+    if (!result.ok) {
+      res.status(400).json({ ok: false, error: result.error });
+      return;
+    }
+    res.status(201).json({ ok: true, blog: result.blog, blogs: result.blogs });
+    return;
+  }
+
+  if (route === 'blogs/bulk' && method === 'POST') {
+    const mode = body.mode === 'replace' ? 'replace' : 'append';
+    const result = addServerBlogsBulk(body.blogs, mode);
+    if (!result.ok) {
+      res.status(400).json({ ok: false, error: result.error });
+      return;
+    }
+    res.status(200).json({ ok: true, blogs: result.blogs, addedCount: result.addedCount });
+    return;
+  }
+
+  if (route === 'blogs/reset' && method === 'POST') {
+    const blogs = resetServerBlogs();
+    res.status(200).json({ ok: true, blogs });
+    return;
+  }
+
+  if (segments[0] === 'blogs' && segments[1]) {
+    const id = decodeURIComponent(segments[1]);
+    if (method === 'PUT') {
+      const result = updateServerBlog(id, req.body);
+      if (!result.ok) {
+        res.status(400).json({ ok: false, error: result.error });
+        return;
+      }
+      res.status(200).json({ ok: true, blog: result.blog, blogs: result.blogs });
+      return;
+    }
+    if (method === 'DELETE') {
+      const result = deleteServerBlog(id);
+      res.status(200).json({ ok: true, blogs: result.blogs });
+      return;
+    }
   }
 
   if (route === 'settings') {

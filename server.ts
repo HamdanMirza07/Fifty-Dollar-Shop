@@ -20,17 +20,23 @@ import {
   verifyAuthToken,
 } from './lib/security.ts';
 import {
+  addServerBlog,
+  addServerBlogsBulk,
   addServerCatalogCategory,
   addServerCatalogProduct,
+  deleteServerBlog,
   deleteServerCatalogCategory,
   deleteServerCatalogProduct,
   deleteServerOrder,
   getAdminOrdersSeenAt,
   getOrdersForCustomerEmail,
+  getServerBlogs,
   getServerOrders,
   getServerStoreSettings,
   markAdminOrdersSeen,
+  resetServerBlogs,
   resetServerCatalogOverrides,
+  updateServerBlog,
   updateServerCatalogCategory,
   updateServerCatalogProduct,
   updateServerOrderStatus,
@@ -48,6 +54,7 @@ import {
   verifyMetaCatalogConnection,
 } from './lib/metaCatalog.ts';
 import { buildSitemapXml } from './lib/sitemap.ts';
+import { renderSeoHtml } from './lib/ssrSeo.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -193,6 +200,12 @@ async function startServer() {
         error: 'Unable to build Meta product feed right now.',
       });
     }
+  });
+
+  // Public published blogs feed (auto-synced with sitemap.xml and SSR HTML)
+  app.get('/api/blogs', (_req: Request, res: Response) => {
+    res.setHeader('Cache-Control', 'public, max-age=60, s-maxage=300, stale-while-revalidate=600');
+    res.json({ ok: true, blogs: getServerBlogs() });
   });
 
   // Dynamic XML Sitemap with absolute https://www.fiftydollarshop.com URLs
@@ -565,6 +578,52 @@ async function startServer() {
     res.json({ ok: true, overrides });
   });
 
+  // Protected Admin Blog CMS CRUD (persisted so sitemap.xml & SSR stay in sync)
+  app.post('/api/admin/blogs', requireAdmin, (req: Request, res: Response) => {
+    const result = addServerBlog(req.body);
+    res.setHeader('Cache-Control', 'no-store');
+    if (!result.ok) {
+      res.status(400).json({ ok: false, error: result.error });
+      return;
+    }
+    res.status(201).json({ ok: true, blog: result.blog, blogs: result.blogs });
+  });
+
+  app.post('/api/admin/blogs/bulk', requireAdmin, (req: Request, res: Response) => {
+    const mode = req.body?.mode === 'replace' ? 'replace' : 'append';
+    const result = addServerBlogsBulk(req.body?.blogs, mode);
+    res.setHeader('Cache-Control', 'no-store');
+    if (!result.ok) {
+      res.status(400).json({ ok: false, error: result.error });
+      return;
+    }
+    res.status(200).json({ ok: true, blogs: result.blogs, addedCount: result.addedCount });
+  });
+
+  app.post('/api/admin/blogs/reset', requireAdmin, (_req: Request, res: Response) => {
+    const blogs = resetServerBlogs();
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ ok: true, blogs });
+  });
+
+  app.put('/api/admin/blogs/:id', requireAdmin, (req: Request, res: Response) => {
+    const id = decodeURIComponent(req.params.id ?? '');
+    const result = updateServerBlog(id, req.body);
+    res.setHeader('Cache-Control', 'no-store');
+    if (!result.ok) {
+      res.status(400).json({ ok: false, error: result.error });
+      return;
+    }
+    res.json({ ok: true, blog: result.blog, blogs: result.blogs });
+  });
+
+  app.delete('/api/admin/blogs/:id', requireAdmin, (req: Request, res: Response) => {
+    const id = decodeURIComponent(req.params.id ?? '');
+    const result = deleteServerBlog(id);
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ ok: true, blogs: result.blogs });
+  });
+
   app.get('/api/admin/settings', requireAdmin, (_req: Request, res: Response) => {
     res.setHeader('Cache-Control', 'no-store');
     res.json({ ok: true, settings: getServerStoreSettings() });
@@ -619,24 +678,87 @@ async function startServer() {
     process.env.NODE_ENV === 'production' ||
     (!isDevFlag && fs.existsSync(distIndex));
 
+  const isHtmlPageRequest = (req: Request): boolean => {
+    if (req.method !== 'GET' && req.method !== 'HEAD') return false;
+    const p = req.path;
+    if (
+      p.startsWith('/api/') ||
+      p.startsWith('/@') ||
+      p.startsWith('/src/') ||
+      p.startsWith('/node_modules/') ||
+      p.startsWith('/assets/') ||
+      p === '/sitemap.xml' ||
+      p === '/robots.txt'
+    ) {
+      return false;
+    }
+    if (/\.[a-z0-9]{1,8}$/i.test(p)) {
+      return false;
+    }
+    const accept = String(req.headers.accept ?? '');
+    return accept.includes('text/html') || accept.includes('*/*') || accept === '';
+  };
+
   if (!useProductionAssets) {
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
       server: { middlewareMode: true },
-      appType: 'spa',
+      appType: 'custom',
     });
     app.use(vite.middlewares);
+
+    const devIndexPath = path.resolve(__dirname, 'index.html');
+    app.get('*', async (req: Request, res: Response, next: NextFunction) => {
+      if (!isHtmlPageRequest(req)) {
+        next();
+        return;
+      }
+      try {
+        const rawTemplate = fs.readFileSync(devIndexPath, 'utf8');
+        const transformed = await vite.transformIndexHtml(req.originalUrl, rawTemplate);
+        const result = await renderSeoHtml(transformed, req.path);
+        if (result.redirectTo) {
+          res.redirect(301, result.redirectTo);
+          return;
+        }
+        res
+          .status(result.status)
+          .set('Content-Type', 'text/html; charset=utf-8')
+          .set('Cache-Control', result.status === 404 ? 'no-store' : 'no-cache')
+          .send(result.html);
+      } catch (err) {
+        vite.ssrFixStacktrace(err as Error);
+        next(err);
+      }
+    });
   } else {
-    app.use(express.static(distDir));
-    app.get('*', (req: Request, res: Response) => {
+    app.use(express.static(distDir, { index: false }));
+    app.get('*', async (req: Request, res: Response) => {
       if (req.path.startsWith('/api/')) {
         res.status(404).json({ ok: false, error: 'API route not found' });
         return;
       }
-      if (fs.existsSync(distIndex)) {
-        res.sendFile(distIndex);
-      } else {
+      if (!fs.existsSync(distIndex)) {
         res.status(404).send('Build output not found.');
+        return;
+      }
+      try {
+        const template = fs.readFileSync(distIndex, 'utf8');
+        const result = await renderSeoHtml(template, req.path);
+        if (result.redirectTo) {
+          res.redirect(301, result.redirectTo);
+          return;
+        }
+        res
+          .status(result.status)
+          .set('Content-Type', 'text/html; charset=utf-8')
+          .set(
+            'Cache-Control',
+            result.status === 404 ? 'no-store' : 'public, max-age=60, stale-while-revalidate=300'
+          )
+          .send(result.html);
+      } catch {
+        res.status(500).send('Unable to render page right now.');
       }
     });
   }

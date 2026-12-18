@@ -4,39 +4,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { ArrowRight, ChevronDown, ChevronRight, Mail } from 'lucide-react';
 import { SeoHead } from '../components/SeoHead';
 import { PageTransition, STUDIO_EASE } from '../components/MotionPrimitives';
-
-const FAQ_ITEMS = [
-  {
-    id: 'why-50',
-    question: 'Why is everything $50?',
-    answer:
-      'Because one honest price beats twenty confusing ones. We pick products that are genuinely worth $50, so you never pay for fake discounts or inflated markups.',
-  },
-  {
-    id: 'shipping',
-    question: 'How much is shipping?',
-    answer:
-      'Shipping is 100% free anywhere in the USA on every order — whether you order one item or more.',
-  },
-  {
-    id: 'delivery',
-    question: 'How long does delivery take?',
-    answer:
-      'Orders arrive within 5–8 business days across the USA (0–1 business days handling and 5–7 business days transit).',
-  },
-  {
-    id: 'returns',
-    question: 'Can I return an item?',
-    answer:
-      'Yes — 30 days from delivery, in original condition, for a refund. Email support@fiftydollarshop.com to start a return.',
-  },
-  {
-    id: 'exchange',
-    question: 'Is this a good gift for a $50-limit exchange?',
-    answer:
-      'Yes. Every product is exactly $50, which fits white elephant and Secret Santa limits without going over.',
-  },
-];
+import { FAQ_ITEMS } from '../data/faqs';
 
 export function FaqPage() {
   const [openId, setOpenId] = useState<string>(FAQ_ITEMS[0].id);
@@ -81,11 +49,13 @@ export function FaqPage() {
     <PageTransition>
       <SeoHead
         title="FAQ | $50 Flat Pricing, Shipping & Returns – Fifty Dollar Shop"
-        description="Answers about Fifty Dollar Shop: why everything is $50 flat, free shipping on all USA orders, 5–8 business day delivery (0–1 handling, 5–7 transit) and 30-day returns."
+        description="Answers about Fifty Dollar Shop: $50 flat pricing, free shipping on all USA orders, 5–8 business day delivery (0–1 handling, 5–7 transit), order tracking, Stripe payment methods, and 30-day returns."
         keywords={[
           'Fifty Dollar Shop FAQ',
           '$50 flat pricing',
           'free US shipping',
+          'order tracking',
+          'payment methods',
           '30-day returns',
         ]}
         canonicalPath="/faq"
@@ -114,7 +84,7 @@ export function FaqPage() {
             Frequently Asked Questions
           </h1>
           <p className="mx-auto mt-3 max-w-2xl text-sm leading-relaxed text-blue-100/90 sm:text-base">
-            Clear answers about $50 flat pricing, free US shipping, delivery timelines, and 30-day returns.
+            Clear answers about $50 flat pricing, free US shipping, delivery timelines, order tracking, payments, and 30-day returns.
           </p>
         </div>
       </section>
