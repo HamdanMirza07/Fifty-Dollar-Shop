@@ -105,6 +105,11 @@ async function readImageAsCompactDataUrl(file: File): Promise<string> {
     reader.onerror = () => reject(new Error(`Failed to read ${file.name}`));
     reader.onload = () => {
       const rawUrl = String(reader.result ?? '');
+      const isPng = file.type === 'image/png' || /^data:image\/png;/i.test(rawUrl);
+      if (rawUrl.length > 0 && rawUrl.length <= 850_000 && /^data:image\/(png|jpeg|jpg|webp|gif);/i.test(rawUrl)) {
+        resolve(rawUrl);
+        return;
+      }
       const img = new Image();
       img.onerror = () => resolve(rawUrl);
       img.onload = () => {
@@ -122,6 +127,13 @@ async function readImageAsCompactDataUrl(file: File): Promise<string> {
         }
         ctx.drawImage(img, 0, 0, w, h);
         try {
+          if (isPng) {
+            const pngCandidate = canvas.toDataURL('image/png');
+            if (pngCandidate.length <= 850_000) {
+              resolve(pngCandidate);
+              return;
+            }
+          }
           resolve(canvas.toDataURL('image/jpeg', 0.78));
         } catch {
           resolve(rawUrl);

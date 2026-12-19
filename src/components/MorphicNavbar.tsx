@@ -185,10 +185,10 @@ const KEY_MOVES: Record<string, (i: number, n: number) => number> = {
   End: (_, n) => n - 1,
 };
 
-// Matched to Fifty Dollar Shop's deep royal navy & warm gold brand palette
-const SURFACE = 'bg-[#021C52]';
+// Clean white navigation surface with crisp Fifty Dollar Shop navy & royal blue ink
+const SURFACE = 'bg-white';
 const FOCUS_RING =
-  'outline-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FFC20E] focus-visible:ring-inset';
+  'outline-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0047B3] focus-visible:ring-inset';
 
 function ChevronIcon({ rotated = false, small = false }: { rotated?: boolean; small?: boolean }) {
   return (
@@ -284,7 +284,7 @@ function Segment({
       <span
         aria-hidden="true"
         className={cn(
-          'pointer-events-none absolute bottom-1.5 left-1/2 h-0.5 w-3.5 -translate-x-1/2 rounded-full bg-[#FFC20E] transition-transform duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none',
+          'pointer-events-none absolute bottom-1.5 left-1/2 h-0.5 w-3.5 -translate-x-1/2 rounded-full bg-[#0047B3] transition-transform duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none',
           highlighted ? 'scale-x-100' : 'scale-x-0'
         )}
       />
@@ -296,8 +296,8 @@ function Segment({
     SURFACE,
     FOCUS_RING,
     highlighted || item.dropdownOpen
-      ? 'text-white'
-      : 'text-blue-100/75 hover:text-white'
+      ? 'text-[#021B4D] font-bold'
+      : 'text-slate-600 hover:text-[#021B4D]'
   );
 
   return (
@@ -684,7 +684,7 @@ export function MorphicNavbar({
       className={cn('flex justify-center', className)}
     >
       <div
-        className="relative flex touch-pan-y select-none items-center"
+        className="relative flex touch-pan-y select-none items-center drop-shadow-[0_6px_18px_rgba(2,27,77,0.18)]"
         onBlur={onRowBlur}
         onClickCapture={onClickCapture}
         onKeyDown={onKeyDown}
@@ -721,7 +721,7 @@ export function MorphicNavbar({
             aria-hidden={!folded}
             aria-label="Show all navigation links"
             className={cn(
-              'absolute top-0 left-0 flex size-9 items-center justify-center rounded-xl text-blue-100/80 transition-colors duration-150 hover:text-white',
+              'absolute top-0 left-0 flex size-9 items-center justify-center rounded-xl text-slate-600 transition-colors duration-150 hover:text-[#021B4D]',
               SURFACE,
               FOCUS_RING,
               folded ? 'z-30' : 'pointer-events-none z-0'

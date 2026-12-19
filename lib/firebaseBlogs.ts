@@ -132,7 +132,9 @@ export async function getPublishedBlogsAsync(options?: {
 
   const endpoint = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(
     FIREBASE_CONFIG.projectId
-  )}/databases/${encodeURIComponent(FIRESTORE_DATABASE_ID)}/documents:runQuery`;
+  )}/databases/${encodeURIComponent(FIRESTORE_DATABASE_ID)}/documents:runQuery?key=${encodeURIComponent(
+    FIREBASE_CONFIG.apiKey
+  )}`;
 
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 3500);
@@ -187,16 +189,20 @@ export async function getPublishedBlogsAsync(options?: {
   }
 }
 
+export type BlogImageFetchResult =
+  | { ok: true; contentType: string; buffer: Buffer }
+  | { ok: false; reason: 'invalid_id' | 'permission_denied' | 'not_found' | 'invalid_payload' | 'upstream_error' };
+
 /**
- * Serves a hosted blog cover or infographic image stored in Firestore `blog_images/{imageId}`.
- * Returns binary buffer + validated MIME type for `GET /api/blogs?image={imageId}`.
+ * Fetches a hosted blog cover or infographic image stored in Firestore `blog_images/{imageId}`.
+ * Distinguishes public rule denial (`permission_denied`) vs missing document (`not_found`).
  */
-export async function getBlogImageBinaryAsync(
+export async function getBlogImageFetchResult(
   rawImageId: string
-): Promise<{ contentType: string; buffer: Buffer } | null> {
+): Promise<BlogImageFetchResult> {
   const imageId = rawImageId.trim();
   if (!VALID_IMAGE_ID_RE.test(imageId)) {
-    return null;
+    return { ok: false, reason: 'invalid_id' };
   }
 
   const endpoint = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(
@@ -205,28 +211,71 @@ export async function getBlogImageBinaryAsync(
     FIRESTORE_DATABASE_ID
   )}/documents/${encodeURIComponent(FIRESTORE_BLOG_IMAGES_COLLECTION)}/${encodeURIComponent(
     imageId
-  )}`;
+  )}?key=${encodeURIComponent(FIREBASE_CONFIG.apiKey)}`;
 
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 5000);
 
   try {
     const res = await fetch(endpoint, { signal: controller.signal });
-    if (!res.ok) return null;
+    if (!res.ok) {
+      if (res.status === 403) {
+        return { ok: false, reason: 'permission_denied' };
+      }
+      if (res.status === 404) {
+        return { ok: false, reason: 'not_found' };
+      }
+      return { ok: false, reason: 'upstream_error' };
+    }
     const doc = (await res.json()) as FirestoreDocPayload;
-    if (!doc?.fields) return null;
-    const contentType = readString(doc.fields, 'contentType').trim().toLowerCase();
-    const dataBase64 = readString(doc.fields, 'dataBase64').trim();
-    if (!ALLOWED_IMAGE_MIMES.has(contentType) || !dataBase64) {
-      return null;
+    if (!doc?.fields) {
+      return { ok: false, reason: 'not_found' };
+    }
+    let contentType = readString(doc.fields, 'contentType').trim().toLowerCase();
+    if (contentType === 'image/jpg') {
+      contentType = 'image/jpeg';
+    }
+    let rawBase64 = readString(doc.fields, 'dataBase64').trim();
+    const dataPrefixMatch = /^data:(image\/[a-z0-9.+-]+);base64,/i.exec(rawBase64);
+    if (dataPrefixMatch) {
+      if (!contentType) {
+        contentType = dataPrefixMatch[1].toLowerCase() === 'image/jpg' ? 'image/jpeg' : dataPrefixMatch[1].toLowerCase();
+      }
+      rawBase64 = rawBase64.slice(dataPrefixMatch[0].length);
+    }
+    const cleanedBase64 = rawBase64.replace(/\s+/g, '');
+    if (!ALLOWED_IMAGE_MIMES.has(contentType) || !cleanedBase64) {
+      return { ok: false, reason: 'invalid_payload' };
+    }
+    const buffer = Buffer.from(cleanedBase64, 'base64');
+    if (buffer.length === 0) {
+      return { ok: false, reason: 'invalid_payload' };
     }
     return {
+      ok: true,
       contentType,
-      buffer: Buffer.from(dataBase64, 'base64'),
+      buffer,
     };
   } catch {
-    return null;
+    return { ok: false, reason: 'upstream_error' };
   } finally {
     clearTimeout(timeout);
   }
+}
+
+/**
+ * Serves a hosted blog cover or infographic image stored in Firestore `blog_images/{imageId}`.
+ * Returns binary buffer + validated MIME type for `GET /api/blogs?image={imageId}`.
+ */
+export async function getBlogImageBinaryAsync(
+  rawImageId: string
+): Promise<{ contentType: string; buffer: Buffer } | null> {
+  const result = await getBlogImageFetchResult(rawImageId);
+  if (!result.ok) {
+    return null;
+  }
+  return {
+    contentType: result.contentType,
+    buffer: result.buffer,
+  };
 }

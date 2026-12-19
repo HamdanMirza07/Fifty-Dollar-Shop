@@ -1832,6 +1832,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             );
           })
           .catch((err) => {
+            setFirebaseSyncMessage('');
             const msg = err instanceof Error ? err.message : 'Failed to sync bulk blogs to Firebase.';
             setFirebaseSyncError(msg);
           });

@@ -41,7 +41,7 @@ import {
   updateServerOrderStatus,
   updateServerStoreSettings,
 } from './lib/storeState.ts';
-import { getBlogImageBinaryAsync, getPublishedBlogsAsync } from './lib/firebaseBlogs.ts';
+import { getBlogImageFetchResult, getPublishedBlogsAsync } from './lib/firebaseBlogs.ts';
 import { verifyFirebaseAdminIdToken } from './lib/firebaseAuthVerify.ts';
 import { fetchUmamiAdminSummary, normalizeAnalyticsRange } from './lib/umamiAnalytics.ts';
 import {
@@ -214,21 +214,32 @@ async function startServer() {
   // Public published blogs feed (auto-synced with sitemap.xml and SSR HTML)
   app.get('/api/blogs', async (req: Request, res: Response) => {
     const rawImage = req.query.image;
-    const imageId = typeof rawImage === 'string' ? rawImage.trim() : '';
+    const imageId = (Array.isArray(rawImage) ? String(rawImage[0] ?? '') : typeof rawImage === 'string' ? rawImage : '').trim();
     if (imageId) {
-      const img = await getBlogImageBinaryAsync(imageId);
-      if (!img) {
-        res.status(404).json({ ok: false, error: 'Image not found.' });
+      const result = await getBlogImageFetchResult(imageId);
+      if (!result.ok) {
+        res.setHeader('Cache-Control', 'no-store');
+        const status = result.reason === 'permission_denied' ? 403 : 404;
+        const message =
+          result.reason === 'permission_denied'
+            ? 'Blog image read denied by Firestore rules (publish allow get on blog_images/{imageId}).'
+            : 'Image not found.';
+        res.status(status).json({ ok: false, reason: result.reason, error: message });
         return;
       }
-      res.setHeader('Content-Type', img.contentType);
+      res.setHeader('Content-Type', result.contentType);
+      res.setHeader('Content-Length', String(result.buffer.length));
       res.setHeader('X-Content-Type-Options', 'nosniff');
       res.setHeader('Cache-Control', 'public, max-age=86400, s-maxage=604800, stale-while-revalidate=86400');
-      res.status(200).send(img.buffer);
+      res.status(200).send(result.buffer);
       return;
     }
-    const { blogs, source } = await getPublishedBlogsAsync();
-    res.setHeader('Cache-Control', 'public, max-age=30, s-maxage=60, stale-while-revalidate=300');
+    const bypassCache = req.query.refresh === '1';
+    const { blogs, source } = await getPublishedBlogsAsync({ bypassCache });
+    res.setHeader(
+      'Cache-Control',
+      bypassCache ? 'no-store' : 'public, max-age=30, s-maxage=60, stale-while-revalidate=300'
+    );
     res.json({ ok: true, blogs, source });
   });
 

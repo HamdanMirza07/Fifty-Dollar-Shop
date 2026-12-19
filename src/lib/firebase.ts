@@ -199,32 +199,37 @@ async function compressDataUrlIfNeeded(dataUrl: string): Promise<string> {
   if (typeof window === 'undefined' || dataUrl.length <= MAX_IMAGE_BASE64_LEN) {
     return dataUrl;
   }
+  const isPng = /^data:image\/png;/i.test(dataUrl);
   return new Promise((resolve) => {
     const img = new Image();
     img.onerror = () => resolve(dataUrl);
     img.onload = () => {
+      const mimes = isPng ? (['image/png', 'image/jpeg'] as const) : (['image/jpeg'] as const);
       const steps = [
         { maxW: 1100, q: 0.78 },
         { maxW: 960, q: 0.7 },
         { maxW: 800, q: 0.62 },
         { maxW: 680, q: 0.55 },
       ];
-      for (const step of steps) {
-        const scale = img.width > step.maxW ? step.maxW / img.width : 1;
-        const canvas = document.createElement('canvas');
-        canvas.width = Math.max(1, Math.round(img.width * scale));
-        canvas.height = Math.max(1, Math.round(img.height * scale));
-        const ctx = canvas.getContext('2d');
-        if (!ctx) break;
-        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-        try {
-          const candidate = canvas.toDataURL('image/jpeg', step.q);
-          if (candidate.length <= MAX_IMAGE_BASE64_LEN) {
-            resolve(candidate);
-            return;
+      for (const mime of mimes) {
+        for (const step of steps) {
+          const scale = img.width > step.maxW ? step.maxW / img.width : 1;
+          const canvas = document.createElement('canvas');
+          canvas.width = Math.max(1, Math.round(img.width * scale));
+          canvas.height = Math.max(1, Math.round(img.height * scale));
+          const ctx = canvas.getContext('2d');
+          if (!ctx) break;
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          try {
+            const candidate =
+              mime === 'image/png' ? canvas.toDataURL('image/png') : canvas.toDataURL('image/jpeg', step.q);
+            if (candidate.length <= MAX_IMAGE_BASE64_LEN) {
+              resolve(candidate);
+              return;
+            }
+          } catch {
+            break;
           }
-        } catch {
-          break;
         }
       }
       resolve(dataUrl);
@@ -236,6 +241,35 @@ async function compressDataUrlIfNeeded(dataUrl: string): Promise<string> {
 function buildHostedImageUrl(imageId: string): string {
   const version = Date.now().toString(36);
   return `${PUBLIC_SITE_ORIGIN}/api/blogs?image=${encodeURIComponent(imageId)}&v=${version}`;
+}
+
+function extractHostedBlogImageId(url: string): string | null {
+  const trimmed = typeof url === 'string' ? url.trim() : '';
+  if (!trimmed) return null;
+  const match = /[?&]image=([a-zA-Z0-9_-]{1,128})(?:&|$)/.exec(trimmed);
+  return match ? match[1] : null;
+}
+
+async function checkPublicBlogImageAccess(
+  imageId: string
+): Promise<'ok' | 'permission_denied' | 'not_found' | 'network_error'> {
+  if (typeof fetch !== 'function') return 'ok';
+  const endpoint = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(
+    FIREBASE_CONFIG.projectId
+  )}/databases/${encodeURIComponent(
+    FIRESTORE_DATABASE_ID
+  )}/documents/${encodeURIComponent(FIRESTORE_BLOG_IMAGES_COLLECTION)}/${encodeURIComponent(
+    imageId
+  )}?key=${encodeURIComponent(FIREBASE_CONFIG.apiKey)}`;
+  try {
+    const res = await fetch(endpoint, { method: 'GET', cache: 'no-store' });
+    if (res.ok) return 'ok';
+    if (res.status === 403) return 'permission_denied';
+    if (res.status === 404) return 'not_found';
+    return 'network_error';
+  } catch {
+    return 'network_error';
+  }
 }
 
 /**
@@ -283,10 +317,18 @@ export async function uploadBlogImageToFirestore(
       authorUid: user.uid,
       updatedAt: serverTimestamp(),
     });
-    return buildHostedImageUrl(imageId);
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, docPath);
   }
+
+  const publicAccess = await checkPublicBlogImageAccess(imageId);
+  if (publicAccess === 'permission_denied') {
+    throw new Error(
+      `Uploaded blog_images/${imageId}, but public reads returned 403 PERMISSION_DENIED. Publish firestore.rules in Firebase Console (${FIREBASE_CONFIG.projectId}) with "allow get: if isValidId(imageId);" under match /blog_images/{imageId}.`
+    );
+  }
+
+  return buildHostedImageUrl(imageId);
 }
 
 async function resolveHostedContentImages(content: string, slug: string): Promise<string> {
@@ -523,6 +565,37 @@ export async function syncBlogsBulkToFirestore(blogs: BlogPost[]): Promise<{
     const saved = await saveBlogToFirestore(blog);
     savedBlogs.push(saved);
   }
+
+  // Verify public Firestore read access for hosted `/api/blogs?image={id}` documents
+  const imageIds = new Set<string>();
+  for (const post of savedBlogs) {
+    const coverId = extractHostedBlogImageId(post.coverImage);
+    if (coverId) imageIds.add(coverId);
+    if (post.infographicImage) {
+      const infoId = extractHostedBlogImageId(post.infographicImage);
+      if (infoId) imageIds.add(infoId);
+    }
+  }
+
+  const missingIds: string[] = [];
+  for (const imgId of imageIds) {
+    const status = await checkPublicBlogImageAccess(imgId);
+    if (status === 'permission_denied') {
+      throw new Error(
+        `Blogs saved, but public reads on blog_images/${imgId} returned 403 PERMISSION_DENIED. Publish firestore.rules in Firebase Console (${FIREBASE_CONFIG.projectId}) with "allow get: if isValidId(imageId);" under match /blog_images/{imageId}.`
+      );
+    }
+    if (status === 'not_found') {
+      missingIds.push(imgId);
+    }
+  }
+
+  if (missingIds.length > 0) {
+    throw new Error(
+      `Blogs saved, but ${missingIds.length} blog image document(s) were not found in Firestore blog_images (${missingIds.slice(0, 3).join(', ')}). Re-upload those image files in Admin and sync again.`
+    );
+  }
+
   return { syncedCount: savedBlogs.length, savedBlogs };
 }
 
