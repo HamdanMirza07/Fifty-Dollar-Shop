@@ -206,11 +206,11 @@ export function BlogDetailPage() {
                 <h2 className="font-display text-xs font-bold uppercase tracking-[0.14em] text-slate-900">
                   About Studio
                 </h2>
-                <div className="mt-4 overflow-hidden bg-[#F5F6F8]">
+                <div className="mt-4 overflow-hidden bg-[#F5F6F8] p-4">
                   <img
                     src="/assets/aistudio/image_631217a8.webp"
                     alt="Fifty Dollar Shop Studio"
-                    className="aspect-[4/3] w-full object-contain p-4 mix-blend-multiply"
+                    className="aspect-[512/458] w-full object-cover mix-blend-multiply"
                   />
                 </div>
                 <p className="mt-3 text-[11px] font-mono uppercase leading-relaxed tracking-wider text-slate-500">
@@ -260,16 +260,14 @@ export function BlogDetailPage() {
             <div className="order-1 lg:order-2 lg:col-span-6">
               {/* Hero Cover Photo */}
               <div className="overflow-hidden bg-[#F5F6F8]">
-                <div className="aspect-[16/10] w-full">
-                  <ProductImage
-                    src={post.coverImage}
-                    alt={post.imageAlt || post.title}
-                    title={post.title}
-                    fallbackVariant="editorial"
-                    priority
-                    className="h-full w-full object-cover"
-                  />
-                </div>
+                <ProductImage
+                  src={post.coverImage}
+                  alt={post.imageAlt || post.title}
+                  title={post.title}
+                  fallbackVariant="editorial"
+                  priority
+                  className="h-auto w-full object-cover"
+                />
               </div>
 
               {/* Stylized Excerpt Blockquote (Matching Editorial Pull-Quote) */}
@@ -309,7 +307,7 @@ export function BlogDetailPage() {
                               src={src}
                               alt={alt}
                               loading="lazy"
-                              className="h-auto w-full object-contain"
+                              className="h-auto w-full object-cover"
                             />
                             {alt && alt !== post.title && (
                               <figcaption className="border-t border-slate-200/70 px-4 py-2 text-center text-xs text-slate-500">
@@ -357,7 +355,7 @@ export function BlogDetailPage() {
                                 src={post.infographicImage}
                                 alt={post.infographicAlt || `${post.title} infographic`}
                                 loading="lazy"
-                                className="h-auto w-full object-contain"
+                                className="h-auto w-full object-cover"
                               />
                               {post.infographicAlt && (
                                 <figcaption className="border-t border-slate-200/70 px-4 py-2 text-center text-xs text-slate-500">
@@ -513,7 +511,7 @@ export function BlogDetailPage() {
                     to={`/product/${item.slug}`}
                     className="group flex flex-col overflow-hidden rounded-xl border border-slate-200/90 bg-white transition-all hover:-translate-y-0.5 hover:border-[#0047B3]/40 hover:shadow-md"
                   >
-                    <div className="aspect-[4/3] w-full overflow-hidden bg-slate-100">
+                    <div className="aspect-square w-full overflow-hidden bg-slate-100">
                       <ProductImage
                         src={item.image}
                         alt={item.imageAlt}
@@ -576,7 +574,7 @@ export function BlogDetailPage() {
                   className="group overflow-hidden rounded-xl border border-slate-200/90 bg-white transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md"
                 >
                   <Link to={`/blogs/${rel.slug}`} className="block">
-                    <div className="aspect-[4/3] w-full overflow-hidden bg-[#F5F6F8]">
+                    <div className="aspect-[1200/630] w-full overflow-hidden bg-[#F5F6F8]">
                       <ProductImage
                         src={rel.coverImage}
                         alt={rel.imageAlt || rel.title}

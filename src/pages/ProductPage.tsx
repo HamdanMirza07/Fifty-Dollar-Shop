@@ -298,7 +298,7 @@ export function ProductPage() {
                             type="button"
                             onClick={() => setSelectedImageIdx(idx)}
                             aria-label={`View product image ${idx + 1}`}
-                            className={`h-20 w-16 shrink-0 overflow-hidden rounded-xl bg-[#F5F6F8] transition-all sm:h-24 sm:w-full ${
+                            className={`aspect-square w-16 shrink-0 overflow-hidden rounded-xl bg-[#F5F6F8] transition-all sm:w-full ${
                               active
                                 ? 'border-2 border-[#021B4D] shadow-xs'
                                 : 'border border-slate-200 opacity-80 hover:border-slate-400 hover:opacity-100'
@@ -328,7 +328,7 @@ export function ProductPage() {
 
                 {/* Main Large Photo Stage */}
                 <div className="relative flex-1 overflow-hidden rounded-2xl border border-slate-200/70 bg-[#F5F6F8]">
-                  <div className="aspect-[4/4.6] w-full sm:aspect-[4/4.7]">
+                  <div className="aspect-square w-full">
                     <AnimatePresence mode="wait">
                       <motion.div
                         key={`${product.id}-${selectedImageIdx}`}
@@ -650,7 +650,7 @@ export function ProductPage() {
               </div>
 
               <div className="lg:col-span-6">
-                <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-[#F5F6F8] aspect-[16/10]">
+                <div className="mx-auto aspect-square w-full max-w-[440px] overflow-hidden rounded-2xl border border-slate-200/80 bg-[#F5F6F8] lg:ml-auto">
                   <ProductImage
                     src={detailFeatureImage}
                     alt={`${product.name} craftsmanship close-up`}
@@ -736,7 +736,7 @@ export function ProductPage() {
                     <article key={rel.id} className="group flex flex-col">
                       <Link
                         to={`/product/${rel.slug}`}
-                        className="relative aspect-[4/4.6] w-full overflow-hidden rounded-xl border border-slate-200/70 bg-[#F5F6F8]"
+                        className="relative aspect-square w-full overflow-hidden rounded-xl border border-slate-200/70 bg-[#F5F6F8]"
                       >
                         <ProductImage
                           src={rel.image}
@@ -795,7 +795,7 @@ export function ProductPage() {
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.94 }}
               transition={{ duration: 0.25, ease: STUDIO_EASE }}
-              className="relative z-10 w-full max-w-4xl overflow-hidden rounded-2xl bg-white shadow-2xl"
+              className="relative z-10 w-full max-w-xl overflow-hidden rounded-2xl bg-white shadow-2xl"
             >
               <button
                 type="button"
@@ -805,12 +805,12 @@ export function ProductPage() {
               >
                 <X className="h-5 w-5" />
               </button>
-              <div className="aspect-[4/3] w-full bg-slate-100">
+              <div className="aspect-square w-full bg-slate-100">
                 <ProductImage
                   src={activeStageImage}
                   alt={product.imageAlt || product.name}
                   title={product.name}
-                  className="h-full w-full object-contain"
+                  className="h-full w-full object-cover"
                 />
               </div>
               <div className="flex items-center justify-between border-t border-slate-200 px-6 py-4">

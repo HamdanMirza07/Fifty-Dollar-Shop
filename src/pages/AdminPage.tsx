@@ -1386,7 +1386,7 @@ export function AdminPage() {
                               >
                                 <div>
                                   <div className="flex items-start gap-3">
-                                    <div className="relative h-16 w-20 shrink-0 overflow-hidden rounded-xl bg-slate-100">
+                                    <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-xl bg-slate-100">
                                       <ProductImage src={p.image} alt={p.name} title={p.name} className="h-full w-full object-cover" />
                                       {isHeroSelected && (
                                         <span className="absolute top-1 left-1 rounded bg-[#0047B3] px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase text-[#FFC20E]">
@@ -1507,7 +1507,7 @@ export function AdminPage() {
                       className="flex flex-col justify-between overflow-hidden rounded-2xl border border-slate-200/90 bg-white p-5 shadow-xs"
                     >
                       <div>
-                        <div className="relative aspect-[16/9] overflow-hidden rounded-xl bg-slate-100">
+                        <div className="relative aspect-square overflow-hidden rounded-xl bg-slate-100">
                           <ProductImage src={c.image} alt={c.label} title={c.label} className="h-full w-full object-cover" />
                         </div>
                         <h3 className="mt-3 font-display text-base font-bold text-slate-950">
@@ -1819,7 +1819,7 @@ export function AdminPage() {
                                 {parsedCsvPreview.rows.map((item, idx) => (
                                   <tr key={idx}>
                                     <td className="px-3.5 py-2.5">
-                                      <div className="h-10 w-14 overflow-hidden rounded-md bg-slate-100">
+                                      <div className="aspect-[1200/630] w-20 overflow-hidden rounded-md bg-slate-100">
                                         <ProductImage
                                           src={item.blog.coverImage}
                                           alt={item.blog.title}
@@ -1891,7 +1891,7 @@ export function AdminPage() {
                         className="flex flex-col justify-between overflow-hidden rounded-2xl border border-slate-200/90 bg-white p-4 shadow-xs"
                       >
                         <div>
-                          <div className="relative aspect-[16/9] overflow-hidden rounded-xl bg-slate-100">
+                          <div className="relative aspect-[1200/630] overflow-hidden rounded-xl bg-slate-100">
                             <ProductImage
                               src={post.coverImage}
                               alt={post.title}
@@ -2649,7 +2649,7 @@ export function AdminPage() {
                                   className="flex items-center justify-between rounded-xl border border-emerald-200/80 bg-white p-2.5 shadow-2xs"
                                 >
                                   <div className="flex items-center gap-2.5">
-                                    <div className="h-9 w-11 shrink-0 overflow-hidden rounded-lg bg-slate-100">
+                                    <div className="h-10 w-10 shrink-0 overflow-hidden rounded-lg bg-slate-100">
                                       <ProductImage src={p.image} alt={p.name} title={p.name} className="h-full w-full object-cover" />
                                     </div>
                                     <div className="min-w-0">
@@ -2692,7 +2692,7 @@ export function AdminPage() {
                                   className="flex items-center justify-between rounded-xl border border-amber-200/80 bg-white p-2.5 shadow-2xs"
                                 >
                                   <div className="flex items-center gap-2.5">
-                                    <div className="h-9 w-11 shrink-0 overflow-hidden rounded-lg bg-slate-100">
+                                    <div className="h-10 w-10 shrink-0 overflow-hidden rounded-lg bg-slate-100">
                                       <ProductImage src={p.image} alt={p.name} title={p.name} className="h-full w-full object-cover" />
                                     </div>
                                     <div className="min-w-0">

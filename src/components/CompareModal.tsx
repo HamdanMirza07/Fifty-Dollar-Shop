@@ -118,7 +118,7 @@ export function CompareModal({ isOpen, onClose }: CompareModalProps) {
                         <Link
                           to={`/product/${product.slug}`}
                           onClick={onClose}
-                          className="aspect-[4/3] w-full overflow-hidden rounded-lg border border-slate-200 bg-white"
+                          className="aspect-square w-full overflow-hidden rounded-lg border border-slate-200 bg-white"
                         >
                           <ProductImage
                             src={product.image}

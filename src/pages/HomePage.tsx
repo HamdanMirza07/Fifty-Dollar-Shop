@@ -639,7 +639,7 @@ export function HomePage() {
         whileHover={{ y: -4 }}
         className="group flex flex-col overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-2xs transition-all duration-200 hover:border-[#0047B3]/40 hover:shadow-md"
       >
-        <div className="relative aspect-[4/3] w-full overflow-hidden bg-[#F1F4F9]">
+        <div className="relative aspect-square w-full overflow-hidden bg-[#F1F4F9]">
           <Link to={`/product/${item.slug}`} className="block h-full w-full">
             <ProductImage
               src={item.image}
@@ -982,7 +982,7 @@ export function HomePage() {
                         >
                           <Link
                             to={`/product/${product.slug}`}
-                            className="block aspect-[4/3] w-full overflow-hidden rounded-[24px] border-2 border-white/30 bg-white/10 shadow-[0_36px_80px_-16px_rgba(0,0,0,0.72)] ring-1 ring-white/20 lg:rounded-[28px]"
+                            className="mx-auto block aspect-square w-full max-w-[330px] overflow-hidden rounded-[24px] border-2 border-white/30 bg-white/10 shadow-[0_36px_80px_-16px_rgba(0,0,0,0.72)] ring-1 ring-white/20 sm:max-w-[370px] lg:max-w-[390px] lg:rounded-[28px]"
                           >
                             <ProductImage
                               src={product.image}
@@ -1091,7 +1091,7 @@ export function HomePage() {
                       aria-label={`Next product: ${nextProduct.name}`}
                       className="group mt-5 hidden items-center gap-3 rounded-2xl border border-white/15 bg-black/25 p-2.5 text-left backdrop-blur-md transition-all hover:border-white/35 hover:bg-black/35 lg:flex"
                     >
-                      <div className="h-14 w-18 shrink-0 overflow-hidden rounded-xl bg-white/10">
+                      <div className="h-14 w-14 shrink-0 overflow-hidden rounded-xl bg-white/10">
                         <ProductImage
                           src={nextProduct.image}
                           alt={nextProduct.name}
@@ -1218,7 +1218,7 @@ export function HomePage() {
                     className="group flex flex-col justify-between overflow-hidden rounded-2xl border border-slate-200/90 bg-white transition-all duration-200 hover:-translate-y-1 hover:border-[#0047B3]/45 hover:shadow-md"
                   >
                     {imgUrl && (
-                      <div className="aspect-[16/10] w-full overflow-hidden bg-[#F1F4F9]">
+                      <div className="aspect-square w-full overflow-hidden bg-[#F1F4F9]">
                         <ProductImage
                           src={imgUrl}
                           alt={occ.title}
@@ -1346,7 +1346,7 @@ export function HomePage() {
                                 key={cardKey}
                                 className="group flex w-[162px] shrink-0 flex-col overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-2xs transition-all duration-200 hover:-translate-y-1 hover:border-[#0047B3]/40 hover:shadow-md sm:w-[228px]"
                               >
-                                <div className="relative aspect-[4/3] w-full overflow-hidden bg-[#F1F4F9]">
+                                <div className="relative aspect-square w-full overflow-hidden bg-[#F1F4F9]">
                                   <Link
                                     to={`/product/${item.slug}`}
                                     tabIndex={dupIndex === 1 ? -1 : undefined}
@@ -1677,7 +1677,7 @@ export function HomePage() {
                           onClick={(e) => {
                             if (!isCenter) e.preventDefault();
                           }}
-                          className="block aspect-[4/3] w-full overflow-hidden rounded-xl bg-[#F6F3ED] sm:rounded-2xl"
+                          className="block aspect-square w-full overflow-hidden rounded-xl bg-[#F6F3ED] sm:rounded-2xl"
                         >
                           <ProductImage
                             src={item.image}
@@ -1872,7 +1872,7 @@ export function HomePage() {
                       key={item.id}
                       className="group flex flex-col justify-between overflow-hidden rounded-2xl border border-slate-200/85 bg-[#F8FAFD] p-2.5 transition-all duration-200 hover:-translate-y-0.5 hover:border-[#0047B3]/35 hover:bg-white hover:shadow-md sm:p-3.5"
                     >
-                      <div className="relative aspect-[4/3] w-full overflow-hidden rounded-xl bg-white">
+                      <div className="relative aspect-square w-full overflow-hidden rounded-xl bg-white">
                         <Link
                           to={`/product/${item.slug}`}
                           className="block h-full w-full"

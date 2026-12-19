@@ -580,7 +580,7 @@ export function ShopPage() {
                       key={i}
                       className="overflow-hidden rounded-xl border border-slate-200 bg-white p-4"
                     >
-                      <div className="aspect-[4/3] w-full animate-pulse rounded-lg bg-slate-200/70" />
+                      <div className="aspect-square w-full animate-pulse rounded-lg bg-slate-200/70" />
                       <div className="mt-4 h-3 w-24 animate-pulse rounded bg-slate-200" />
                       <div className="mt-2 h-4 w-3/4 animate-pulse rounded bg-slate-200" />
                       <div className="mt-4 h-4 w-16 animate-pulse rounded bg-slate-200" />

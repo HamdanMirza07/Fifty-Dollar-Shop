@@ -143,7 +143,7 @@ export function NewBlogsShowcase({ posts }: NewBlogsShowcaseProps) {
               to={`/blogs/${post.slug}`}
               className="group flex w-[248px] shrink-0 flex-col overflow-hidden rounded-xl border border-[#0047B3]/25 bg-gradient-to-br from-[#021B4D] via-[#052B75] to-[#0047B3] text-white shadow-[0_10px_26px_rgba(2,27,77,0.16)] transition-all duration-300 hover:-translate-y-0.5 hover:border-[#0047B3] hover:shadow-[0_14px_32px_rgba(0,71,179,0.28)] sm:w-[276px]"
             >
-              <div className="relative h-[112px] w-full overflow-hidden bg-[#061E52] sm:h-[122px]">
+              <div className="relative aspect-[1200/630] w-full overflow-hidden bg-[#061E52]">
                 <ProductImage
                   src={post.coverImage}
                   alt={post.imageAlt || post.title}
@@ -153,7 +153,7 @@ export function NewBlogsShowcase({ posts }: NewBlogsShowcaseProps) {
                 />
                 <div
                   aria-hidden="true"
-                  className="absolute inset-0 bg-gradient-to-t from-[#021B4D]/70 via-transparent to-transparent"
+                  className="absolute inset-0 bg-gradient-to-t from-[#021B4D]/55 via-transparent to-transparent"
                 />
               </div>
 

@@ -200,24 +200,22 @@ export function TimedCardsHero({ posts }: TimedCardsHeroProps) {
                       }}
                       exit={{ opacity: 0, x: -36, scale: 0.94 }}
                       transition={{ duration: 0.52, ease: EASE_CINEMATIC }}
-                      className={`group relative shrink-0 overflow-hidden rounded-2xl border border-white/20 bg-[#041E52] text-left shadow-[0_18px_40px_rgba(2,12,35,0.55)] transition-transform duration-300 hover:-translate-y-1.5 hover:border-[#FFC20E]/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FFC20E] ${
+                      className={`group flex shrink-0 flex-col overflow-hidden rounded-2xl border border-white/20 bg-[#041E52] text-left shadow-[0_18px_40px_rgba(2,12,35,0.55)] transition-transform duration-300 hover:-translate-y-1.5 hover:border-[#FFC20E]/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FFC20E] ${
                         pos === 0
-                          ? 'h-[195px] w-[142px] sm:h-[235px] sm:w-[168px] xl:h-[268px] xl:w-[186px]'
-                          : 'h-[180px] w-[132px] sm:h-[218px] sm:w-[154px] xl:h-[246px] xl:w-[170px]'
+                          ? 'w-[220px] sm:w-[248px] xl:w-[264px]'
+                          : 'w-[196px] sm:w-[222px] xl:w-[236px]'
                       }`}
                     >
-                      <ProductImage
-                        src={post.coverImage}
-                        alt={post.imageAlt || post.title}
-                        title={post.title}
-                        fallbackVariant="editorial"
-                        className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
-                      />
-                      <div
-                        aria-hidden="true"
-                        className="absolute inset-0 bg-gradient-to-t from-[#021233]/92 via-[#021233]/25 to-transparent"
-                      />
-                      <div className="absolute inset-x-0 bottom-0 p-3 sm:p-3.5">
+                      <div className="relative aspect-[1200/630] w-full overflow-hidden bg-[#061E52]">
+                        <ProductImage
+                          src={post.coverImage}
+                          alt={post.imageAlt || post.title}
+                          title={post.title}
+                          fallbackVariant="editorial"
+                          className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                        />
+                      </div>
+                      <div className="p-3 sm:p-3.5">
                         <p className="font-mono text-[9px] font-bold uppercase tracking-[0.16em] text-[#FFC20E] line-clamp-1">
                           {post.category}
                         </p>

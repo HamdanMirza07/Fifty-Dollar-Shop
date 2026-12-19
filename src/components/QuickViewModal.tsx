@@ -84,8 +84,8 @@ export function QuickViewModal() {
               <X className="h-4 w-4" />
             </button>
 
-            <div className="bg-slate-100 md:col-span-6">
-              <div className="aspect-[4/3] h-full w-full md:aspect-auto">
+            <div className="flex items-center bg-[#F5F6F8] md:col-span-6">
+              <div className="aspect-square w-full overflow-hidden">
                 <ProductImage
                   src={quickViewProduct.image}
                   alt={quickViewProduct.imageAlt}

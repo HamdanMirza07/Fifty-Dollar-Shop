@@ -155,11 +155,7 @@ export function BlogsPage() {
                 const isWide = slot === 0 || slot === 6;
                 const isCompactIcon = slot === 1 || slot === 5;
                 const isQuoteCard = slot === 4 || slot === 9;
-                const isTall = slot === 2 || slot === 3 || slot === 4 || slot === 7 || slot === 8 || slot === 9;
 
-                const heightClass = isTall
-                  ? 'h-[340px] sm:h-[400px] lg:h-[430px]'
-                  : 'h-[300px] sm:h-[330px] lg:h-[350px]';
                 const spanClass = isWide ? 'md:col-span-2' : 'md:col-span-1';
 
                 const initials = post.author
@@ -168,86 +164,78 @@ export function BlogsPage() {
                   .map((w) => w[0]?.toUpperCase() ?? '')
                   .join('');
 
-                return (
-                  <article
-                    key={post.id}
-                    className={`group relative overflow-hidden rounded-xl bg-[#161D29] shadow-[0_8px_28px_rgba(15,23,42,0.08)] transition-shadow duration-300 hover:shadow-[0_18px_40px_rgba(15,23,42,0.18)] ${spanClass} ${heightClass}`}
-                  >
-                    <Link to={`/blogs/${post.slug}`} className="block h-full w-full">
-                      {/* Full-Bleed Background Photo */}
-                      <ProductImage
-                        src={post.coverImage}
-                        alt={post.imageAlt || post.title}
-                        title={post.title}
-                        fallbackVariant="editorial"
-                        className={`h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.05] ${
-                          isQuoteCard ? 'opacity-25 grayscale-[35%]' : ''
-                        }`}
-                      />
-
-                      {/* Gradient Scrim */}
-                      {isQuoteCard ? (
-                        <div
-                          aria-hidden="true"
-                          className="absolute inset-0 bg-gradient-to-b from-[#171E2A]/80 via-[#171E2A]/70 to-[#111722]/90"
-                        />
-                      ) : (
-                        <div
-                          aria-hidden="true"
-                          className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/25 to-black/10"
-                        />
-                      )}
-
-                      {/* Wide Card Top-Right Subtle Frosted Label */}
-                      {isWide && (
-                        <span className="absolute right-4 top-4 rounded-full bg-white/20 px-3 py-1 font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-white backdrop-blur-md">
-                          {post.featured ? 'Featured' : post.category}
+                if (isQuoteCard) {
+                  return (
+                    <article
+                      key={post.id}
+                      className={`group relative overflow-hidden rounded-xl bg-gradient-to-br from-[#021B4D] via-[#0B2353] to-[#111722] shadow-[0_8px_28px_rgba(15,23,42,0.08)] transition-shadow duration-300 hover:shadow-[0_18px_40px_rgba(15,23,42,0.18)] ${spanClass}`}
+                    >
+                      <Link
+                        to={`/blogs/${post.slug}`}
+                        className="flex h-full min-h-[260px] flex-col items-center justify-between p-6 text-center sm:p-8"
+                      >
+                        <span className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-white/25 bg-white/10 text-[#FFC20E]">
+                          <ArrowUpRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
                         </span>
-                      )}
-
-                      {/* Compact Card Top-Left Circular Read Icon */}
-                      {isCompactIcon && (
-                        <span
-                          aria-hidden="true"
-                          className="absolute left-4 top-4 flex h-9 w-9 items-center justify-center rounded-full border border-white/60 bg-white/10 text-white backdrop-blur-xs transition-all duration-200 group-hover:border-white group-hover:bg-white group-hover:text-[#021B4D]"
-                        >
-                          <ArrowUpRight className="h-4 w-4" />
-                        </span>
-                      )}
-
-                      {/* Card Typography Content */}
-                      {isQuoteCard ? (
-                        <div className="absolute inset-0 flex flex-col items-center justify-between p-6 text-center sm:p-8">
-                          <span aria-hidden="true" />
-                          <div className="max-w-[260px]">
-                            <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.18em] text-blue-200/80">
-                              {post.category}
-                            </p>
-                            <h3 className="mt-3 font-display text-lg font-medium leading-snug text-white sm:text-[21px] text-balance line-clamp-4">
-                              {post.title}
-                            </h3>
-                          </div>
-                          <div className="flex items-center justify-center gap-2 text-[11px] text-white/80">
-                            <span className="flex h-7 w-7 items-center justify-center rounded-full border border-white/30 bg-white/15 font-mono text-[10px] font-bold text-white">
-                              {initials || 'FS'}
-                            </span>
-                            <span className="truncate font-medium">{post.readTime}</span>
-                          </div>
-                        </div>
-                      ) : (
-                        <div className="absolute inset-x-0 bottom-0 p-5 sm:p-6">
-                          <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-white/80">
+                        <div className="my-4 max-w-[260px]">
+                          <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.18em] text-[#FFC20E]">
                             {post.category}
                           </p>
-                          <h3
-                            className={`mt-1.5 font-display font-bold leading-snug text-white text-balance line-clamp-2 ${
-                              isWide ? 'text-xl sm:text-2xl' : 'text-base sm:text-lg'
-                            }`}
-                          >
+                          <h3 className="mt-2.5 font-display text-lg font-medium leading-snug text-white sm:text-[20px] text-balance line-clamp-4">
                             {post.title}
                           </h3>
-                          <div className="mt-3.5 flex items-center gap-2.5 text-[11px] text-white/85">
-                            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-white/40 bg-white/20 font-mono text-[10px] font-bold text-white backdrop-blur-xs">
+                        </div>
+                        <div className="flex items-center justify-center gap-2 text-[11px] text-white/80">
+                          <span className="flex h-7 w-7 items-center justify-center rounded-full border border-white/30 bg-white/15 font-mono text-[10px] font-bold text-white">
+                            {initials || 'FS'}
+                          </span>
+                          <span className="truncate font-medium">{post.readTime}</span>
+                        </div>
+                      </Link>
+                    </article>
+                  );
+                }
+
+                if (isWide) {
+                  return (
+                    <article
+                      key={post.id}
+                      className={`group overflow-hidden rounded-xl bg-[#161D29] shadow-[0_8px_28px_rgba(15,23,42,0.08)] transition-shadow duration-300 hover:shadow-[0_18px_40px_rgba(15,23,42,0.18)] ${spanClass}`}
+                    >
+                      <Link
+                        to={`/blogs/${post.slug}`}
+                        className="grid h-full grid-cols-1 items-stretch md:grid-cols-12"
+                      >
+                        <div className="relative aspect-[1200/630] w-full overflow-hidden bg-[#061E52] md:col-span-7 md:aspect-auto md:flex md:items-center md:bg-[#0B1730]">
+                          <div className="aspect-[1200/630] w-full overflow-hidden">
+                            <ProductImage
+                              src={post.coverImage}
+                              alt={post.imageAlt || post.title}
+                              title={post.title}
+                              fallbackVariant="editorial"
+                              className="h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.04]"
+                            />
+                          </div>
+                          <span className="absolute right-4 top-4 rounded-full bg-white/90 px-3 py-1 font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-[#021B4D] shadow-xs">
+                            {post.featured ? 'Featured' : post.category}
+                          </span>
+                        </div>
+
+                        <div className="flex flex-col justify-between p-5 sm:p-6 md:col-span-5">
+                          <div>
+                            <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-[#FFC20E]">
+                              {post.category}
+                            </p>
+                            <h3 className="mt-2 font-display text-lg font-bold leading-snug text-white sm:text-xl text-balance line-clamp-3">
+                              {post.title}
+                            </h3>
+                            <p className="mt-2.5 text-xs leading-relaxed text-slate-300 line-clamp-3">
+                              {post.excerpt}
+                            </p>
+                          </div>
+
+                          <div className="mt-5 flex items-center gap-2.5 text-[11px] text-white/85">
+                            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-white/30 bg-white/15 font-mono text-[10px] font-bold text-white">
                               {initials || 'FS'}
                             </span>
                             <span className="truncate font-medium">{post.author}</span>
@@ -255,7 +243,53 @@ export function BlogsPage() {
                             <span className="shrink-0 tabular-nums text-white/75">{post.readTime}</span>
                           </div>
                         </div>
-                      )}
+                      </Link>
+                    </article>
+                  );
+                }
+
+                return (
+                  <article
+                    key={post.id}
+                    className={`group flex flex-col overflow-hidden rounded-xl bg-[#161D29] shadow-[0_8px_28px_rgba(15,23,42,0.08)] transition-shadow duration-300 hover:shadow-[0_18px_40px_rgba(15,23,42,0.18)] ${spanClass}`}
+                  >
+                    <Link to={`/blogs/${post.slug}`} className="flex h-full flex-col">
+                      <div className="relative aspect-[1200/630] w-full overflow-hidden bg-[#061E52]">
+                        <ProductImage
+                          src={post.coverImage}
+                          alt={post.imageAlt || post.title}
+                          title={post.title}
+                          fallbackVariant="editorial"
+                          className="h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.05]"
+                        />
+                        {isCompactIcon && (
+                          <span
+                            aria-hidden="true"
+                            className="absolute left-3.5 top-3.5 flex h-8 w-8 items-center justify-center rounded-full border border-white/60 bg-[#021B4D]/75 text-white backdrop-blur-xs transition-all duration-200 group-hover:border-white group-hover:bg-white group-hover:text-[#021B4D]"
+                          >
+                            <ArrowUpRight className="h-4 w-4" />
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="flex flex-1 flex-col justify-between p-5">
+                        <div>
+                          <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-[#FFC20E]">
+                            {post.category}
+                          </p>
+                          <h3 className="mt-1.5 font-display text-base font-bold leading-snug text-white text-balance line-clamp-2 sm:text-lg">
+                            {post.title}
+                          </h3>
+                        </div>
+                        <div className="mt-4 flex items-center gap-2.5 text-[11px] text-white/85">
+                          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-white/30 bg-white/15 font-mono text-[10px] font-bold text-white">
+                            {initials || 'FS'}
+                          </span>
+                          <span className="truncate font-medium">{post.author}</span>
+                          <span aria-hidden="true" className="text-white/50">·</span>
+                          <span className="shrink-0 tabular-nums text-white/75">{post.readTime}</span>
+                        </div>
+                      </div>
                     </Link>
                   </article>
                 );

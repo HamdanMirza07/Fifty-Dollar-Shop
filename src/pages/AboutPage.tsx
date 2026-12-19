@@ -206,7 +206,7 @@ export function AboutPage() {
                   <Link
                     key={item.id}
                     to={`/product/${item.slug}`}
-                    className="group relative aspect-[4/3] overflow-hidden rounded-2xl border border-white/20 bg-white/10 shadow-xl"
+                    className="group relative aspect-square overflow-hidden rounded-2xl border border-white/20 bg-white/10 shadow-xl"
                   >
                     <ProductImage
                       src={item.image}
@@ -314,7 +314,7 @@ export function AboutPage() {
                   transition={{ duration: 0.2, ease: STUDIO_EASE }}
                   className="mt-6 grid grid-cols-1 items-stretch overflow-hidden rounded-3xl border border-slate-200/90 bg-white shadow-sm lg:grid-cols-12"
                 >
-                  <div className="relative aspect-[4/3] bg-[#F1F4F9] lg:col-span-5 lg:aspect-auto">
+                  <div className="relative aspect-square bg-[#F1F4F9] lg:col-span-5">
                     <ProductImage
                       src={inspectedProduct.image}
                       alt={inspectedProduct.imageAlt}

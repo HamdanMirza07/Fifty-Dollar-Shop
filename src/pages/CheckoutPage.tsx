@@ -604,7 +604,7 @@ export function CheckoutPage() {
                     >
                       <Link
                         to={`/product/${item.slug}`}
-                        className="h-16 w-20 shrink-0 overflow-hidden rounded-lg border border-slate-200 bg-slate-100"
+                        className="h-16 w-16 shrink-0 overflow-hidden rounded-lg border border-slate-200 bg-slate-100"
                       >
                         <ProductImage
                           src={item.image}

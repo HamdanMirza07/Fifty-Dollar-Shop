@@ -55,7 +55,7 @@ export function ProductCard({ product, index = 0 }: ProductCardProps) {
       whileHover={{ y: -4 }}
       className="group flex flex-col overflow-hidden rounded-xl border border-slate-200/90 bg-white transition-shadow duration-200 hover:shadow-lg"
     >
-      <div className="relative aspect-[4/3] w-full overflow-hidden bg-slate-100">
+      <div className="relative aspect-square w-full overflow-hidden bg-slate-100">
         <Link to={`/product/${product.slug}`} className="block h-full w-full">
           <ProductImage
             src={product.image}

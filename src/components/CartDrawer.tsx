@@ -318,7 +318,7 @@ export function CartDrawer() {
                           <Link
                             to={`/product/${item.slug}`}
                             onClick={handleClose}
-                            className="h-20 w-24 shrink-0 overflow-hidden rounded-lg border border-slate-200 bg-slate-100"
+                            className="h-20 w-20 shrink-0 overflow-hidden rounded-lg border border-slate-200 bg-slate-100"
                           >
                             <ProductImage
                               src={item.image}
